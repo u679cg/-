@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,19 +34,43 @@ fun CreateRoute(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val foldSensorController = remember(context, viewModel) {
+        FoldSensorController(context) { progress, returnedToNeutral ->
+            viewModel.onAction(
+                CreateUiAction.UpdateSensorFoldProgress(
+                    progress = progress,
+                    returnedToNeutral = returnedToNeutral
+                )
+            )
+        }
+    }
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
     var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                foldSensorController.stop()
                 viewModel.persistSession()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
+            foldSensorController.stop()
             viewModel.persistSession()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, currentSubRoute, viewModel.uiState.shouldListenFoldSensor) {
+        val shouldListen = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
+        if (shouldListen && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            foldSensorController.start()
+        } else {
+            foldSensorController.stop()
+        }
+        onDispose {
+            foldSensorController.stop()
         }
     }
 

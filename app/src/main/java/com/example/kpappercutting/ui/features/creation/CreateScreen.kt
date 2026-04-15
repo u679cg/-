@@ -210,16 +210,25 @@ fun CreateScreen(
                 }
 
                 BottomActionBar(
+                    isCreaseFeatureAvailable = uiState.isCreaseFeatureAvailable,
+                    isCreaseModeActive = uiState.foldInteractionState != FoldInteractionState.Idle,
                     selectedFoldTechnique = uiState.selectedFoldTechnique,
                     selectedCanvasMode = uiState.selectedCanvasMode,
                     supportsSpecialCanvasMode = uiState.supportsSpecialCanvasMode,
                     continuousFoldLayerCount = uiState.continuousFoldLayerCount,
-                    canToggleFold = uiState.foldMode != FoldMode.NONE,
+                    canToggleFold = uiState.foldMode != FoldMode.NONE || uiState.foldInteractionState == FoldInteractionState.Folded,
                     isFolded = uiState.isFolded,
-                onClear = { onAction(CreateUiAction.ClearCanvas) },
-                onOpenFoldSheet = { isFoldSheetVisible = true },
-                onToggleCanvasMode = { onAction(CreateUiAction.ToggleCanvasMode) },
-                onExpand = { onAction(CreateUiAction.ToggleFold) },
+                    onClear = { onAction(CreateUiAction.ClearCanvas) },
+                    onOpenFoldSheet = { isFoldSheetVisible = true },
+                    onToggleCanvasMode = { onAction(CreateUiAction.ToggleCanvasMode) },
+                    onCrease = { onAction(CreateUiAction.ToggleCreaseMode) },
+                    onExpand = {
+                        if (uiState.foldInteractionState == FoldInteractionState.Folded) {
+                            onAction(CreateUiAction.ExpandCreaseFold)
+                        } else {
+                            onAction(CreateUiAction.ToggleFold)
+                        }
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
@@ -367,6 +376,8 @@ private fun SimpleIconButton(
 
 @Composable
 private fun BottomActionBar(
+    isCreaseFeatureAvailable: Boolean,
+    isCreaseModeActive: Boolean,
     selectedFoldTechnique: FoldTechniqueOption,
     selectedCanvasMode: CanvasMode,
     supportsSpecialCanvasMode: Boolean,
@@ -376,6 +387,7 @@ private fun BottomActionBar(
     onClear: () -> Unit,
     onOpenFoldSheet: () -> Unit,
     onToggleCanvasMode: () -> Unit,
+    onCrease: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -413,12 +425,27 @@ private fun BottomActionBar(
                 onToggleCanvasMode = onToggleCanvasMode
             )
             Spacer(modifier = Modifier.width(12.dp))
-            CircleActionButton(
-                text = if (isFolded) "展开" else "折叠",
-                enabled = canToggleFold,
-                size = sideButtonSize,
-                onClick = onExpand
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
             )
+            {
+                if (isCreaseFeatureAvailable) {
+                    CircleActionButton(
+                        text = "折痕",
+                        enabled = true,
+                        size = sideButtonSize,
+                        selected = isCreaseModeActive,
+                        onClick = onCrease
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+                CircleActionButton(
+                    text = if (isFolded) "展开" else "折叠",
+                    enabled = canToggleFold,
+                    size = sideButtonSize,
+                    onClick = onExpand
+                )
+            }
         }
     }
 }
@@ -530,6 +557,7 @@ private fun CircleActionButton(
     text: String,
     enabled: Boolean,
     size: Dp = 56.dp,
+    selected: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
@@ -538,12 +566,20 @@ private fun CircleActionButton(
             .shadow(4.dp, CircleShape, clip = false)
             .clickable(enabled = enabled, onClick = onClick),
         shape = CircleShape,
-        color = if (enabled) Color.White else Color(0xFFF1ECE6)
+        color = when {
+            !enabled -> Color(0xFFF1ECE6)
+            selected -> Color(0xFFFCF0E1)
+            else -> Color.White
+        }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = text,
-                color = if (enabled) Color(0xFF6C6C6C) else Color(0xFFBBB1A7),
+                color = when {
+                    !enabled -> Color(0xFFBBB1A7)
+                    selected -> PaperRed
+                    else -> Color(0xFF6C6C6C)
+                },
                 fontSize = if (size < 56.dp) 12.sp else 13.sp,
                 fontWeight = FontWeight.Medium
             )

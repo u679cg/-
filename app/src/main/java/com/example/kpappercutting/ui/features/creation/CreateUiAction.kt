@@ -17,6 +17,19 @@ sealed interface CreateUiAction {
     data class SetContinuousFoldLayerCount(val layerCount: Int) : CreateUiAction
     data class StartPatternPlacement(val source: PatternSource) : CreateUiAction
     data class UpdateActivePattern(val pattern: EditablePatternState) : CreateUiAction
+    data object ToggleCreaseMode : CreateUiAction
+    data class StartCreaseEdit(val handle: CreaseHandle) : CreateUiAction
+    data class UpdateCreaseCenter(val point: Offset) : CreateUiAction
+    data class UpdateCreaseAngle(val point: Offset) : CreateUiAction
+    data object EndCreaseEdit : CreateUiAction
+    data object ToggleCreaseDirection : CreateUiAction
+    data class UpdateSensorFoldProgress(
+        val progress: Float,
+        val returnedToNeutral: Boolean
+    ) : CreateUiAction
+    data class SyncFoldingAnimation(val progress: Float) : CreateUiAction
+    data object CompleteCreaseFold : CreateUiAction
+    data object ExpandCreaseFold : CreateUiAction
     data class StartStroke(val point: Offset) : CreateUiAction
     data class AppendStrokePoint(val point: Offset) : CreateUiAction
     data class TransformCanvas(

@@ -3,10 +3,10 @@ package com.example.kpappercutting.ui.features.creation.component
 
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -33,8 +33,13 @@ import com.example.kpappercutting.ui.features.creation.CreateUiAction
 import com.example.kpappercutting.ui.features.creation.CreateUiState
 import com.example.kpappercutting.ui.features.creation.EditTool
 import com.example.kpappercutting.ui.features.creation.EditablePatternState
+import com.example.kpappercutting.ui.features.creation.FoldAnimationRenderer
+import com.example.kpappercutting.ui.features.creation.FoldCrease
+import com.example.kpappercutting.ui.features.creation.FoldCreaseToolController
+import com.example.kpappercutting.ui.features.creation.FoldInteractionState
 import com.example.kpappercutting.ui.features.creation.PatternCatalog
 import com.example.kpappercutting.ui.features.creation.PatternDefaults
+import com.example.kpappercutting.ui.features.creation.PaperGeometryEngine
 import com.example.kpappercutting.ui.features.creation.fitsWithin
 import com.example.kpappercutting.ui.features.creation.scaleUniform
 import com.example.kpappercutting.ui.features.creation.withCenter
@@ -57,11 +62,56 @@ fun PaperCanvas(
     val selectedShape = uiState.selectedShape
     val selectedTool = uiState.selectedTool
     val activePattern = uiState.activePattern
+    val crease = uiState.crease
+    val creaseState = uiState.foldInteractionState
+    val currentCrease by rememberUpdatedState(crease)
+    val currentCreaseState by rememberUpdatedState(creaseState)
+    val currentShouldBlockCanvasGestures by rememberUpdatedState(uiState.shouldBlockCanvasGestures)
+    val currentCreaseDirection by rememberUpdatedState(uiState.creaseDirection)
+    val creaseToolController = remember { FoldCreaseToolController() }
+    val paperGeometryEngine = remember { PaperGeometryEngine() }
+    val foldAnimationRenderer = remember { FoldAnimationRenderer() }
     var eraserPreviewCenter by remember { mutableStateOf<Offset?>(null) }
+    val paperSnapshot = remember(engine.renderVersion, uiState.selectedShape, uiState.selectedPaperColor) {
+        engine.paperCanvasSnapshot()
+    }
+    val creaseGeometry = remember(crease, uiState.creaseDirection, paperSnapshot) {
+        if (crease == null || paperSnapshot == null) {
+            null
+        } else {
+            paperGeometryEngine.resolveFoldGeometry(
+                snapshot = paperSnapshot,
+                crease = crease,
+                direction = uiState.creaseDirection
+            )
+        }
+    }
+    val targetFoldProgress = when (val state = creaseState) {
+        FoldInteractionState.Idle,
+        FoldInteractionState.ReadyToFold,
+        FoldInteractionState.Folded,
+        is FoldInteractionState.EditingCrease -> 0f
+
+        is FoldInteractionState.Previewing -> state.progress
+        is FoldInteractionState.Folding -> 1f
+    }
+    val animatedFoldProgress by animateFloatAsState(
+        targetValue = targetFoldProgress,
+        label = "crease_fold_progress"
+    )
 
     LaunchedEffect(selectedTool) {
         if (selectedTool != EditTool.ERASER) {
             eraserPreviewCenter = null
+        }
+    }
+
+    LaunchedEffect(creaseState, animatedFoldProgress) {
+        if (creaseState is FoldInteractionState.Folding) {
+            onAction(CreateUiAction.SyncFoldingAnimation(animatedFoldProgress))
+            if (animatedFoldProgress >= 0.999f) {
+                onAction(CreateUiAction.CompleteCreaseFold)
+            }
         }
     }
 
@@ -75,21 +125,52 @@ fun PaperCanvas(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(activePattern) {
-                    if (activePattern == null) {
-                        detectTransformGestures { centroid, pan, zoom, _ ->
-                            onAction(CreateUiAction.EndStroke)
-                            onAction(
-                                CreateUiAction.TransformCanvas(
-                                    centroid = centroid,
-                                    pan = pan,
-                                    zoom = zoom
+                    if (activePattern == null && !uiState.shouldBlockCanvasGestures) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var transformStarted = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val activePointers = event.changes.filter { it.pressed }
+                                if (activePointers.isEmpty()) {
+                                    break
+                                }
+                                if (activePointers.size < 2) {
+                                    continue
+                                }
+
+                                val first = activePointers[0]
+                                val second = activePointers[1]
+                                val currentCentroid = androidx.compose.ui.geometry.Offset(
+                                    x = (first.position.x + second.position.x) / 2f,
+                                    y = (first.position.y + second.position.y) / 2f
                                 )
-                            )
+                                val previousCentroid = androidx.compose.ui.geometry.Offset(
+                                    x = (first.previousPosition.x + second.previousPosition.x) / 2f,
+                                    y = (first.previousPosition.y + second.previousPosition.y) / 2f
+                                )
+                                val currentDistance = distanceBetween(first.position, second.position)
+                                val previousDistance = distanceBetween(first.previousPosition, second.previousPosition)
+                                    .takeIf { it > 0.01f } ?: currentDistance
+                                val zoom = (currentDistance / previousDistance).takeIf { it.isFinite() } ?: 1f
+                                val pan = currentCentroid - previousCentroid
+
+                                onAction(CreateUiAction.EndStroke)
+                                onAction(
+                                    CreateUiAction.TransformCanvas(
+                                        centroid = currentCentroid,
+                                        pan = pan,
+                                        zoom = zoom
+                                    )
+                                )
+                                activePointers.forEach { it.consume() }
+                                transformStarted = true
+                            }
                         }
                     }
                 }
-                .pointerInput(selectedTool, activePattern) {
-                    if (activePattern == null) {
+                .pointerInput(selectedTool, activePattern, uiState.shouldBlockCanvasGestures) {
+                    if (activePattern == null && !uiState.shouldBlockCanvasGestures) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             var strokeStarted = true
@@ -135,6 +216,65 @@ fun PaperCanvas(
                         }
                     }
                 }
+                .pointerInput(uiState.shouldBlockCanvasGestures, crease != null, creaseState) {
+                    if (uiState.shouldBlockCanvasGestures && crease != null && creaseState != FoldInteractionState.Folded) {
+                        awaitEachGesture {
+                            val creaseValue = currentCrease ?: return@awaitEachGesture
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val centerDisplay = engine.canvasPointToDisplay(creaseValue.center)
+                            val rotationDisplay = engine.canvasPointToDisplay(
+                                creaseToolController.rotationHandlePosition(creaseValue)
+                            )
+                            val directionPoint = directionHintPoint(
+                                engine = engine,
+                                crease = creaseValue,
+                                direction = currentCreaseDirection
+                            )
+                            val hitRadius = 28f
+                            val activeHandle = when {
+                                distanceBetween(down.position, centerDisplay) <= hitRadius -> {
+                                    com.example.kpappercutting.ui.features.creation.CreaseHandle.CENTER
+                                }
+
+                                distanceBetween(down.position, rotationDisplay) <= hitRadius -> {
+                                    com.example.kpappercutting.ui.features.creation.CreaseHandle.ROTATION
+                                }
+
+                                distanceBetween(down.position, directionPoint) <= hitRadius -> {
+                                    onAction(CreateUiAction.ToggleCreaseDirection)
+                                    down.consume()
+                                    return@awaitEachGesture
+                                }
+
+                                else -> return@awaitEachGesture
+                            }
+                            onAction(CreateUiAction.StartCreaseEdit(activeHandle))
+                            down.consume()
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+
+                                if (change.changedToUpIgnoreConsumed()) {
+                                    onAction(CreateUiAction.EndCreaseEdit)
+                                    change.consume()
+                                    break
+                                }
+
+                                if (!change.positionChanged()) continue
+                                val canvasPoint = engine.displayPointToCanvas(change.position)
+                                if (activeHandle == com.example.kpappercutting.ui.features.creation.CreaseHandle.CENTER) {
+                                    onAction(CreateUiAction.UpdateCreaseCenter(canvasPoint))
+                                } else {
+                                    onAction(CreateUiAction.UpdateCreaseAngle(canvasPoint))
+                                }
+                                change.consume()
+                            }
+                        }
+                    }
+                }
         ) {
             renderVersion
             selectedShape
@@ -157,6 +297,26 @@ fun PaperCanvas(
                     )
                 }
             }
+            if (crease != null && creaseGeometry != null && creaseState != FoldInteractionState.Folded) {
+                val effectiveState = when (creaseState) {
+                    is FoldInteractionState.Folding -> creaseState.copy(progress = animatedFoldProgress)
+                    else -> creaseState
+                }
+                with(foldAnimationRenderer) {
+                    draw(
+                        FoldAnimationRenderer.RenderModel(
+                            crease = mapCreaseToDisplay(engine, crease),
+                            direction = uiState.creaseDirection,
+                            state = effectiveState,
+                            paperColor = Color(uiState.selectedPaperColor),
+                            staticPolygon = creaseGeometry.staticPolygon.map(engine::canvasPointToDisplay),
+                            movingPolygon = creaseGeometry.movingPolygon.map(engine::canvasPointToDisplay),
+                            mirroredMovingPolygon = creaseGeometry.mirroredMovingPolygon.map(engine::canvasPointToDisplay),
+                            displayBitmap = null
+                        )
+                    )
+                }
+            }
         }
 
         if (activePattern != null) {
@@ -170,6 +330,33 @@ fun PaperCanvas(
             )
         }
     }
+}
+
+private fun mapCreaseToDisplay(engine: PaperCutEngine, crease: FoldCrease): FoldCrease {
+    val displayCenter = engine.canvasPointToDisplay(crease.center)
+    val axisEnd = engine.canvasPointToDisplay(
+        Offset(
+            x = crease.center.x + kotlin.math.cos(crease.angleRad) * crease.length / 2f,
+            y = crease.center.y + kotlin.math.sin(crease.angleRad) * crease.length / 2f
+        )
+    )
+    return crease.copy(
+        center = displayCenter,
+        length = distanceBetween(displayCenter, axisEnd) * 2f
+    )
+}
+
+private fun directionHintPoint(
+    engine: PaperCutEngine,
+    crease: FoldCrease,
+    direction: com.example.kpappercutting.ui.features.creation.FoldDirection
+): Offset {
+    val sign = direction.multiplier()
+    val canvasPoint = Offset(
+        x = crease.center.x - kotlin.math.sin(crease.angleRad) * sign * 56f,
+        y = crease.center.y + kotlin.math.cos(crease.angleRad) * sign * 56f
+    )
+    return engine.canvasPointToDisplay(canvasPoint)
 }
 
 private enum class PatternHandleType {
