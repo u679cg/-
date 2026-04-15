@@ -760,22 +760,30 @@ class PaperCutEngine {
     }
 
     fun commitManualCreaseFold(
-        foldedPolygon: List<Offset>,
+        foldedPolygons: List<List<Offset>>,
         crease: FoldCrease,
         foldedCompositeBitmap: Bitmap?
     ) {
-        if (canvasWidth == 0 || canvasHeight == 0 || foldedPolygon.size < 3) return
+        if (canvasWidth == 0 || canvasHeight == 0) return
+        val normalizedPolygons = foldedPolygons.filter { it.size >= 3 }
+        if (normalizedPolygons.isEmpty()) return
         manualUnfoldedPath = Path(mainPath)
         manualUnfoldedSketchBitmap = sketchBitmap.deepCopy()
         manualCrease = crease
         manualFoldedCompositeBitmap = foldedCompositeBitmap.deepCopy()
-        manualFoldedPath = Path().apply {
-            moveTo(foldedPolygon.first().x, foldedPolygon.first().y)
-            foldedPolygon.drop(1).forEach { point ->
-                lineTo(point.x, point.y)
+        manualFoldedPath = normalizedPolygons
+            .map(::buildClosedPolygonPath)
+            .reduce { acc, path ->
+                Path(acc).apply {
+                    op(path, Path.Op.UNION)
+                }
             }
-            close()
-        }
+            .let(::Path)
+            .apply {
+                // A unioned path avoids the self-intersection artifact that caused the folded
+                // silhouette to visually lose a chunk after the fold settled.
+                fillType = Path.FillType.WINDING
+            }
         mainPath = Path(manualFoldedPath)
         sketchBitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
@@ -786,12 +794,37 @@ class PaperCutEngine {
         bumpRenderVersion()
     }
 
+    private fun buildClosedPolygonPath(polygon: List<Offset>): Path {
+        return Path().apply {
+            moveTo(polygon.first().x, polygon.first().y)
+            polygon.drop(1).forEach { point ->
+                lineTo(point.x, point.y)
+            }
+            close()
+        }
+    }
+
     fun expandManualCreaseFold() {
         val unfoldedPath = manualUnfoldedPath ?: return
-        mainPath = Path(unfoldedPath)
-        sketchBitmap = manualUnfoldedSketchBitmap.deepCopy()
+        val foldedBasePath = manualFoldedPath ?: return
+        val crease = manualCrease ?: return
+
+        val foldedRemovedArea = Path(foldedBasePath).apply {
+            op(mainPath, Path.Op.DIFFERENCE)
+        }
+        val expandedRemovedArea = expandPathByManualCreaseSymmetry(
+            path = foldedRemovedArea,
+            crease = crease
+        )
+
+        mainPath = Path(unfoldedPath).apply {
+            op(expandedRemovedArea, Path.Op.DIFFERENCE)
+        }
+
+        val restoredSketch = manualUnfoldedSketchBitmap.deepCopy()
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
-        sketchCanvas = Canvas(sketchBitmap!!)
+        sketchBitmap = restoredSketch
+        sketchCanvas = Canvas(restoredSketch)
         isFolded = false
         manualFoldedPath = null
         manualUnfoldedPath = null
@@ -799,6 +832,7 @@ class PaperCutEngine {
         manualCrease = null
         manualFoldedCompositeBitmap = null
         updatePaperRegion()
+        clipSketchToPaper()
         invalidateDisplayMatrices(baseMatrixChanged = true)
         saveSnapshot()
         bumpRenderVersion()
@@ -1215,6 +1249,20 @@ class PaperCutEngine {
             fullPath.addPath(foldedUnit, rotateMatrix)
         }
         return fullPath
+    }
+
+    private fun expandPathByManualCreaseSymmetry(path: Path, crease: FoldCrease): Path {
+        val expandedPath = Path().apply { addPath(path) }
+        val reflectionMatrix = Matrix().apply {
+            val angleDeg = Math.toDegrees(crease.angleRad.toDouble()).toFloat()
+            postTranslate(-crease.center.x, -crease.center.y)
+            postRotate(-angleDeg)
+            postScale(1f, -1f)
+            postRotate(angleDeg)
+            postTranslate(crease.center.x, crease.center.y)
+        }
+        expandedPath.addPath(path, reflectionMatrix)
+        return expandedPath
     }
 
     private fun currentFoldGeometry(): FoldGeometry? {

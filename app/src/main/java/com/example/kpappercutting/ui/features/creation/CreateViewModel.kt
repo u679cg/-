@@ -380,7 +380,10 @@ class CreateViewModel : ViewModel() {
         val snapshot = engine.paperCanvasSnapshot() ?: return
         val geometry = paperGeometryEngine.resolveFoldGeometry(snapshot, currentCrease, creaseDirection)
         engine.commitManualCreaseFold(
-            foldedPolygon = geometry.staticPolygon + geometry.mirroredMovingPolygon.reversed(),
+            foldedPolygons = listOf(
+                geometry.staticPolygon,
+                geometry.mirroredMovingPolygon
+            ),
             crease = currentCrease,
             foldedCompositeBitmap = null
         )
