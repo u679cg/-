@@ -368,7 +368,7 @@ fun CanvasMode.toggleFor(foldType: FoldType): CanvasMode {
 
 fun getCanvasModeLabel(foldType: FoldType, canvasMode: CanvasMode): String {
     return when (canvasMode) {
-        CanvasMode.SECTOR -> "扇形"
+        CanvasMode.SECTOR -> "圆"
         CanvasMode.SPECIAL_SHAPE -> when (foldType) {
             FoldType.HALF_FOLD,
             FoldType.QUARTER_FOLD,
@@ -489,7 +489,7 @@ object FoldCanvasRegistry {
                 polygonPoints = listOf(
                     NormalizedPoint(0.5f, 0f),
                     NormalizedPoint(1f, 0f),
-                    NormalizedPoint(1f, 0.5f)
+                    NormalizedPoint(0.5f, 0.5f)
                 ),
                 foldEdges = listOf(
                     CanvasEdgeSpec(2, 0, CanvasEdgeRole.FOLD),

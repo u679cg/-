@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.WhitePoint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -485,24 +486,19 @@ private fun CanvasModeToggle(
 ) {
     Surface(
         modifier = modifier
-            .height(28.dp)
+            .height(30.dp)
             .clip(RoundedCornerShape(999.dp))
             .clickable(onClick = onToggle),
         shape = RoundedCornerShape(999.dp),
         color = Color(0xFFF6EFE6)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.padding(0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             CanvasModeChip(
                 text = getCanvasModeLabel(foldType, CanvasMode.SECTOR),
                 selected = selectedMode == CanvasMode.SECTOR
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            CanvasModeChip(
-                text = getCanvasModeLabel(foldType, CanvasMode.SPECIAL_SHAPE),
-                selected = selectedMode == CanvasMode.SPECIAL_SHAPE
             )
         }
     }
@@ -533,7 +529,7 @@ private fun CanvasModeChip(
 private fun CircleActionButton(
     text: String,
     enabled: Boolean,
-    size: androidx.compose.ui.unit.Dp = 56.dp,
+    size: Dp = 56.dp,
     onClick: () -> Unit
 ) {
     Surface(
