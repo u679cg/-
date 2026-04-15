@@ -12,11 +12,11 @@ class CreateViewModel : ViewModel() {
     private val creaseToolController = FoldCreaseToolController()
     private val paperGeometryEngine = PaperGeometryEngine()
 
-    private var selectedFoldTechnique: FoldTechniqueOption =
+    private var traditionalSelectedFoldTechnique: FoldTechniqueOption =
         FoldTechniqueOption.fromFoldMode(engine.foldMode)
-    private var selectedCanvasMode: CanvasMode = CanvasMode.SECTOR
-    private var canvasModeSelections: Map<FoldType, CanvasMode> = emptyMap()
-    private var continuousFoldLayerCount: Int = ContinuousFoldLayerOptions.first()
+    private var traditionalSelectedCanvasMode: CanvasMode = CanvasMode.SECTOR
+    private var traditionalCanvasModeSelections: Map<FoldType, CanvasMode> = emptyMap()
+    private var traditionalContinuousFoldLayerCount: Int = ContinuousFoldLayerOptions.first()
     private var customPatterns: List<CustomPattern> = emptyList()
     private var activePattern: EditablePatternState? = null
     private var crease: FoldCrease? = null
@@ -29,17 +29,17 @@ class CreateViewModel : ViewModel() {
     init {
         CreateSessionMemoryStore.engineSessionState?.let(engine::restoreSessionState)
         CreateSessionMemoryStore.uiSessionState?.let { session ->
-            selectedFoldTechnique = session.selectedFoldTechnique
-            selectedCanvasMode = session.selectedCanvasMode
-            canvasModeSelections = session.canvasModeSelections
-            continuousFoldLayerCount = session.continuousFoldLayerCount
+            traditionalSelectedFoldTechnique = session.traditionalSelectedFoldTechnique
+            traditionalSelectedCanvasMode = session.traditionalSelectedCanvasMode
+            traditionalCanvasModeSelections = session.traditionalCanvasModeSelections
+            traditionalContinuousFoldLayerCount = session.traditionalContinuousFoldLayerCount
             customPatterns = session.customPatterns
             activePattern = session.activePattern
         } ?: run {
-            selectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
-            selectedCanvasMode = defaultCanvasModeFor(selectedFoldTechnique)
+            traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+            traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
         }
-        applyCanvasSpecToEngine()
+        applyTraditionalCanvasSpecToEngine()
         syncUiState()
     }
 
@@ -50,15 +50,10 @@ class CreateViewModel : ViewModel() {
             is CreateUiAction.SelectTool -> engine.setTool(action.tool)
             is CreateUiAction.SelectEraserSize -> engine.setEraserSize(action.size)
             is CreateUiAction.SelectPaperColor -> engine.setPaperColor(action.color)
-            is CreateUiAction.SelectFoldMode -> {
-                selectedFoldTechnique = FoldTechniqueOption.fromFoldMode(action.mode)
-                restoreCanvasModeFor(selectedFoldTechnique)
-                applyCanvasSpecToEngine()
-            }
-            is CreateUiAction.SelectFoldTechnique -> selectFoldTechnique(action.technique)
-            is CreateUiAction.SelectCanvasMode -> selectCanvasMode(action.canvasMode)
-            CreateUiAction.ToggleCanvasMode -> toggleCanvasMode()
-            is CreateUiAction.SetContinuousFoldLayerCount -> updateContinuousFoldLayerCount(action.layerCount)
+            is CreateUiAction.SelectTraditionalFoldTechnique -> selectTraditionalFoldTechnique(action.technique)
+            CreateUiAction.ToggleTraditionalCanvasMode -> toggleTraditionalCanvasMode()
+            is CreateUiAction.SetTraditionalContinuousFoldLayerCount ->
+                updateTraditionalContinuousFoldLayerCount(action.layerCount)
             is CreateUiAction.StartStroke -> engine.startStroke(action.point)
             is CreateUiAction.AppendStrokePoint -> engine.appendStroke(action.point)
             is CreateUiAction.TransformCanvas -> engine.transform(
@@ -105,10 +100,12 @@ class CreateViewModel : ViewModel() {
         crease = null
         foldInteractionState = FoldInteractionState.Idle
         creaseDirection = FoldDirection.POSITIVE_NORMAL
-        if (selectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
-            engine.selectFoldMode(FoldTechniqueOption.CONTINUOUS.effectiveFoldMode(continuousFoldLayerCount))
+        if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
+            engine.selectFoldMode(
+                FoldTechniqueOption.CONTINUOUS.effectiveFoldMode(traditionalContinuousFoldLayerCount)
+            )
         } else {
-            selectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+            traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
         }
         persistSession()
         syncUiState()
@@ -122,27 +119,27 @@ class CreateViewModel : ViewModel() {
     fun persistSession() {
         CreateSessionMemoryStore.engineSessionState = engine.saveSessionState()
         CreateSessionMemoryStore.uiSessionState = CreateUiSessionState(
-            selectedFoldTechnique = selectedFoldTechnique,
-            selectedCanvasMode = selectedCanvasMode,
-            canvasModeSelections = canvasModeSelections,
-            continuousFoldLayerCount = continuousFoldLayerCount,
+            traditionalSelectedFoldTechnique = traditionalSelectedFoldTechnique,
+            traditionalSelectedCanvasMode = traditionalSelectedCanvasMode,
+            traditionalCanvasModeSelections = traditionalCanvasModeSelections,
+            traditionalContinuousFoldLayerCount = traditionalContinuousFoldLayerCount,
             customPatterns = customPatterns,
             activePattern = activePattern
         )
     }
 
-    private fun selectFoldTechnique(technique: FoldTechniqueOption) {
-        selectedFoldTechnique = technique
-        restoreCanvasModeFor(technique)
-        applyCanvasSpecToEngine()
+    private fun selectTraditionalFoldTechnique(technique: FoldTechniqueOption) {
+        traditionalSelectedFoldTechnique = technique
+        restoreTraditionalCanvasModeFor(technique)
+        applyTraditionalCanvasSpecToEngine()
     }
 
-    private fun updateContinuousFoldLayerCount(layerCount: Int) {
-        continuousFoldLayerCount = layerCount
-        if (selectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
+    private fun updateTraditionalContinuousFoldLayerCount(layerCount: Int) {
+        traditionalContinuousFoldLayerCount = layerCount
+        if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
             // TODO: When PaperCutEngine supports real continuous binary folding geometry,
             // replace this temporary TWO_PART fallback with the selected layer count.
-            applyCanvasSpecToEngine()
+            applyTraditionalCanvasSpecToEngine()
         }
     }
 
@@ -168,11 +165,17 @@ class CreateViewModel : ViewModel() {
     }
 
     private fun syncUiState() {
-        val currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
-            selectedFoldTechnique,
-            selectedCanvasMode
-        )
         val creationMode = CreationMode.fromShape(engine.selectedShape)
+        val traditionalFoldUiState = if (creationMode == CreationMode.TRADITIONAL) {
+            TraditionalFoldUiState(
+                selectedFoldTechnique = traditionalSelectedFoldTechnique,
+                selectedCanvasMode = traditionalSelectedCanvasMode,
+                supportsSpecialCanvasMode = supportsSpecialCanvasMode(traditionalSelectedFoldTechnique),
+                continuousFoldLayerCount = traditionalContinuousFoldLayerCount
+            )
+        } else {
+            null
+        }
         val isCreaseFeatureAvailable = creationMode == CreationMode.FREE
         val blocksCanvasGestures = activePattern != null || when (foldInteractionState) {
             FoldInteractionState.Idle,
@@ -193,15 +196,10 @@ class CreateViewModel : ViewModel() {
             selectedEraserSize = engine.selectedEraserSize,
             selectedPaperColor = engine.selectedPaperColor,
             foldMode = engine.foldMode,
-            selectedFoldTechnique = selectedFoldTechnique,
-            selectedCanvasMode = selectedCanvasMode,
-            currentFoldCanvasSpec = currentCanvasSpec,
-            supportsSpecialCanvasMode = supportsSpecialCanvasMode(selectedFoldTechnique),
-            continuousFoldLayerCount = continuousFoldLayerCount,
+            traditionalFoldUiState = traditionalFoldUiState,
             builtinPatterns = PatternCatalog.builtinPatterns,
             customPatterns = customPatterns,
             activePattern = activePattern,
-            availableFoldModes = engine.availableFoldModes,
             isFolded = engine.isFolded,
             crease = crease,
             creaseDirection = creaseDirection,
@@ -216,32 +214,35 @@ class CreateViewModel : ViewModel() {
         )
     }
 
-    private fun selectCanvasMode(canvasMode: CanvasMode) {
-        val resolvedMode = normalizeCanvasMode(selectedFoldTechnique, canvasMode)
-        if (selectedCanvasMode == resolvedMode) return
-        selectedCanvasMode = resolvedMode
-        rememberCanvasMode(selectedFoldTechnique, resolvedMode)
-        applyCanvasSpecToEngine()
+    private fun selectTraditionalCanvasMode(canvasMode: CanvasMode) {
+        val resolvedMode = normalizeTraditionalCanvasMode(traditionalSelectedFoldTechnique, canvasMode)
+        if (traditionalSelectedCanvasMode == resolvedMode) return
+        traditionalSelectedCanvasMode = resolvedMode
+        rememberTraditionalCanvasMode(traditionalSelectedFoldTechnique, resolvedMode)
+        applyTraditionalCanvasSpecToEngine()
     }
 
-    private fun toggleCanvasMode() {
-        selectCanvasMode(selectedCanvasMode.toggleFor(selectedFoldTechnique.foldType))
-    }
-
-    private fun restoreCanvasModeFor(technique: FoldTechniqueOption) {
-        selectedCanvasMode = normalizeCanvasMode(
-            technique = technique,
-            canvasMode = canvasModeSelections[technique.foldType] ?: defaultCanvasModeFor(technique)
+    private fun toggleTraditionalCanvasMode() {
+        selectTraditionalCanvasMode(
+            traditionalSelectedCanvasMode.toggleFor(traditionalSelectedFoldTechnique.foldType)
         )
-        rememberCanvasMode(technique, selectedCanvasMode)
     }
 
-    private fun rememberCanvasMode(technique: FoldTechniqueOption, canvasMode: CanvasMode) {
+    private fun restoreTraditionalCanvasModeFor(technique: FoldTechniqueOption) {
+        traditionalSelectedCanvasMode = normalizeTraditionalCanvasMode(
+            technique = technique,
+            canvasMode = traditionalCanvasModeSelections[technique.foldType]
+                ?: defaultCanvasModeFor(technique)
+        )
+        rememberTraditionalCanvasMode(technique, traditionalSelectedCanvasMode)
+    }
+
+    private fun rememberTraditionalCanvasMode(technique: FoldTechniqueOption, canvasMode: CanvasMode) {
         if (!supportsSpecialCanvasMode(technique)) return
-        canvasModeSelections = canvasModeSelections + (technique.foldType to canvasMode)
+        traditionalCanvasModeSelections = traditionalCanvasModeSelections + (technique.foldType to canvasMode)
     }
 
-    private fun normalizeCanvasMode(
+    private fun normalizeTraditionalCanvasMode(
         technique: FoldTechniqueOption,
         canvasMode: CanvasMode
     ): CanvasMode {
@@ -260,10 +261,10 @@ class CreateViewModel : ViewModel() {
         }
     }
 
-    private fun applyCanvasSpecToEngine() {
+    private fun applyTraditionalCanvasSpecToEngine() {
         val spec = FoldCanvasRegistry.getCanvasSpec(
-            foldType = selectedFoldTechnique.foldType,
-            canvasMode = selectedCanvasMode
+            foldType = traditionalSelectedFoldTechnique.foldType,
+            canvasMode = traditionalSelectedCanvasMode
         )
         engine.setFoldCanvasSpec(spec)
     }
@@ -276,14 +277,21 @@ class CreateViewModel : ViewModel() {
         } else if (crease != null) {
             syncCreaseToCurrentPaper()
         }
-        applyCanvasSpecToEngine(forceRebuild = true)
+        applyCanvasSpecToEngineForMode(forceRebuild = true)
     }
 
-    private fun applyCanvasSpecToEngine(forceRebuild: Boolean) {
-        val spec = FoldCanvasRegistry.getCanvasSpec(
-            foldType = selectedFoldTechnique.foldType,
-            canvasMode = selectedCanvasMode
-        )
+    private fun applyCanvasSpecToEngineForMode(forceRebuild: Boolean) {
+        val spec = if (CreationMode.fromShape(engine.selectedShape) == CreationMode.TRADITIONAL) {
+            FoldCanvasRegistry.getCanvasSpec(
+                foldType = traditionalSelectedFoldTechnique.foldType,
+                canvasMode = traditionalSelectedCanvasMode
+            )
+        } else {
+            FoldCanvasRegistry.getCanvasSpec(
+                foldType = FoldType.HALF_FOLD,
+                canvasMode = CanvasMode.SECTOR
+            )
+        }
         engine.setFoldCanvasSpec(spec, forceRebuild = forceRebuild)
     }
 

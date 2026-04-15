@@ -51,7 +51,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.colorspace.WhitePoint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -138,7 +137,9 @@ fun CreateScreen(
                 isPatternControlSelected = isPatternSheetVisible || uiState.activePattern != null,
                 onPatternClick = {
                     dismissFloatingPanels()
-                    isFoldSheetVisible = false
+                    if (uiState.creationMode == CreationMode.TRADITIONAL) {
+                        isFoldSheetVisible = false
+                    }
                     onPatternSheetVisibilityChange(!isPatternSheetVisible)
                 },
                 onEraserAnchorPositioned = { eraserAnchorBounds = it },
@@ -210,22 +211,28 @@ fun CreateScreen(
                 }
 
                 BottomActionBar(
+                    creationMode = uiState.creationMode,
                     isCreaseFeatureAvailable = uiState.isCreaseFeatureAvailable,
                     isCreaseModeActive = uiState.foldInteractionState != FoldInteractionState.Idle,
-                    selectedFoldTechnique = uiState.selectedFoldTechnique,
-                    selectedCanvasMode = uiState.selectedCanvasMode,
-                    supportsSpecialCanvasMode = uiState.supportsSpecialCanvasMode,
-                    continuousFoldLayerCount = uiState.continuousFoldLayerCount,
-                    canToggleFold = uiState.foldMode != FoldMode.NONE || uiState.foldInteractionState == FoldInteractionState.Folded,
+                    traditionalFoldUiState = uiState.traditionalFoldUiState,
+                    canToggleFold = when (uiState.creationMode) {
+                        CreationMode.TRADITIONAL ->
+                            uiState.foldMode != FoldMode.NONE || uiState.foldInteractionState == FoldInteractionState.Folded
+
+                        CreationMode.FREE ->
+                            uiState.foldInteractionState == FoldInteractionState.Folded
+                    },
                     isFolded = uiState.isFolded,
                     onClear = { onAction(CreateUiAction.ClearCanvas) },
                     onOpenFoldSheet = { isFoldSheetVisible = true },
-                    onToggleCanvasMode = { onAction(CreateUiAction.ToggleCanvasMode) },
+                    onToggleTraditionalCanvasMode = {
+                        onAction(CreateUiAction.ToggleTraditionalCanvasMode)
+                    },
                     onCrease = { onAction(CreateUiAction.ToggleCreaseMode) },
                     onExpand = {
                         if (uiState.foldInteractionState == FoldInteractionState.Folded) {
                             onAction(CreateUiAction.ExpandCreaseFold)
-                        } else {
+                        } else if (uiState.creationMode == CreationMode.TRADITIONAL) {
                             onAction(CreateUiAction.ToggleFold)
                         }
                     },
@@ -234,16 +241,19 @@ fun CreateScreen(
             }
         }
 
-        if (isFoldSheetVisible) {
+        if (uiState.creationMode == CreationMode.TRADITIONAL &&
+            isFoldSheetVisible &&
+            uiState.traditionalFoldUiState != null
+        ) {
             FoldTechniqueBottomSheet(
-                currentTechnique = uiState.selectedFoldTechnique,
-                continuousFoldLayerCount = uiState.continuousFoldLayerCount,
+                currentTechnique = uiState.traditionalFoldUiState.selectedFoldTechnique,
+                continuousFoldLayerCount = uiState.traditionalFoldUiState.continuousFoldLayerCount,
                 onTechniqueSelected = { technique ->
-                    onAction(CreateUiAction.SelectFoldTechnique(technique))
+                    onAction(CreateUiAction.SelectTraditionalFoldTechnique(technique))
                     isFoldSheetVisible = false
                 },
                 onContinuousLayerCountChange = { layerCount ->
-                    onAction(CreateUiAction.SetContinuousFoldLayerCount(layerCount))
+                    onAction(CreateUiAction.SetTraditionalContinuousFoldLayerCount(layerCount))
                 },
                 onDismissRequest = { isFoldSheetVisible = false }
             )
@@ -376,17 +386,15 @@ private fun SimpleIconButton(
 
 @Composable
 private fun BottomActionBar(
+    creationMode: CreationMode,
     isCreaseFeatureAvailable: Boolean,
     isCreaseModeActive: Boolean,
-    selectedFoldTechnique: FoldTechniqueOption,
-    selectedCanvasMode: CanvasMode,
-    supportsSpecialCanvasMode: Boolean,
-    continuousFoldLayerCount: Int,
+    traditionalFoldUiState: TraditionalFoldUiState?,
     canToggleFold: Boolean,
     isFolded: Boolean,
     onClear: () -> Unit,
     onOpenFoldSheet: () -> Unit,
-    onToggleCanvasMode: () -> Unit,
+    onToggleTraditionalCanvasMode: () -> Unit,
     onCrease: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
@@ -413,17 +421,21 @@ private fun BottomActionBar(
                 onClick = onClear
             )
             Spacer(modifier = Modifier.width(12.dp))
-            FoldTechniqueEntryButton(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(if (compactLayout) 56.dp else 60.dp),
-                selectedFoldTechnique = selectedFoldTechnique,
-                selectedCanvasMode = selectedCanvasMode,
-                supportsSpecialCanvasMode = supportsSpecialCanvasMode,
-                continuousFoldLayerCount = continuousFoldLayerCount,
-                onClick = onOpenFoldSheet,
-                onToggleCanvasMode = onToggleCanvasMode
-            )
+            if (creationMode == CreationMode.TRADITIONAL && traditionalFoldUiState != null) {
+                FoldTechniqueEntryButton(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (compactLayout) 56.dp else 60.dp),
+                    selectedFoldTechnique = traditionalFoldUiState.selectedFoldTechnique,
+                    selectedCanvasMode = traditionalFoldUiState.selectedCanvasMode,
+                    supportsSpecialCanvasMode = traditionalFoldUiState.supportsSpecialCanvasMode,
+                    continuousFoldLayerCount = traditionalFoldUiState.continuousFoldLayerCount,
+                    onClick = onOpenFoldSheet,
+                    onToggleCanvasMode = onToggleTraditionalCanvasMode
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally

@@ -200,9 +200,6 @@ class PaperCutEngine {
     val canExpand: Boolean
         get() = foldMode != FoldMode.NONE && isFolded
 
-    val availableFoldModes: List<FoldMode>
-        get() = FoldCatalog.selectableModes
-
     fun saveSessionState(): SessionState {
         transformMatrix.getValues(matrixValues)
         return SessionState(

@@ -10,11 +10,9 @@ sealed interface CreateUiAction {
     data class SelectTool(val tool: EditTool) : CreateUiAction
     data class SelectEraserSize(val size: EraserSize) : CreateUiAction
     data class SelectPaperColor(val color: Int) : CreateUiAction
-    data class SelectFoldMode(val mode: FoldMode) : CreateUiAction
-    data class SelectFoldTechnique(val technique: FoldTechniqueOption) : CreateUiAction
-    data class SelectCanvasMode(val canvasMode: CanvasMode) : CreateUiAction
-    data object ToggleCanvasMode : CreateUiAction
-    data class SetContinuousFoldLayerCount(val layerCount: Int) : CreateUiAction
+    data class SelectTraditionalFoldTechnique(val technique: FoldTechniqueOption) : CreateUiAction
+    data object ToggleTraditionalCanvasMode : CreateUiAction
+    data class SetTraditionalContinuousFoldLayerCount(val layerCount: Int) : CreateUiAction
     data class StartPatternPlacement(val source: PatternSource) : CreateUiAction
     data class UpdateActivePattern(val pattern: EditablePatternState) : CreateUiAction
     data object ToggleCreaseMode : CreateUiAction
