@@ -15,11 +15,16 @@ import android.graphics.Region
 import androidx.compose.ui.geometry.Offset
 import com.example.kpappercutting.ui.features.creation.CreationPaperDefaults
 import com.example.kpappercutting.data.model.PaperShape
+import com.example.kpappercutting.ui.features.creation.CanvasMode
+import com.example.kpappercutting.ui.features.creation.CanvasShapeType
 import com.example.kpappercutting.ui.features.creation.EditTool
 import com.example.kpappercutting.ui.features.creation.EraserSize
+import com.example.kpappercutting.ui.features.creation.FoldCanvasRegistry
+import com.example.kpappercutting.ui.features.creation.FoldCanvasSpec
 import com.example.kpappercutting.ui.features.creation.FoldCatalog
 import com.example.kpappercutting.ui.features.creation.FoldGeometry
 import com.example.kpappercutting.ui.features.creation.FoldMode
+import com.example.kpappercutting.ui.features.creation.PreviewBoundsStrategy
 import com.example.kpappercutting.ui.features.creation.spec
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -38,6 +43,7 @@ class PaperCutEngine {
         val selectedEraserSize: EraserSize,
         val selectedPaperColor: Int,
         val foldMode: FoldMode,
+        val selectedCanvasMode: CanvasMode,
         val isFolded: Boolean,
         val renderVersion: Int,
         val transformValues: FloatArray,
@@ -57,6 +63,7 @@ class PaperCutEngine {
         val paperColor: Int,
         val shape: PaperShape,
         val foldMode: FoldMode,
+        val selectedCanvasMode: CanvasMode,
         val isFolded: Boolean,
         val preFoldPaperPath: Path?,
         val preFoldSketchBitmap: Bitmap?,
@@ -159,6 +166,8 @@ class PaperCutEngine {
         private set
     var foldMode: FoldMode = FoldMode.SIX_PART
         private set
+    private var currentCanvasSpec: FoldCanvasSpec =
+        FoldCanvasRegistry.getCanvasSpec(FoldMode.SIX_PART, CanvasMode.SECTOR)
     var isFolded: Boolean = false
         private set
 
@@ -187,6 +196,7 @@ class PaperCutEngine {
             selectedEraserSize = selectedEraserSize,
             selectedPaperColor = selectedPaperColor,
             foldMode = foldMode,
+            selectedCanvasMode = currentCanvasSpec.canvasMode,
             isFolded = isFolded,
             renderVersion = renderVersionInternal,
             transformValues = matrixValues.copyOf(),
@@ -209,6 +219,10 @@ class PaperCutEngine {
         selectedEraserSize = sessionState.selectedEraserSize
         selectedPaperColor = sessionState.selectedPaperColor
         foldMode = sessionState.foldMode
+        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+            foldMode = sessionState.foldMode,
+            canvasMode = sessionState.selectedCanvasMode
+        )
         isFolded = sessionState.isFolded
         renderVersionInternal = sessionState.renderVersion
         preFoldPaperPath = sessionState.preFoldPaperPath?.let(::Path)
@@ -314,6 +328,7 @@ class PaperCutEngine {
 
     fun clearCanvasPreservingFoldSelection() {
         val preservedFoldMode = foldMode
+        val preservedCanvasMode = currentCanvasSpec.canvasMode
         val preservedFoldedState = isFolded
 
         selectedTool = EditTool.SCISSORS
@@ -329,6 +344,10 @@ class PaperCutEngine {
         loadedBitmap = null
         isFolded = false
         foldMode = preservedFoldMode
+        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+            foldMode = preservedFoldMode,
+            canvasMode = preservedCanvasMode
+        )
         rebuildPaperPath(clearSketch = true, resetHistory = true)
 
         if (preservedFoldedState && foldMode != FoldMode.NONE) {
@@ -347,6 +366,7 @@ class PaperCutEngine {
         selectedPaperColor = CreationPaperDefaults.DEFAULT_PAPER_COLOR
         applyPaperColor(selectedPaperColor)
         foldMode = FoldMode.SIX_PART
+        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(FoldMode.SIX_PART, CanvasMode.SECTOR)
         isFolded = false
         preFoldPaperPath = null
         preFoldSketchBitmap = null
@@ -392,7 +412,8 @@ class PaperCutEngine {
 
     fun patternPlacementCenter(): Offset {
         return if (canvasWidth > 0 && canvasHeight > 0) {
-            Offset(centerX, centerY)
+            val bounds = currentPaperBounds()
+            Offset(bounds.centerX(), bounds.centerY())
         } else {
             Offset.Zero
         }
@@ -400,7 +421,8 @@ class PaperCutEngine {
 
     fun patternPlacementMaxSize(): Float {
         return if (canvasWidth > 0 && canvasHeight > 0) {
-            minOf(canvasWidth, canvasHeight) * 0.8f
+            val bounds = currentPaperBounds()
+            minOf(bounds.width(), bounds.height()) * 0.9f
         } else {
             320f
         }
@@ -430,35 +452,52 @@ class PaperCutEngine {
         bumpRenderVersion()
     }
 
+    fun setFoldCanvasSpec(spec: FoldCanvasSpec, forceRebuild: Boolean = false) {
+        val previousSpec = currentCanvasSpec
+        if (!forceRebuild &&
+            currentCanvasSpec.foldMode == spec.foldMode &&
+            currentCanvasSpec.canvasMode == spec.canvasMode &&
+            currentCanvasSpec.shapeType == spec.shapeType &&
+            currentCanvasSpec.basePaperShapeOverride == spec.basePaperShapeOverride
+        ) {
+            return
+        }
+        if (canvasWidth == 0 || canvasHeight == 0) {
+            currentCanvasSpec = spec
+            foldMode = spec.foldMode
+            return
+        }
+
+        val preservedRemovedArea = if (isFolded) {
+            unfoldLogic(saveSnapshotAfterRestore = false)
+            captureRemovedArea(
+                basePath = buildUnfoldBasePath(previousSpec),
+                contentPath = mainPath
+            )
+        } else {
+            captureRemovedArea(
+                basePath = buildUnfoldBasePath(previousSpec),
+                contentPath = mainPath
+            )
+        }
+
+        currentCanvasSpec = spec
+        foldMode = spec.foldMode
+
+        enterFoldedState(preservedRemovedArea)
+        resetTransform()
+        saveSnapshot()
+        bumpRenderVersion()
+    }
+
     fun selectFoldMode(mode: FoldMode) {
         if (canvasWidth == 0 || canvasHeight == 0 || mode == FoldMode.NONE) return
-
-        when {
-            foldMode == FoldMode.NONE -> {
-                foldMode = mode
-                enterFoldedState()
-                resetTransform()
-                saveSnapshot()
-                bumpRenderVersion()
-            }
-
-            foldMode == mode && !isFolded -> {
-                foldLogic()
-                resetTransform()
-                bumpRenderVersion()
-            }
-
-            foldMode != mode -> {
-                if (isFolded) {
-                    unfoldLogic(saveSnapshotAfterRestore = false)
-                }
-                foldMode = mode
-                enterFoldedState()
-                resetTransform()
-                saveSnapshot()
-                bumpRenderVersion()
-            }
-        }
+        setFoldCanvasSpec(
+            FoldCanvasRegistry.getCanvasSpec(
+                foldMode = mode,
+                canvasMode = currentCanvasSpec.canvasMode
+            )
+        )
     }
 
     fun toggleFold() {
@@ -466,7 +505,7 @@ class PaperCutEngine {
         if (isFolded) {
             unfoldLogic()
         } else {
-            foldLogic()
+            foldLogic(captureRemovedAreaFromCurrentUnfoldedState())
         }
         resetTransform()
         bumpRenderVersion()
@@ -598,7 +637,8 @@ class PaperCutEngine {
         val snapshot = redoStack.removeLastOrNull() ?: return
         undoStack += snapshot.copy(
             paperPath = Path(snapshot.paperPath),
-            sketchBitmap = snapshot.sketchBitmap.deepCopy()
+            sketchBitmap = snapshot.sketchBitmap.deepCopy(),
+            selectedCanvasMode = snapshot.selectedCanvasMode
         )
         restoreSnapshot(snapshot)
         bumpRenderVersion()
@@ -636,12 +676,9 @@ class PaperCutEngine {
         strokePendingEntry = false
 
         if (foldMode != FoldMode.NONE && isFolded) {
-            val wedgeAngle = getFoldSweepAngle()
-            mainPath.moveTo(centerX, centerY)
-            mainPath.arcTo(paperBounds, -90f, wedgeAngle)
-            mainPath.close()
+            mainPath.addPath(createCanvasBoundaryPath(currentCanvasSpec))
         } else {
-            mainPath.addPath(createBasePaperPath(selectedShape))
+            mainPath.addPath(buildUnfoldBasePath(currentCanvasSpec))
         }
 
         if (resetHistory) {
@@ -678,8 +715,8 @@ class PaperCutEngine {
         targetCanvas.drawPath(outside, clearFillPaint)
     }
 
-    private fun foldLogic() {
-        enterFoldedState()
+    private fun foldLogic(removedArea: Path? = null) {
+        enterFoldedState(removedArea)
         saveSnapshot()
     }
 
@@ -747,6 +784,7 @@ class PaperCutEngine {
             paperColor = selectedPaperColor,
             shape = selectedShape,
             foldMode = foldMode,
+            selectedCanvasMode = currentCanvasSpec.canvasMode,
             isFolded = isFolded,
             preFoldPaperPath = preFoldPaperPath?.let(::Path),
             preFoldSketchBitmap = preFoldSketchBitmap.deepCopy(),
@@ -761,6 +799,10 @@ class PaperCutEngine {
         applyPaperColor(selectedPaperColor)
         selectedShape = snapshot.shape
         foldMode = snapshot.foldMode
+        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+            foldMode = snapshot.foldMode,
+            canvasMode = snapshot.selectedCanvasMode
+        )
         isFolded = snapshot.isFolded
         preFoldPaperPath = snapshot.preFoldPaperPath?.let(::Path)
         preFoldSketchBitmap = snapshot.preFoldSketchBitmap.deepCopy()
@@ -937,39 +979,34 @@ class PaperCutEngine {
 
     private fun getFoldedDisplayRotation(): Float {
         if (!isFolded || foldMode == FoldMode.NONE) return 0f
-        return -(getFoldSweepAngle() / 2f)
+        return when (currentCanvasSpec.shapeType) {
+            CanvasShapeType.SECTOR -> -(getFoldSweepAngle() / 2f)
+            else -> 0f
+        }
     }
 
     private fun updateFoldedDisplayBaseMatrixIfNeeded() {
         if (!foldedDisplayBaseDirty) return
 
         foldedDisplayBaseMatrix.reset()
-        // Two-part and four-part folds use a smaller default folded display size;
-        // all other fold modes keep the current enlarged presentation.
-        foldedDisplayBaseMatrix.postScale(getFoldedDisplayScale(), getFoldedDisplayScale(), centerX, centerY)
-        // Align the folded sector axis with the screen vertical midline.
         foldedDisplayBaseMatrix.postRotate(getFoldedDisplayRotation(), centerX, centerY)
         val displayBounds = RectF()
         Path(mainPath).apply {
             transform(foldedDisplayBaseMatrix)
             computeBounds(displayBounds, true)
         }
-
-        // Keep the enlarged folded sector centered inside the canvas area, which is the
-        // region directly below the toolbar on every device size.
+        val scale = computeFoldedDisplayScale(displayBounds, currentCanvasSpec.previewBoundsStrategy)
+        foldedDisplayBaseMatrix.postScale(scale, scale, centerX, centerY)
+        displayBounds.setEmpty()
+        Path(mainPath).apply {
+            transform(foldedDisplayBaseMatrix)
+            computeBounds(displayBounds, true)
+        }
         foldedDisplayBaseMatrix.postTranslate(
             centerX - displayBounds.centerX(),
             centerY - displayBounds.centerY()
         )
         foldedDisplayBaseDirty = false
-    }
-
-    private fun getFoldedDisplayScale(): Float {
-        return when (foldMode) {
-            FoldMode.TWO_PART -> 1.5f
-            FoldMode.FOUR_PART -> 2f
-            else -> 3f
-        }
     }
 
     private fun resetTransform() {
@@ -991,18 +1028,25 @@ class PaperCutEngine {
     }
 
     private fun getFoldSweepAngle(): Float {
-        return currentFoldGeometry()?.wedgeSweepAngle ?: 360f
+        return currentCanvasSpec.sectorParameters?.sweepAngle
+            ?: currentFoldGeometry()?.wedgeSweepAngle
+            ?: 360f
     }
 
-    private fun enterFoldedState() {
+    private fun enterFoldedState(removedArea: Path? = null) {
         if (canvasWidth == 0 || canvasHeight == 0) return
-        val wedge = createFoldWedgePath()
-        preFoldPaperPath = Path(mainPath)
-        preFoldSketchBitmap = sketchBitmap.deepCopy()
-        mainPath = Path(mainPath).apply {
-            op(wedge, Path.Op.INTERSECT)
+        val unfoldBasePath = buildUnfoldBasePath(currentCanvasSpec)
+        val removedFromUnfoldedBase = removedArea ?: captureRemovedArea(unfoldBasePath, mainPath)
+        preFoldPaperPath = Path(unfoldBasePath).apply {
+            op(removedFromUnfoldedBase, Path.Op.DIFFERENCE)
         }
-        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, wedge)
+        preFoldSketchBitmap = clipBitmapToPath(sketchBitmap.deepCopy(), preFoldPaperPath!!)
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        val foldedBoundary = createCanvasBoundaryPath(currentCanvasSpec)
+        mainPath = Path(foldedBoundary).apply {
+            op(removedFromUnfoldedBase, Path.Op.DIFFERENCE)
+        }
+        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
         foldedBasePath = Path(mainPath)
@@ -1010,14 +1054,6 @@ class PaperCutEngine {
         isFolded = true
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-    }
-
-    private fun createFoldWedgePath(): Path {
-        return Path().apply {
-            moveTo(centerX, centerY)
-            arcTo(paperBounds, -90f, getFoldSweepAngle())
-            close()
-        }
     }
 
     private fun expandPathByFoldSymmetry(path: Path, geometry: FoldGeometry): Path {
@@ -1094,7 +1130,11 @@ class PaperCutEngine {
     private fun updatePaperShapePreservingContent(previousShape: PaperShape) {
         if (canvasWidth == 0 || canvasHeight == 0) return
 
-        val newBasePath = createBasePaperPath(selectedShape)
+        val newBasePath = if (isFolded && currentCanvasSpec.canvasMode == CanvasMode.SPECIAL_SHAPE) {
+            buildUnfoldBasePath(currentCanvasSpec)
+        } else {
+            createBasePaperPath(selectedShape)
+        }
         val currentRemovedArea = when {
             isFolded && foldedBasePath != null -> {
                 Path(foldedBasePath!!).apply { op(mainPath, Path.Op.DIFFERENCE) }
@@ -1106,9 +1146,7 @@ class PaperCutEngine {
         }
 
         if (isFolded && foldMode != FoldMode.NONE) {
-            val newFoldedBasePath = Path(newBasePath).apply {
-                op(createFoldWedgePath(), Path.Op.INTERSECT)
-            }
+            val newFoldedBasePath = createCanvasBoundaryPath(currentCanvasSpec)
             mainPath = Path(newFoldedBasePath).apply {
                 op(currentRemovedArea, Path.Op.DIFFERENCE)
             }
@@ -1153,6 +1191,83 @@ class PaperCutEngine {
         }
     }
 
+    private fun buildUnfoldBasePath(spec: FoldCanvasSpec): Path {
+        return when (spec.canvasMode) {
+            CanvasMode.SPECIAL_SHAPE -> Path().apply {
+                addRect(paperBounds, Path.Direction.CW)
+            }
+
+            CanvasMode.SECTOR -> createBasePaperPath(selectedShape)
+        }
+    }
+
+    private fun createCanvasBoundaryPath(spec: FoldCanvasSpec): Path {
+        return when (spec.shapeType) {
+            CanvasShapeType.SECTOR -> Path().apply {
+                val sector = requireNotNull(spec.sectorParameters) {
+                    "Sector parameters are required for sector canvas specs."
+                }
+                moveTo(centerX, centerY)
+                arcTo(paperBounds, sector.startAngle, sector.sweepAngle)
+                close()
+            }
+
+            CanvasShapeType.RECTANGLE,
+            CanvasShapeType.SQUARE,
+            CanvasShapeType.TRIANGLE -> createPolygonPath(spec)
+        }
+    }
+
+    private fun createPolygonPath(spec: FoldCanvasSpec): Path {
+        val points = spec.resolvePolygonPoints(
+            left = paperBounds.left,
+            top = paperBounds.top,
+            right = paperBounds.right,
+            bottom = paperBounds.bottom
+        )
+        return Path().apply {
+            points.firstOrNull()?.let { first ->
+                moveTo(first.x, first.y)
+                points.drop(1).forEach { point ->
+                    lineTo(point.x, point.y)
+                }
+                close()
+            }
+        }
+    }
+
+    private fun currentPaperBounds(): RectF {
+        return RectF().also { bounds ->
+            mainPath.computeBounds(bounds, true)
+        }
+    }
+
+    private fun computeFoldedDisplayScale(
+        displayBounds: RectF,
+        previewBoundsStrategy: PreviewBoundsStrategy
+    ): Float {
+        val width = displayBounds.width().takeIf { it > 0f } ?: return 1f
+        val height = displayBounds.height().takeIf { it > 0f } ?: return 1f
+        val targetSpan = minOf(canvasWidth, canvasHeight).toFloat() * when (previewBoundsStrategy) {
+            PreviewBoundsStrategy.CENTERED_FIT -> 0.7f
+            PreviewBoundsStrategy.CENTERED_TALL -> 0.82f
+        }
+        return minOf(targetSpan / width, targetSpan / height)
+    }
+
+    private fun captureRemovedAreaFromCurrentUnfoldedState(): Path {
+        return captureRemovedArea(
+            basePath = buildUnfoldBasePath(currentCanvasSpec),
+            contentPath = mainPath
+        )
+    }
+
+    private fun captureRemovedArea(basePath: Path, contentPath: Path): Path {
+        return Path(basePath).apply {
+            op(contentPath, Path.Op.DIFFERENCE)
+        }
+    }
+
     private fun resizeHistoryStack(
         stack: MutableList<HistorySnapshot>,
         scaleMatrix: Matrix,
@@ -1188,6 +1303,7 @@ class PaperCutEngine {
             paperColor = snapshot.paperColor,
             shape = snapshot.shape,
             foldMode = snapshot.foldMode,
+            selectedCanvasMode = snapshot.selectedCanvasMode,
             isFolded = snapshot.isFolded,
             preFoldPaperPath = snapshot.preFoldPaperPath?.let(::Path),
             preFoldSketchBitmap = snapshot.preFoldSketchBitmap.deepCopy(),

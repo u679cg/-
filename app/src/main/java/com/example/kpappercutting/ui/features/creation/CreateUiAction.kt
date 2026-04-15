@@ -12,6 +12,8 @@ sealed interface CreateUiAction {
     data class SelectPaperColor(val color: Int) : CreateUiAction
     data class SelectFoldMode(val mode: FoldMode) : CreateUiAction
     data class SelectFoldTechnique(val technique: FoldTechniqueOption) : CreateUiAction
+    data class SelectCanvasMode(val canvasMode: CanvasMode) : CreateUiAction
+    data object ToggleCanvasMode : CreateUiAction
     data class SetContinuousFoldLayerCount(val layerCount: Int) : CreateUiAction
     data class StartPatternPlacement(val source: PatternSource) : CreateUiAction
     data class UpdateActivePattern(val pattern: EditablePatternState) : CreateUiAction

@@ -11,6 +11,12 @@ data class CreateUiState(
     val selectedPaperColor: Int = CreationPaperDefaults.DEFAULT_PAPER_COLOR,
     val foldMode: FoldMode = FoldMode.SIX_PART,
     val selectedFoldTechnique: FoldTechniqueOption = FoldTechniqueOption.SIX_PART,
+    val selectedCanvasMode: CanvasMode = CanvasMode.SECTOR,
+    val currentFoldCanvasSpec: FoldCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+        FoldTechniqueOption.SIX_PART,
+        CanvasMode.SECTOR
+    ),
+    val supportsSpecialCanvasMode: Boolean = false,
     val continuousFoldLayerCount: Int = 4,
     val builtinPatterns: List<BuiltinPattern> = PatternCatalog.builtinPatterns,
     val customPatterns: List<CustomPattern> = emptyList(),

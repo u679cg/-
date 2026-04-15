@@ -1,5 +1,8 @@
 package com.example.kpappercutting.ui.features.creation
 
+import androidx.compose.ui.geometry.Offset
+import com.example.kpappercutting.data.model.PaperShape
+
 enum class FoldMode {
     NONE,
     TWO_PART,
@@ -13,6 +16,96 @@ enum class FoldMode {
     EIGHT_POINT
 }
 
+enum class FoldType(val label: String) {
+    HALF_FOLD("二分法"),
+    QUARTER_FOLD("四分法"),
+    EIGHTH_FOLD("八分法"),
+    SIXTEENTH_FOLD("十六分法"),
+    THIRD_FOLD("三分法"),
+    SIXTH_FOLD("六分法"),
+    TWELFTH_FOLD("十二分法"),
+    FIFTH_FOLD("五分法"),
+    TENTH_FOLD("十分法"),
+    CONTINUOUS_HALF_FOLD("二分连续法")
+}
+
+enum class CanvasMode {
+    SECTOR,
+    SPECIAL_SHAPE
+}
+
+enum class CanvasShapeType {
+    SECTOR,
+    RECTANGLE,
+    SQUARE,
+    TRIANGLE
+}
+
+enum class CanvasEdgeRole {
+    FOLD,
+    OPEN
+}
+
+enum class PreviewBoundsStrategy {
+    CENTERED_FIT,
+    CENTERED_TALL
+}
+
+enum class UnfoldStrategy {
+    ROTATE_AND_OPTIONAL_MIRROR
+}
+
+data class SectorParameters(
+    val startAngle: Float,
+    val sweepAngle: Float
+)
+
+data class NormalizedPoint(
+    val xFraction: Float,
+    val yFraction: Float
+)
+
+data class CanvasEdgeSpec(
+    val startIndex: Int,
+    val endIndex: Int,
+    val role: CanvasEdgeRole
+)
+
+data class FoldSymmetryInfo(
+    val rotationCopies: Int,
+    val rotationStepAngle: Float,
+    val mirrorEnabled: Boolean
+)
+
+data class FoldCanvasSpec(
+    val foldType: FoldType,
+    val foldMode: FoldMode,
+    val canvasMode: CanvasMode,
+    val shapeType: CanvasShapeType,
+    val basePaperShapeOverride: PaperShape? = null,
+    val sectorParameters: SectorParameters? = null,
+    val polygonPoints: List<NormalizedPoint> = emptyList(),
+    val foldEdges: List<CanvasEdgeSpec> = emptyList(),
+    val openEdges: List<CanvasEdgeSpec> = emptyList(),
+    val symmetryInfo: FoldSymmetryInfo,
+    val previewBoundsStrategy: PreviewBoundsStrategy,
+    val unfoldStrategy: UnfoldStrategy = UnfoldStrategy.ROTATE_AND_OPTIONAL_MIRROR
+) {
+    val isPolygonal: Boolean
+        get() = polygonPoints.isNotEmpty()
+
+    fun resolvePolygonPoints(left: Float, top: Float, right: Float, bottom: Float): List<Offset> {
+        val width = right - left
+        val height = bottom - top
+        return polygonPoints.map { point ->
+            Offset(
+                x = left + width * point.xFraction,
+                y = top + height * point.yFraction
+            )
+        }
+    }
+}
+
 enum class FoldTechniqueCategory(val title: String) {
     TWO_PART("二分法"),
     THREE_PART("三分法"),
@@ -23,18 +116,19 @@ enum class FoldTechniqueCategory(val title: String) {
 enum class FoldTechniqueOption(
     val label: String,
     val category: FoldTechniqueCategory,
-    val foldMode: FoldMode?
+    val foldMode: FoldMode?,
+    val foldType: FoldType
 ) {
-    TWO_PART(label = "二分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.TWO_PART),
-    FOUR_PART(label = "四分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.FOUR_PART),
-    EIGHT_PART(label = "八分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.EIGHT_PART),
-    SIXTEEN_PART(label = "十六分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.EIGHT_POINT),
-    THREE_PART(label = "三分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.THREE_PART),
-    SIX_PART(label = "六分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.SIX_PART),
-    TWELVE_PART(label = "十二分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.TWELVE_PART),
-    FIVE_PART(label = "五分法", category = FoldTechniqueCategory.FIVE_PART, foldMode = FoldMode.FIVE_POINT),
-    TEN_PART(label = "十分法", category = FoldTechniqueCategory.FIVE_PART, foldMode = FoldMode.TEN_PART),
-    CONTINUOUS(label = "二分连续法", category = FoldTechniqueCategory.CONTINUOUS_TWO_PART, foldMode = null);
+    TWO_PART(label = "二分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.TWO_PART, foldType = FoldType.HALF_FOLD),
+    FOUR_PART(label = "四分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.FOUR_PART, foldType = FoldType.QUARTER_FOLD),
+    EIGHT_PART(label = "八分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.EIGHT_PART, foldType = FoldType.EIGHTH_FOLD),
+    SIXTEEN_PART(label = "十六分法", category = FoldTechniqueCategory.TWO_PART, foldMode = FoldMode.EIGHT_POINT, foldType = FoldType.SIXTEENTH_FOLD),
+    THREE_PART(label = "三分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.THREE_PART, foldType = FoldType.THIRD_FOLD),
+    SIX_PART(label = "六分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.SIX_PART, foldType = FoldType.SIXTH_FOLD),
+    TWELVE_PART(label = "十二分法", category = FoldTechniqueCategory.THREE_PART, foldMode = FoldMode.TWELVE_PART, foldType = FoldType.TWELFTH_FOLD),
+    FIVE_PART(label = "五分法", category = FoldTechniqueCategory.FIVE_PART, foldMode = FoldMode.FIVE_POINT, foldType = FoldType.FIFTH_FOLD),
+    TEN_PART(label = "十分法", category = FoldTechniqueCategory.FIVE_PART, foldMode = FoldMode.TEN_PART, foldType = FoldType.TENTH_FOLD),
+    CONTINUOUS(label = "二分连续法", category = FoldTechniqueCategory.CONTINUOUS_TWO_PART, foldMode = null, foldType = FoldType.CONTINUOUS_HALF_FOLD);
 
     fun effectiveFoldMode(continuousLayerCount: Int): FoldMode {
         return when (this) {
@@ -84,6 +178,14 @@ data class FoldGeometry(
     val mirrorEnabled: Boolean = true,
     val rotationStepAngle: Float = 360f / rotationCopies.coerceAtLeast(1)
 )
+
+private fun FoldGeometry.toSymmetryInfo(): FoldSymmetryInfo {
+    return FoldSymmetryInfo(
+        rotationCopies = rotationCopies,
+        rotationStepAngle = rotationStepAngle,
+        mirrorEnabled = mirrorEnabled
+    )
+}
 
 data class FoldSpec(
     val mode: FoldMode,
@@ -237,3 +339,166 @@ object FoldCatalog {
 
 val FoldMode.spec: FoldSpec
     get() = FoldCatalog.specOf(this)
+
+fun supportsSpecialCanvasMode(foldType: FoldType): Boolean {
+    return when (foldType) {
+        FoldType.HALF_FOLD,
+        FoldType.QUARTER_FOLD,
+        FoldType.EIGHTH_FOLD -> true
+
+        else -> false
+    }
+}
+
+fun supportsSpecialCanvasMode(option: FoldTechniqueOption): Boolean {
+    return supportsSpecialCanvasMode(option.foldType)
+}
+
+fun FoldMode.toFoldType(): FoldType {
+    return FoldTechniqueOption.fromFoldMode(this).foldType
+}
+
+fun CanvasMode.toggleFor(foldType: FoldType): CanvasMode {
+    if (!supportsSpecialCanvasMode(foldType)) return CanvasMode.SECTOR
+    return when (this) {
+        CanvasMode.SECTOR -> CanvasMode.SPECIAL_SHAPE
+        CanvasMode.SPECIAL_SHAPE -> CanvasMode.SECTOR
+    }
+}
+
+fun getCanvasModeLabel(foldType: FoldType, canvasMode: CanvasMode): String {
+    return when (canvasMode) {
+        CanvasMode.SECTOR -> "扇形"
+        CanvasMode.SPECIAL_SHAPE -> when (foldType) {
+            FoldType.HALF_FOLD,
+            FoldType.QUARTER_FOLD,
+            FoldType.EIGHTH_FOLD -> "异形"
+
+            else -> "默认"
+        }
+    }
+}
+
+object FoldCanvasRegistry {
+    fun getCanvasSpec(foldType: FoldType, canvasMode: CanvasMode): FoldCanvasSpec {
+        val effectiveCanvasMode = if (supportsSpecialCanvasMode(foldType)) {
+            canvasMode
+        } else {
+            CanvasMode.SECTOR
+        }
+        return when (foldType) {
+            FoldType.HALF_FOLD -> halfFoldSpec(effectiveCanvasMode)
+            FoldType.QUARTER_FOLD -> quarterFoldSpec(effectiveCanvasMode)
+            FoldType.EIGHTH_FOLD -> eighthFoldSpec(effectiveCanvasMode)
+            FoldType.SIXTEENTH_FOLD -> defaultSectorSpec(FoldMode.EIGHT_POINT, foldType)
+            FoldType.THIRD_FOLD -> defaultSectorSpec(FoldMode.THREE_PART, foldType)
+            FoldType.SIXTH_FOLD -> defaultSectorSpec(FoldMode.SIX_PART, foldType)
+            FoldType.TWELFTH_FOLD -> defaultSectorSpec(FoldMode.TWELVE_PART, foldType)
+            FoldType.FIFTH_FOLD -> defaultSectorSpec(FoldMode.FIVE_POINT, foldType)
+            FoldType.TENTH_FOLD -> defaultSectorSpec(FoldMode.TEN_PART, foldType)
+            FoldType.CONTINUOUS_HALF_FOLD -> defaultSectorSpec(FoldMode.TWO_PART, foldType)
+        }
+    }
+
+    fun getCanvasSpec(option: FoldTechniqueOption, canvasMode: CanvasMode): FoldCanvasSpec {
+        return getCanvasSpec(option.foldType, canvasMode)
+    }
+
+    fun getCanvasSpec(foldMode: FoldMode, canvasMode: CanvasMode): FoldCanvasSpec {
+        return getCanvasSpec(foldMode.toFoldType(), canvasMode)
+    }
+
+    private fun defaultSectorSpec(foldMode: FoldMode, foldType: FoldType): FoldCanvasSpec {
+        val foldGeometry = foldMode.spec.geometry
+        return FoldCanvasSpec(
+            foldType = foldType,
+            foldMode = foldMode,
+            canvasMode = CanvasMode.SECTOR,
+            shapeType = CanvasShapeType.SECTOR,
+            sectorParameters = SectorParameters(
+                startAngle = -90f,
+                sweepAngle = foldGeometry.wedgeSweepAngle
+            ),
+            symmetryInfo = foldGeometry.toSymmetryInfo(),
+            previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_TALL
+        )
+    }
+
+    private fun halfFoldSpec(canvasMode: CanvasMode): FoldCanvasSpec {
+        return when (canvasMode) {
+            CanvasMode.SECTOR -> defaultSectorSpec(FoldMode.TWO_PART, FoldType.HALF_FOLD)
+            CanvasMode.SPECIAL_SHAPE -> FoldCanvasSpec(
+                foldType = FoldType.HALF_FOLD,
+                foldMode = FoldMode.TWO_PART,
+                canvasMode = CanvasMode.SPECIAL_SHAPE,
+                shapeType = CanvasShapeType.RECTANGLE,
+                polygonPoints = listOf(
+                    NormalizedPoint(0.5f, 0f),
+                    NormalizedPoint(1f, 0f),
+                    NormalizedPoint(1f, 1f),
+                    NormalizedPoint(0.5f, 1f)
+                ),
+                foldEdges = listOf(CanvasEdgeSpec(3, 0, CanvasEdgeRole.FOLD)),
+                openEdges = listOf(
+                    CanvasEdgeSpec(0, 1, CanvasEdgeRole.OPEN),
+                    CanvasEdgeSpec(1, 2, CanvasEdgeRole.OPEN),
+                    CanvasEdgeSpec(2, 3, CanvasEdgeRole.OPEN)
+                ),
+                symmetryInfo = FoldMode.TWO_PART.spec.geometry.toSymmetryInfo(),
+                previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
+            )
+        }
+    }
+
+    private fun quarterFoldSpec(canvasMode: CanvasMode): FoldCanvasSpec {
+        return when (canvasMode) {
+            CanvasMode.SECTOR -> defaultSectorSpec(FoldMode.FOUR_PART, FoldType.QUARTER_FOLD)
+            CanvasMode.SPECIAL_SHAPE -> FoldCanvasSpec(
+                foldType = FoldType.QUARTER_FOLD,
+                foldMode = FoldMode.FOUR_PART,
+                canvasMode = CanvasMode.SPECIAL_SHAPE,
+                shapeType = CanvasShapeType.SQUARE,
+                polygonPoints = listOf(
+                    NormalizedPoint(0.5f, 0f),
+                    NormalizedPoint(1f, 0f),
+                    NormalizedPoint(1f, 0.5f),
+                    NormalizedPoint(0.5f, 0.5f)
+                ),
+                foldEdges = listOf(
+                    CanvasEdgeSpec(3, 0, CanvasEdgeRole.FOLD),
+                    CanvasEdgeSpec(2, 3, CanvasEdgeRole.FOLD)
+                ),
+                openEdges = listOf(
+                    CanvasEdgeSpec(0, 1, CanvasEdgeRole.OPEN),
+                    CanvasEdgeSpec(1, 2, CanvasEdgeRole.OPEN)
+                ),
+                symmetryInfo = FoldMode.FOUR_PART.spec.geometry.toSymmetryInfo(),
+                previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
+            )
+        }
+    }
+
+    private fun eighthFoldSpec(canvasMode: CanvasMode): FoldCanvasSpec {
+        return when (canvasMode) {
+            CanvasMode.SECTOR -> defaultSectorSpec(FoldMode.EIGHT_PART, FoldType.EIGHTH_FOLD)
+            CanvasMode.SPECIAL_SHAPE -> FoldCanvasSpec(
+                foldType = FoldType.EIGHTH_FOLD,
+                foldMode = FoldMode.EIGHT_PART,
+                canvasMode = CanvasMode.SPECIAL_SHAPE,
+                shapeType = CanvasShapeType.TRIANGLE,
+                polygonPoints = listOf(
+                    NormalizedPoint(0.5f, 0f),
+                    NormalizedPoint(1f, 0f),
+                    NormalizedPoint(1f, 0.5f)
+                ),
+                foldEdges = listOf(
+                    CanvasEdgeSpec(2, 0, CanvasEdgeRole.FOLD),
+                    CanvasEdgeSpec(0, 1, CanvasEdgeRole.FOLD)
+                ),
+                openEdges = listOf(CanvasEdgeSpec(1, 2, CanvasEdgeRole.OPEN)),
+                symmetryInfo = FoldMode.EIGHT_PART.spec.geometry.toSymmetryInfo(),
+                previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
+            )
+        }
+    }
+}

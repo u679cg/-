@@ -210,11 +210,14 @@ fun CreateScreen(
 
                 BottomActionBar(
                     selectedFoldTechnique = uiState.selectedFoldTechnique,
+                    selectedCanvasMode = uiState.selectedCanvasMode,
+                    supportsSpecialCanvasMode = uiState.supportsSpecialCanvasMode,
                     continuousFoldLayerCount = uiState.continuousFoldLayerCount,
                     canToggleFold = uiState.foldMode != FoldMode.NONE,
                     isFolded = uiState.isFolded,
                 onClear = { onAction(CreateUiAction.ClearCanvas) },
                 onOpenFoldSheet = { isFoldSheetVisible = true },
+                onToggleCanvasMode = { onAction(CreateUiAction.ToggleCanvasMode) },
                 onExpand = { onAction(CreateUiAction.ToggleFold) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
@@ -364,11 +367,14 @@ private fun SimpleIconButton(
 @Composable
 private fun BottomActionBar(
     selectedFoldTechnique: FoldTechniqueOption,
+    selectedCanvasMode: CanvasMode,
+    supportsSpecialCanvasMode: Boolean,
     continuousFoldLayerCount: Int,
     canToggleFold: Boolean,
     isFolded: Boolean,
     onClear: () -> Unit,
     onOpenFoldSheet: () -> Unit,
+    onToggleCanvasMode: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -399,8 +405,11 @@ private fun BottomActionBar(
                     .weight(1f)
                     .height(if (compactLayout) 56.dp else 60.dp),
                 selectedFoldTechnique = selectedFoldTechnique,
+                selectedCanvasMode = selectedCanvasMode,
+                supportsSpecialCanvasMode = supportsSpecialCanvasMode,
                 continuousFoldLayerCount = continuousFoldLayerCount,
-                onClick = onOpenFoldSheet
+                onClick = onOpenFoldSheet,
+                onToggleCanvasMode = onToggleCanvasMode
             )
             Spacer(modifier = Modifier.width(12.dp))
             CircleActionButton(
@@ -416,8 +425,11 @@ private fun BottomActionBar(
 @Composable
 private fun FoldTechniqueEntryButton(
     selectedFoldTechnique: FoldTechniqueOption,
+    selectedCanvasMode: CanvasMode,
+    supportsSpecialCanvasMode: Boolean,
     continuousFoldLayerCount: Int,
     onClick: () -> Unit,
+    onToggleCanvasMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val subtitle = if (selectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
@@ -437,10 +449,8 @@ private fun FoldTechniqueEntryButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalArrangement =  Arrangement.Absolute.Center,
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment =  Alignment.CenterVertically
-
-
         ) {
             Text(
                 text = "当前折法：",
@@ -454,7 +464,68 @@ private fun FoldTechniqueEntryButton(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
+            if (supportsSpecialCanvasMode) {
+                Spacer(modifier = Modifier.width(10.dp))
+                CanvasModeToggle(
+                    selectedMode = selectedCanvasMode,
+                    foldType = selectedFoldTechnique.foldType,
+                    onToggle = onToggleCanvasMode
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun CanvasModeToggle(
+    selectedMode: CanvasMode,
+    foldType: FoldType,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onToggle),
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFFF6EFE6)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CanvasModeChip(
+                text = getCanvasModeLabel(foldType, CanvasMode.SECTOR),
+                selected = selectedMode == CanvasMode.SECTOR
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            CanvasModeChip(
+                text = getCanvasModeLabel(foldType, CanvasMode.SPECIAL_SHAPE),
+                selected = selectedMode == CanvasMode.SPECIAL_SHAPE
+            )
+        }
+    }
+}
+
+@Composable
+private fun CanvasModeChip(
+    text: String,
+    selected: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) PaperRed else Color.Transparent)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else Color(0xFF7B6F64),
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+        )
     }
 }
 
