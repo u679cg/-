@@ -36,8 +36,15 @@ import com.example.kpappercutting.ui.theme.PanmenFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+// 1. 修改 HomeScreen 签名，接收跳转函数
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onNavigateToJieFu: () -> Unit = {},
+               onNavigateToMiaoXiang: () -> Unit = {}, // <-- 加上这个参数,首页图标绑定点击事件
+               onNavigateToKePu: () -> Unit = {}, // <-- 加上参数
+               onNavigateToChallenge: () -> Unit = {} // <-- 加上参数
+
+               ) {
+    // <-- 修改这里
     // 使用 Column 并开启纵向滚动
     Column(
         modifier = Modifier
@@ -58,8 +65,15 @@ fun HomeScreen() {
 
         Spacer(modifier = Modifier.height(24.dp))
 
+
         // 3. 四个快捷功能入口
-        QuickActionGrid()
+        // 在调用 QuickActionGrid 的地方，把函数传进去
+        QuickActionGrid(onNavigateToJieFu = onNavigateToJieFu,
+            onNavigateToMiaoXiang = onNavigateToMiaoXiang, // <-- 传进去
+            onNavigateToKePu = onNavigateToKePu, // <-- 传进去
+            onNavigateToChallenge = onNavigateToChallenge // <-- 传进去
+
+            )
 
         Spacer(modifier = Modifier.height(30.dp))
 
@@ -251,21 +265,35 @@ fun PromotionCard() {
     }
 }
 
+// 2. 修改 QuickActionGrid，传递点击事件
 @Composable
-fun QuickActionGrid() {
+fun QuickActionGrid(onNavigateToJieFu: () -> Unit,
+                    onNavigateToMiaoXiang: () -> Unit, // <-- 加上这个参数
+                    onNavigateToKePu: () -> Unit, // <-- 加上参数
+                    onNavigateToChallenge: () -> Unit // <-- 加上参数
+
+                    ) {
+    // <-- 修改这里
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        ActionItem("闯关", "ic_game") // 这里的字符串是占位符
-        ActionItem("妙想", "ic_greatthink")
-        ActionItem("科普", "ic_popscience")
-        ActionItem("挑战", "ic_challenge")
+        // 给揭福按钮加上 onClick
+        ActionItem("揭福", "ic_game", onClick = onNavigateToJieFu) // 这里的字符串是占位符
+        // 给妙想加上 onClick
+        ActionItem("妙想", "ic_greatthink", onClick = onNavigateToMiaoXiang)
+//      // 加点击
+        ActionItem("科普", "ic_popscience", onClick = onNavigateToKePu)
+        //加点击
+        ActionItem("挑战", "ic_challenge", onClick = onNavigateToChallenge)
     }
 }
 
+
+// 3. 修改 ActionItem，让它支持被点击
 @Composable
-fun ActionItem(label: String, iconPlaceholder: String) {
+fun ActionItem(label: String, iconPlaceholder: String, onClick: () -> Unit = {}) {
+    // <-- 增加 onClick 参数
     val iconRes = when (iconPlaceholder) {
         "ic_game" -> R.drawable.ic_game
         "ic_greatthink" -> R.drawable.ic_greatthink
@@ -275,7 +303,8 @@ fun ActionItem(label: String, iconPlaceholder: String) {
     }
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(onClick = onClick)// <-- 添加点击修饰符
     ) {
         Surface(
             modifier = Modifier.size(48.dp),
