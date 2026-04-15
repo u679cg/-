@@ -72,6 +72,8 @@ fun CreateScreen(
     uiState: CreateUiState,
     engine: PaperCutEngine,
     onAction: (CreateUiAction) -> Unit,
+    isPatternSheetVisible: Boolean,
+    onPatternSheetVisibilityChange: (Boolean) -> Unit,
     onOpenAddPattern: () -> Unit,
     onMenuAction: (CreationMenuAction) -> Unit = {},
     onBack: () -> Unit = {}
@@ -79,7 +81,6 @@ fun CreateScreen(
     var isColorPaletteVisible by rememberSaveable { mutableStateOf(false) }
     var isEraserSliderVisible by rememberSaveable { mutableStateOf(false) }
     var isFoldSheetVisible by rememberSaveable { mutableStateOf(false) }
-    var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
     var colorAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var eraserAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -113,11 +114,11 @@ fun CreateScreen(
                 onSelectTool = {
                     dismissFloatingPanels()
                     isFoldSheetVisible = false
-                    isPatternSheetVisible = false
+                    onPatternSheetVisibilityChange(false)
                     onAction(CreateUiAction.SelectTool(it))
                 },
                 onEraserToolClick = {
-                    isPatternSheetVisible = false
+                    onPatternSheetVisibilityChange(false)
                     if (uiState.selectedTool == EditTool.ERASER) {
                         isColorPaletteVisible = false
                         isEraserSliderVisible = !isEraserSliderVisible
@@ -129,7 +130,7 @@ fun CreateScreen(
                 },
                 isColorControlSelected = isColorPaletteVisible,
                 onColorControlClick = {
-                    isPatternSheetVisible = false
+                    onPatternSheetVisibilityChange(false)
                     isEraserSliderVisible = false
                     isColorPaletteVisible = !isColorPaletteVisible
                 },
@@ -137,7 +138,7 @@ fun CreateScreen(
                 onPatternClick = {
                     dismissFloatingPanels()
                     isFoldSheetVisible = false
-                    isPatternSheetVisible = !isPatternSheetVisible
+                    onPatternSheetVisibilityChange(!isPatternSheetVisible)
                 },
                 onEraserAnchorPositioned = { eraserAnchorBounds = it },
                 onColorAnchorPositioned = { colorAnchorBounds = it }
@@ -212,9 +213,9 @@ fun CreateScreen(
                     continuousFoldLayerCount = uiState.continuousFoldLayerCount,
                     canToggleFold = uiState.foldMode != FoldMode.NONE,
                     isFolded = uiState.isFolded,
-                    onClear = { onAction(CreateUiAction.ClearCanvas) },
-                    onOpenFoldSheet = { isFoldSheetVisible = true },
-                    onExpand = { onAction(CreateUiAction.ToggleFold) },
+                onClear = { onAction(CreateUiAction.ClearCanvas) },
+                onOpenFoldSheet = { isFoldSheetVisible = true },
+                onExpand = { onAction(CreateUiAction.ToggleFold) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }
@@ -240,14 +241,13 @@ fun CreateScreen(
                 builtinPatterns = uiState.builtinPatterns,
                 customPatterns = uiState.customPatterns,
                 onAddPatternClick = {
-                    isPatternSheetVisible = false
                     onOpenAddPattern()
                 },
                 onPatternSelected = { pattern ->
                     onAction(CreateUiAction.StartPatternPlacement(pattern))
-                    isPatternSheetVisible = false
+                    onPatternSheetVisibilityChange(false)
                 },
-                onDismissRequest = { isPatternSheetVisible = false }
+                onDismissRequest = { onPatternSheetVisibilityChange(false) }
             )
         }
     }
@@ -840,6 +840,8 @@ fun CreateScreenPreview() {
             ),
             engine = PaperCutEngine(),
             onAction = {},
+            isPatternSheetVisible = false,
+            onPatternSheetVisibilityChange = {},
             onOpenAddPattern = {},
             onMenuAction = {}
         )

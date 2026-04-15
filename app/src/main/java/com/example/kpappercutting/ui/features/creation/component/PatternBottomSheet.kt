@@ -7,15 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,12 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.ui.features.creation.BuiltinPattern
 import com.example.kpappercutting.ui.features.creation.CustomPattern
 import com.example.kpappercutting.ui.features.creation.PatternCatalog
@@ -76,43 +76,42 @@ fun PatternBottomSheet(
             Text(
                 text = "选择形状镂刻图案",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
                 color = Color(0xFF252525),
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
             Spacer(modifier = Modifier.height(20.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            val patternItems = buildList<PatternGridItem> {
+                add(PatternGridItem.AddAction)
+                builtinPatterns.forEach { add(PatternGridItem.SourceItem(it, true)) }
+                customPatterns.forEach { add(PatternGridItem.SourceItem(it, it.isCuttable)) }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 58.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(320.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    AddPatternCard(onClick = onAddPatternClick)
-                }
-                items(builtinPatterns, key = { it.id }) { pattern ->
-                    PatternSourceCard(
-                        title = pattern.displayName,
-                        source = pattern,
-                        enabled = true,
-                        subtitle = "内置图案",
-                        onClick = { onPatternSelected(pattern) }
-                    )
-                }
-                items(customPatterns, key = { it.id }) { pattern ->
-                    PatternSourceCard(
-                        title = pattern.displayName,
-                        source = pattern,
-                        enabled = pattern.isCuttable,
-                        subtitle = if (pattern.isCuttable) "已提取轮廓" else "提取失败",
-                        onClick = { onPatternSelected(pattern) }
-                    )
+                items(
+                    count = patternItems.size,
+                    key = { index ->
+                        when (val item = patternItems[index]) {
+                            PatternGridItem.AddAction -> "add_pattern"
+                            is PatternGridItem.SourceItem -> item.source.id
+                        }
+                    }
+                ) { index ->
+                    when (val item = patternItems[index]) {
+                        PatternGridItem.AddAction -> AddPatternCard(onClick = onAddPatternClick)
+                        is PatternGridItem.SourceItem -> PatternSourceCard(
+                            source = item.source,
+                            enabled = item.enabled,
+                            onClick = { onPatternSelected(item.source) }
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "内置图案和成功提取轮廓的 PNG 图案都可直接放置并确认镂刻。",
-                color = Color(0xFF817970),
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
@@ -124,42 +123,27 @@ private fun AddPatternCard(
 ) {
     Surface(
         modifier = Modifier
-            .width(110.dp)
-            .height(140.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFFF5EFE8)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(54.dp)
-                    .background(Color.White, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "+",
-                    color = PaperRed,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "新增图案",
-                color = Color(0xFF45403B),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(18.dp),
+                clip = false,
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x31000000)
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
-                text = "导入 PNG",
-                color = Color(0xFF8C8378),
-                fontSize = 12.sp
+                text = "+",
+                color = PaperRed,
+                style = MaterialTheme.typography.headlineSmall
             )
         }
     }
@@ -167,62 +151,48 @@ private fun AddPatternCard(
 
 @Composable
 private fun PatternSourceCard(
-    title: String,
     source: PatternSource,
-    subtitle: String,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
-            .width(110.dp)
-            .height(140.dp)
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(18.dp),
+                clip = false,
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x31000000)
+            )
             .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = if (enabled) Color(0xFFF8F4EF) else Color(0xFFF3F0EB)
+        shape = RoundedCornerShape(18.dp),
+        color = if (enabled) Color.White else Color(0xFFF7F7F7)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .background(Color.White, RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                PatternPreview(source = source)
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = title,
-                color = if (enabled) Color(0xFF45403B) else Color(0xFF8F887F),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                color = Color(0xFF8C8378),
-                fontSize = 11.sp
-            )
+            PatternPreview(source = source, enabled = enabled)
         }
     }
 }
 
 @Composable
-private fun PatternPreview(source: PatternSource) {
+private fun PatternPreview(
+    source: PatternSource,
+    enabled: Boolean = true
+) {
     val previewPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = PatternDefaults.PREVIEW_COLOR
+            color = if (enabled) PatternDefaults.PREVIEW_COLOR else 0xFFBDB6AE.toInt()
             style = Paint.Style.FILL
         }
     }
     val path = remember(source) { PatternCatalog.unitPathFor(source) }
 
-    Canvas(modifier = Modifier.size(34.dp)) {
+    Canvas(modifier = Modifier.size(30.dp)) {
         val previewPath = path ?: return@Canvas
         val matrix = android.graphics.Matrix().apply {
             postScale(size.width * 0.9f, size.height * 0.9f)
@@ -231,5 +201,31 @@ private fun PatternPreview(source: PatternSource) {
         drawIntoCanvas { canvas ->
             canvas.nativeCanvas.drawPath(android.graphics.Path(previewPath).apply { transform(matrix) }, previewPaint)
         }
+    }
+}
+
+private sealed interface PatternGridItem {
+    data object AddAction : PatternGridItem
+    data class SourceItem(
+        val source: PatternSource,
+        val enabled: Boolean
+    ) : PatternGridItem
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFDF8F2, device = "spec:width=1080px,height=2340px,dpi=440")
+@Composable
+private fun PatternBottomSheetPreview() {
+    MaterialTheme {
+        PatternBottomSheet(
+            builtinPatterns = BuiltinPattern.entries,
+            customPatterns = listOf(
+                CustomPattern(displayName = "窗花", uriString = "content://pattern/1"),
+                CustomPattern(displayName = "蝴蝶", uriString = "content://pattern/2"),
+                CustomPattern(displayName = "团花", uriString = "content://pattern/3")
+            ),
+            onAddPatternClick = {},
+            onPatternSelected = {},
+            onDismissRequest = {}
+        )
     }
 }

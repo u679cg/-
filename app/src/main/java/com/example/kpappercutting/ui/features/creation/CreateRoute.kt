@@ -34,6 +34,7 @@ fun CreateRoute(
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
+    var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -54,6 +55,8 @@ fun CreateRoute(
                 uiState = viewModel.uiState,
                 engine = viewModel.engine,
                 onAction = viewModel::onAction,
+                isPatternSheetVisible = isPatternSheetVisible,
+                onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
                 onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
                 onMenuAction = { action ->
                     if (action == CreationMenuAction.INITIALIZE_CANVAS) {
