@@ -56,18 +56,24 @@ import kotlin.math.absoluteValue
 
 @Composable
 fun CultureScreen(
-    viewModel: CultureViewModel = viewModel()
+    viewModel: CultureViewModel = viewModel(),
+    onNavigateToDetail: (CultureEraUiModel) -> Unit = {}, // <-- 新增跳转回调
+    onNavigateToPatternDetail: (CulturePatternUiModel) -> Unit = {} // <-- 新增, 在 CultureScreen 签名处接收回调
 ) {
     CultureScreenContent(
         uiState = viewModel.uiState,
-        onEraSettled = viewModel::selectEra
+        onEraSettled = viewModel::selectEra,
+        onNavigateToDetail = onNavigateToDetail, // <-- 往下传
+        onNavigateToPatternDetail = onNavigateToPatternDetail // <-- 往下传
     )
 }
 
 @Composable
 private fun CultureScreenContent(
     uiState: CultureUiState,
-    onEraSettled: (Int) -> Unit
+    onEraSettled: (Int) -> Unit,
+    onNavigateToDetail: (CultureEraUiModel) -> Unit, // <-- 接收
+    onNavigateToPatternDetail: (CulturePatternUiModel) -> Unit // <-- 接收,依次往下传递给 CultureScreenContent -> 并在里面传给 ClassicPatternsSection
 ) {
     val headerHeight = 200.dp
     val panelOverlap = 28.dp
@@ -104,16 +110,21 @@ private fun CultureScreenContent(
                 eras = uiState.eras,
                 selectedEra = uiState.selectedEra,
                 initialSelectedIndex = uiState.selectedEraIndex,
-                onEraSettled = onEraSettled
+                onEraSettled = onEraSettled,
+                onNavigateToDetail = onNavigateToDetail // <-- 继续传
             )
             Spacer(modifier = Modifier.height(18.dp))
             SectionTitle("剪纸技法")
             Spacer(modifier = Modifier.height(14.dp))
             TechniqueSection(uiState.techniques)
             Spacer(modifier = Modifier.height(18.dp))
+
             SectionTitle("经典纹样")
             Spacer(modifier = Modifier.height(4.dp))
-            ClassicPatternsSection(uiState.patterns)
+            ClassicPatternsSection(
+                items = uiState.patterns,
+                onPatternClick = onNavigateToPatternDetail // <-- 传给经典纹样板块
+            )
             Spacer(modifier = Modifier.height(16.dp))
             BottomEndMark()
         }
@@ -146,7 +157,8 @@ private fun PaperCutHistorySection(
     eras: List<CultureEraUiModel>,
     selectedEra: CultureEraUiModel,
     initialSelectedIndex: Int,
-    onEraSettled: (Int) -> Unit
+    onEraSettled: (Int) -> Unit,
+    onNavigateToDetail: (CultureEraUiModel) -> Unit // <-- 接收
 ) {
     if (eras.isEmpty()) return
 
@@ -212,7 +224,20 @@ private fun PaperCutHistorySection(
                         alpha = cardAlpha
                     }
                     .clickable {
-                        coroutineScope.launch { pagerState.animateScrollToPage(page) }
+                        // 【修复点击逻辑】：判断被点击的页面索引是否等于当前 Pager 居中的索引
+                        // 注意：这里的 page 是虚拟无限分页的索引，我们需要计算余数匹配
+                        val currentCenteredIndex = pagerState.currentPage.floorMod(eraCount)
+                        val clickedIndex = page.floorMod(eraCount)
+
+                        if (currentCenteredIndex == clickedIndex) {
+                            // 如果点击的是当前居中的卡片，则进入详情页
+                            onNavigateToDetail(era)
+                        } else {
+                            // 如果点击的是两侧的卡片，则滑动让它居中
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(page)
+                            }
+                        }
                     },
                 shape = RoundedCornerShape(16.dp),
                 color = containerColor,
@@ -257,9 +282,15 @@ private fun PaperCutHistorySection(
         }
 
         Spacer(modifier = Modifier.height(18.dp))
-
+// 2. 给简介文字框加上点击事件，点击也可进入对应详情页
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp)) // 先 clip，保证点击水波纹不溢出圆角
+                .clickable {
+                    // 点击简介框，直接传入当前选中的 Era 数据进入详情页
+                    onNavigateToDetail(selectedEra)
+                },
             color = Color(0xFFF8F1E7),
             shape = RoundedCornerShape(18.dp)
         ) {
@@ -321,7 +352,8 @@ private fun TechniqueSection(
 
 @Composable
 private fun ClassicPatternsSection(
-    items: List<CulturePatternUiModel>
+    items: List<CulturePatternUiModel>,
+    onPatternClick: (CulturePatternUiModel) -> Unit // <-- 接收点击事件
 ) {
     Row(
         modifier = Modifier
@@ -332,7 +364,9 @@ private fun ClassicPatternsSection(
     ) {
         items.forEach { item ->
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                // 给每一列（或具体的Box）加上点击事件
+                modifier = Modifier.clickable { onPatternClick(item) }
             ) {
                 Box(
                     modifier = Modifier
@@ -396,13 +430,3 @@ private fun SectionTitle(title: String) {
     )
 }
 
-@Preview(showBackground = true, device = "spec:width=1080px,height=2340px,dpi=440")
-@Composable
-private fun CultureScreenPreview() {
-    MaterialTheme {
-        CultureScreenContent(
-            uiState = CultureUiState(),
-            onEraSettled = {}
-        )
-    }
-}
