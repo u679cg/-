@@ -137,8 +137,8 @@ class FoldAnimationRenderer {
         val normal = creaseNormal(model.crease, model.direction)
         val start = model.crease.center - direction * (model.crease.length / 2f)
         val end = model.crease.center + direction * (model.crease.length / 2f)
-        val rotationHandle = model.crease.center + direction * (model.crease.length * 0.32f)
-        val hintPoint = model.crease.center + normal * 54.dp.toPx()
+        val rotationHandle = model.crease.center + direction * 72.dp.toPx()
+        val hintPoint = model.crease.center + normal * 56.dp.toPx()
 
         drawIntoCanvas { canvas ->
             val strokeWidth = 2.dp.toPx()

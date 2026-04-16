@@ -17,7 +17,10 @@ sealed interface CreateUiAction {
     data class UpdateActivePattern(val pattern: EditablePatternState) : CreateUiAction
     data object ToggleCreaseMode : CreateUiAction
     data class StartCreaseEdit(val handle: CreaseHandle) : CreateUiAction
-    data class UpdateCreaseCenter(val point: Offset) : CreateUiAction
+    data class UpdateCreaseCenter(
+        val point: Offset,
+        val snapDistance: Float
+    ) : CreateUiAction
     data class UpdateCreaseAngle(val point: Offset) : CreateUiAction
     data object EndCreaseEdit : CreateUiAction
     data object ToggleCreaseDirection : CreateUiAction
@@ -27,6 +30,7 @@ sealed interface CreateUiAction {
     ) : CreateUiAction
     data class SyncFoldingAnimation(val progress: Float) : CreateUiAction
     data object CompleteCreaseFold : CreateUiAction
+    data object ApplyNextCreaseFoldStep : CreateUiAction
     data object ExpandCreaseFold : CreateUiAction
     data class StartStroke(val point: Offset) : CreateUiAction
     data class AppendStrokePoint(val point: Offset) : CreateUiAction

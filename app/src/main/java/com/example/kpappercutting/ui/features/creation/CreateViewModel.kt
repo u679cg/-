@@ -7,6 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
 
+private data class ManualCreaseStep(
+    val crease: FoldCrease,
+    val direction: FoldDirection
+)
+
 class CreateViewModel : ViewModel() {
     val engine = PaperCutEngine()
     private val creaseToolController = FoldCreaseToolController()
@@ -22,6 +27,8 @@ class CreateViewModel : ViewModel() {
     private var crease: FoldCrease? = null
     private var creaseDirection: FoldDirection = FoldDirection.POSITIVE_NORMAL
     private var foldInteractionState: FoldInteractionState = FoldInteractionState.Idle
+    private var creaseFoldSequence: List<ManualCreaseStep> = emptyList()
+    private var appliedCreaseFoldSteps: Int = 0
 
     var uiState by mutableStateOf(CreateUiState())
         private set
@@ -66,7 +73,10 @@ class CreateViewModel : ViewModel() {
             is CreateUiAction.AddCustomPattern -> customPatterns = customPatterns + action.pattern
             CreateUiAction.ToggleCreaseMode -> toggleCreaseMode()
             is CreateUiAction.StartCreaseEdit -> beginCreaseEditing(action.handle)
-            is CreateUiAction.UpdateCreaseCenter -> updateCreaseCenter(action.point)
+            is CreateUiAction.UpdateCreaseCenter -> updateCreaseCenter(
+                point = action.point,
+                snapDistance = action.snapDistance
+            )
             is CreateUiAction.UpdateCreaseAngle -> updateCreaseAngle(action.point)
             CreateUiAction.EndCreaseEdit -> endCreaseEditing()
             CreateUiAction.ToggleCreaseDirection -> toggleCreaseDirection()
@@ -76,6 +86,7 @@ class CreateViewModel : ViewModel() {
             )
             is CreateUiAction.SyncFoldingAnimation -> syncFoldingAnimation(action.progress)
             CreateUiAction.CompleteCreaseFold -> completeCreaseFold()
+            CreateUiAction.ApplyNextCreaseFoldStep -> applyNextCreaseFoldStep()
             CreateUiAction.ExpandCreaseFold -> expandCreaseFold()
 
             CreateUiAction.EndStroke -> engine.endStroke()
@@ -86,7 +97,10 @@ class CreateViewModel : ViewModel() {
                     engine.toggleFold()
                 }
             }
-            CreateUiAction.ClearCanvas -> engine.clearCanvasPreservingFoldSelection()
+            CreateUiAction.ClearCanvas -> {
+                clearCreaseFoldSequence()
+                engine.clearCanvasPreservingFoldSelection()
+            }
             CreateUiAction.DeleteActivePattern -> activePattern = null
             CreateUiAction.ConfirmActivePattern -> confirmActivePattern()
             CreateUiAction.Undo -> engine.undo()
@@ -97,6 +111,8 @@ class CreateViewModel : ViewModel() {
 
     fun resetCanvas() {
         engine.resetAll()
+        creaseFoldSequence = emptyList()
+        appliedCreaseFoldSteps = 0
         crease = null
         foldInteractionState = FoldInteractionState.Idle
         creaseDirection = FoldDirection.POSITIVE_NORMAL
@@ -107,6 +123,7 @@ class CreateViewModel : ViewModel() {
         } else {
             traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
         }
+        applyCanvasSpecToEngineForMode(forceRebuild = true)
         persistSession()
         syncUiState()
     }
@@ -209,6 +226,8 @@ class CreateViewModel : ViewModel() {
             isCreaseFeatureAvailable = isCreaseFeatureAvailable,
             canUndo = engine.canUndo,
             canRedo = engine.canRedo,
+            canApplyNextCreaseFoldStep = appliedCreaseFoldSteps < creaseFoldSequence.size,
+            canExpandCreaseFoldStep = appliedCreaseFoldSteps > 0,
             canExpand = engine.canExpand || engine.isManualCreaseFolded(),
             renderVersion = engine.renderVersion
         )
@@ -270,6 +289,7 @@ class CreateViewModel : ViewModel() {
     }
 
     private fun updatePaperShape(shape: com.example.kpappercutting.data.model.PaperShape) {
+        clearCreaseFoldSequence()
         engine.setShape(shape)
         if (CreationMode.fromShape(shape) != CreationMode.FREE) {
             crease = null
@@ -287,10 +307,7 @@ class CreateViewModel : ViewModel() {
                 canvasMode = traditionalSelectedCanvasMode
             )
         } else {
-            FoldCanvasRegistry.getCanvasSpec(
-                foldType = FoldType.HALF_FOLD,
-                canvasMode = CanvasMode.SECTOR
-            )
+            FoldCanvasRegistry.getFreeCreateCanvasSpec()
         }
         engine.setFoldCanvasSpec(spec, forceRebuild = forceRebuild)
     }
@@ -324,13 +341,17 @@ class CreateViewModel : ViewModel() {
         foldInteractionState = FoldInteractionState.EditingCrease(activeHandle = handle)
     }
 
-    private fun updateCreaseCenter(point: androidx.compose.ui.geometry.Offset) {
+    private fun updateCreaseCenter(
+        point: androidx.compose.ui.geometry.Offset,
+        snapDistance: Float
+    ) {
         val currentCrease = crease ?: return
         val snapshot = engine.paperCanvasSnapshot() ?: return
         crease = creaseToolController.moveCrease(
             crease = currentCrease,
             snapshot = snapshot,
-            newCenter = point
+            newCenter = point,
+            snapDistance = snapDistance
         )
     }
 
@@ -385,26 +406,81 @@ class CreateViewModel : ViewModel() {
 
     private fun completeCreaseFold() {
         val currentCrease = crease ?: return
-        val snapshot = engine.paperCanvasSnapshot() ?: return
-        val geometry = paperGeometryEngine.resolveFoldGeometry(snapshot, currentCrease, creaseDirection)
+        if (appliedCreaseFoldSteps < creaseFoldSequence.size) {
+            creaseFoldSequence = creaseFoldSequence.take(appliedCreaseFoldSteps)
+        }
+        applyCreaseFold(
+            creaseToApply = currentCrease,
+            direction = creaseDirection
+        )
+        creaseFoldSequence = creaseFoldSequence + ManualCreaseStep(
+            crease = currentCrease,
+            direction = creaseDirection
+        )
+        appliedCreaseFoldSteps = creaseFoldSequence.size
+        foldInteractionState = FoldInteractionState.Folded
+    }
+
+    private fun applyNextCreaseFoldStep() {
+        if (appliedCreaseFoldSteps >= creaseFoldSequence.size) return
+        val step = creaseFoldSequence[appliedCreaseFoldSteps]
+        applyCreaseFold(
+            creaseToApply = step.crease,
+            direction = step.direction
+        )
+        appliedCreaseFoldSteps += 1
+        crease = null
+        foldInteractionState = if (engine.isManualCreaseFolded()) {
+            FoldInteractionState.Folded
+        } else {
+            FoldInteractionState.Idle
+        }
+    }
+
+    private fun expandCreaseFold() {
+        if (appliedCreaseFoldSteps <= 0 || !engine.isManualCreaseFolded()) {
+            crease = null
+            foldInteractionState = FoldInteractionState.Idle
+            return
+        }
+        engine.expandManualCreaseFold()
+        appliedCreaseFoldSteps = (appliedCreaseFoldSteps - 1).coerceAtLeast(0)
+        crease = null
+        foldInteractionState = if (engine.isManualCreaseFolded()) {
+            FoldInteractionState.Folded
+        } else {
+            FoldInteractionState.Idle
+        }
+    }
+
+    private fun applyCreaseFold(
+        creaseToApply: FoldCrease,
+        direction: FoldDirection
+    ) {
+        val geometryPolygon = engine.currentPaperPolygon().takeIf { it.size >= 3 }
+            ?: engine.paperCanvasSnapshot()?.let(paperGeometryEngine::buildPaperPolygon)
+            ?: return
+        val geometry = paperGeometryEngine.resolveFoldGeometry(
+            polygon = geometryPolygon,
+            crease = creaseToApply,
+            direction = direction
+        )
+        val foldedCompositeBitmap = engine.buildManualCreaseFoldCompositeBitmap(
+            staticPolygon = geometry.staticPolygon,
+            movingPolygon = geometry.movingPolygon,
+            mirroredMovingPolygon = geometry.mirroredMovingPolygon,
+            crease = creaseToApply,
+            direction = direction
+        )
         engine.commitManualCreaseFold(
             foldedPolygons = listOf(
                 geometry.staticPolygon,
                 geometry.mirroredMovingPolygon
             ),
-            crease = currentCrease,
-            foldedCompositeBitmap = null
+            crease = creaseToApply,
+            direction = direction,
+            foldedCompositeBitmap = foldedCompositeBitmap
         )
-        foldInteractionState = FoldInteractionState.Folded
-    }
-
-    private fun expandCreaseFold() {
-        if (!engine.isManualCreaseFolded()) {
-            foldInteractionState = FoldInteractionState.Idle
-            return
-        }
-        engine.expandManualCreaseFold()
-        foldInteractionState = FoldInteractionState.Idle
     }
 
     private fun createOrRefreshDefaultCrease(): FoldCrease? {
@@ -418,5 +494,10 @@ class CreateViewModel : ViewModel() {
             center = snapshot.center,
             length = minOf(snapshot.paperWidth, snapshot.paperHeight) * 1.4f
         ) ?: creaseToolController.createDefaultCrease(snapshot)
+    }
+
+    private fun clearCreaseFoldSequence() {
+        creaseFoldSequence = emptyList()
+        appliedCreaseFoldSteps = 0
     }
 }

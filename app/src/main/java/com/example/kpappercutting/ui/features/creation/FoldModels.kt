@@ -380,6 +380,24 @@ fun getCanvasModeLabel(foldType: FoldType, canvasMode: CanvasMode): String {
 }
 
 object FoldCanvasRegistry {
+    fun getFreeCreateCanvasSpec(): FoldCanvasSpec {
+        return FoldCanvasSpec(
+            foldType = FoldType.HALF_FOLD,
+            foldMode = FoldMode.NONE,
+            canvasMode = CanvasMode.SPECIAL_SHAPE,
+            shapeType = CanvasShapeType.SQUARE,
+            basePaperShapeOverride = PaperShape.SQUARE,
+            polygonPoints = listOf(
+                NormalizedPoint(0f, 0f),
+                NormalizedPoint(1f, 0f),
+                NormalizedPoint(1f, 1f),
+                NormalizedPoint(0f, 1f)
+            ),
+            symmetryInfo = FoldMode.NONE.spec.geometry.toSymmetryInfo(),
+            previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
+        )
+    }
+
     fun getCanvasSpec(foldType: FoldType, canvasMode: CanvasMode): FoldCanvasSpec {
         val effectiveCanvasMode = if (supportsSpecialCanvasMode(foldType)) {
             canvasMode

@@ -30,7 +30,18 @@ class PaperGeometryEngine {
         crease: FoldCrease,
         direction: FoldDirection
     ): FoldGeometryResult {
-        val polygon = buildPaperPolygon(snapshot)
+        return resolveFoldGeometry(
+            polygon = buildPaperPolygon(snapshot),
+            crease = crease,
+            direction = direction
+        )
+    }
+
+    fun resolveFoldGeometry(
+        polygon: List<Offset>,
+        crease: FoldCrease,
+        direction: FoldDirection
+    ): FoldGeometryResult {
         val line = crease.asLineEquation()
         val movingPolygon = clipPolygon(
             polygon = polygon,

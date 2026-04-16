@@ -220,8 +220,10 @@ fun CreateScreen(
                             uiState.foldMode != FoldMode.NONE || uiState.foldInteractionState == FoldInteractionState.Folded
 
                         CreationMode.FREE ->
-                            uiState.foldInteractionState == FoldInteractionState.Folded
+                            uiState.canApplyNextCreaseFoldStep || uiState.canExpandCreaseFoldStep
                     },
+                    canApplyNextCreaseFoldStep = uiState.canApplyNextCreaseFoldStep,
+                    canExpandCreaseFoldStep = uiState.canExpandCreaseFoldStep,
                     isFolded = uiState.isFolded,
                     onClear = { onAction(CreateUiAction.ClearCanvas) },
                     onOpenFoldSheet = { isFoldSheetVisible = true },
@@ -229,6 +231,7 @@ fun CreateScreen(
                         onAction(CreateUiAction.ToggleTraditionalCanvasMode)
                     },
                     onCrease = { onAction(CreateUiAction.ToggleCreaseMode) },
+                    onFold = { onAction(CreateUiAction.ApplyNextCreaseFoldStep) },
                     onExpand = {
                         if (uiState.foldInteractionState == FoldInteractionState.Folded) {
                             onAction(CreateUiAction.ExpandCreaseFold)
@@ -391,11 +394,14 @@ private fun BottomActionBar(
     isCreaseModeActive: Boolean,
     traditionalFoldUiState: TraditionalFoldUiState?,
     canToggleFold: Boolean,
+    canApplyNextCreaseFoldStep: Boolean,
+    canExpandCreaseFoldStep: Boolean,
     isFolded: Boolean,
     onClear: () -> Unit,
     onOpenFoldSheet: () -> Unit,
     onToggleTraditionalCanvasMode: () -> Unit,
     onCrease: () -> Unit,
+    onFold: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -437,11 +443,10 @@ private fun BottomActionBar(
                 Spacer(modifier = Modifier.weight(1f))
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            )
-            {
-                if (isCreaseFeatureAvailable) {
+            if (creationMode == CreationMode.FREE) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     CircleActionButton(
                         text = "折痕",
                         enabled = true,
@@ -449,14 +454,32 @@ private fun BottomActionBar(
                         selected = isCreaseModeActive,
                         onClick = onCrease
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    CircleActionButton(
+                        text = "折叠",
+                        enabled = canApplyNextCreaseFoldStep,
+                        size = sideButtonSize,
+                        onClick = onFold
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    CircleActionButton(
+                        text = "展开",
+                        enabled = canExpandCreaseFoldStep,
+                        size = sideButtonSize,
+                        onClick = onExpand
+                    )
                 }
-                CircleActionButton(
-                    text = if (isFolded) "展开" else "折叠",
-                    enabled = canToggleFold,
-                    size = sideButtonSize,
-                    onClick = onExpand
-                )
+            } else {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircleActionButton(
+                        text = if (isFolded) "展开" else "折叠",
+                        enabled = canToggleFold,
+                        size = sideButtonSize,
+                        onClick = onExpand
+                    )
+                }
             }
         }
     }

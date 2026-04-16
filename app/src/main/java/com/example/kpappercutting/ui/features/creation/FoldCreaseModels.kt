@@ -84,12 +84,3 @@ data class PaperCanvasSnapshot(
     val paperHeight: Float
         get() = paperBottom - paperTop
 }
-
-internal val FoldSnapAnglesRad: List<Float> = listOf(
-    0f,
-    (PI / 8f).toFloat(),
-    (PI / 4f).toFloat(),
-    (PI / 2f).toFloat(),
-    (3f * PI / 4f).toFloat(),
-    PI.toFloat()
-)
