@@ -740,13 +740,13 @@ class PaperCutEngine {
         canvas.concat(currentDisplayMatrix())
         var renderedBase = false
         if (isManualCreaseFolded()) {
-            // Always draw the actual folded path first. The folded composite bitmap adds the
-            // layered visual treatment, but some arbitrary-angle folds can otherwise expose tiny
-            // transparent gaps near corners when the bitmap path ops quantize differently.
-            drawPaperContent(canvas, mainPath)
-            renderedBase = true
             manualFoldedCompositeBitmap?.let { bitmap ->
                 canvas.drawBitmap(bitmap, 0f, 0f, null)
+                renderedBase = true
+            }
+            if (!renderedBase) {
+                drawPaperContent(canvas, mainPath)
+                renderedBase = true
             }
         }
         if (!renderedBase) {
