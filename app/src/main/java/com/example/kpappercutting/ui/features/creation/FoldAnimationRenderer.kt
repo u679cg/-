@@ -2,9 +2,7 @@ package com.example.kpappercutting.ui.features.creation
 
 import android.graphics.Bitmap
 import android.graphics.DashPathEffect
-import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path as AndroidPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -15,7 +13,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
 
 class FoldAnimationRenderer {
@@ -30,24 +31,10 @@ class FoldAnimationRenderer {
         val displayBitmap: Bitmap?
     )
 
-    private val movingSidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        isFilterBitmap = true
-        isDither = true
-    }
-
-    private val backFacePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        isFilterBitmap = true
-        isDither = true
-    }
-
     private val creaseGuidePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
-
-    private val bitmapMatrix = Matrix()
-    private val reflectionMatrix = Matrix()
-    private val identityMatrix = Matrix()
 
     fun DrawScope.draw(model: RenderModel) {
         drawCreaseGuides(model)
@@ -65,70 +52,61 @@ class FoldAnimationRenderer {
         if (progress <= 0f) return
 
         val staticPath = model.staticPolygon.toComposePath()
-        val movingWarp = creaseNormal(model.crease, model.direction) * buildFoldWarp(
-            progress = progress,
-            direction = model.direction
+        val movingSourcePolygon = densifyPolygon(
+            polygon = model.movingPolygon,
+            maxSegmentLength = 18.dp.toPx()
         )
-        val movingFrontPolygon = interpolatePolygon(
-            from = model.movingPolygon,
-            to = model.mirroredMovingPolygon,
+        val movingSourcePath = model.movingPolygon.toComposePath()
+        val movingFrontPolygon = buildCurledMovingPolygon(
+            polygon = movingSourcePolygon,
+            crease = model.crease,
+            direction = model.direction,
             progress = progress
-        ).offsetBy(movingWarp)
-        val movingFrontPath = movingFrontPolygon.toComposePath()
-        val movingBackPath = movingFrontPolygon.toComposePath()
+        )
+        val movingFrontPath = movingFrontPolygon.toSmoothComposePath()
+        val foldDirection = creaseDirection(model.crease)
+        val foldNormal = creaseNormal(model.crease, model.direction)
+        val curlPeak = buildCurlPeak(progress)
+        val faceSpan = 120.dp.toPx() + curlPeak
 
         drawPath(
             path = staticPath,
-            color = model.paperColor.copy(alpha = 0.12f),
+            color = model.paperColor.copy(alpha = 0.08f),
             style = Fill
         )
 
         drawPath(
-            path = movingBackPath,
-            color = CanvasBackFaceColor.copy(
-                alpha = (0.42f + 0.4f * progress).coerceIn(0f, 1f)
+            path = movingFrontPath,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    model.paperColor.blend(Color.White, 0.18f).copy(alpha = 0.96f),
+                    model.paperColor.blend(CanvasBackFaceColor, 0.34f).copy(alpha = 0.98f),
+                    model.paperColor.blend(Color.Black, 0.14f).copy(alpha = 0.96f)
+                ),
+                start = model.crease.center - foldNormal * (faceSpan * 0.35f),
+                end = model.crease.center + foldNormal * faceSpan
             ),
             style = Fill
         )
 
-        model.displayBitmap?.let { bitmap ->
-            drawIntoCanvas { canvas ->
-                val staticClip = model.staticPolygon.toAndroidPath()
-                val movingClip = model.movingPolygon.toAndroidPath()
-                val interpolatedMatrix = buildInterpolatedFoldMatrix(
-                    crease = model.crease,
-                    progress = progress,
-                    normalWarp = movingWarp
-                )
-
-                canvas.nativeCanvas.save()
-                canvas.nativeCanvas.clipPath(staticClip)
-                canvas.nativeCanvas.drawBitmap(bitmap, 0f, 0f, movingSidePaint)
-                canvas.nativeCanvas.restore()
-
-                canvas.nativeCanvas.save()
-                canvas.nativeCanvas.concat(interpolatedMatrix)
-                canvas.nativeCanvas.clipPath(movingClip)
-                canvas.nativeCanvas.drawBitmap(bitmap, 0f, 0f, movingSidePaint)
-                canvas.nativeCanvas.restore()
-            }
-        }
-
-        val shadowWidth = (12.dp.toPx() + 24.dp.toPx() * progress)
-        val normal = creaseNormal(model.crease, model.direction)
-        drawLine(
+        drawPath(
+            path = movingFrontPath,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color.Black.copy(alpha = 0.24f * progress),
-                    Color.Black.copy(alpha = 0.08f * progress),
-                    Color.Transparent
+                    Color.White.copy(alpha = 0.20f * progress),
+                    Color.Transparent,
+                    Color.Black.copy(alpha = 0.18f * progress)
                 ),
-                start = model.crease.center,
-                end = model.crease.center + normal * shadowWidth
+                start = model.crease.center - foldDirection * (model.crease.length * 0.55f),
+                end = model.crease.center + foldDirection * (model.crease.length * 0.55f)
             ),
-            start = model.crease.center - creaseDirection(model.crease) * (model.crease.length / 2f),
-            end = model.crease.center + creaseDirection(model.crease) * (model.crease.length / 2f),
-            strokeWidth = shadowWidth
+            style = Fill
+        )
+
+        drawPath(
+            path = movingFrontPath,
+            color = Color.White.copy(alpha = 0.08f + 0.12f * progress),
+            style = Stroke(width = 1.2.dp.toPx() + progress * 1.1.dp.toPx())
         )
     }
 
@@ -191,26 +169,51 @@ class FoldAnimationRenderer {
         )
     }
 
-    private fun interpolatePolygon(
-        from: List<Offset>,
-        to: List<Offset>,
+    private fun DrawScope.buildCurledMovingPolygon(
+        polygon: List<Offset>,
+        crease: FoldCrease,
+        direction: FoldDirection,
         progress: Float
     ): List<Offset> {
-        val count = minOf(from.size, to.size)
-        if (count == 0) return emptyList()
-        return List(count) { index ->
-            val start = from[index]
-            val end = to[index]
-            Offset(
-                x = start.x + (end.x - start.x) * progress,
-                y = start.y + (end.y - start.y) * progress
+        if (polygon.isEmpty()) return emptyList()
+        val easedProgress = fastOutSlowIn(progress)
+        val foldDirection = creaseDirection(crease)
+        val foldNormal = creaseNormal(crease, direction)
+        val localPoints = polygon.map { point ->
+            val relative = point - crease.center
+            LocalFoldPoint(
+                tangent = relative.dot(foldDirection),
+                normal = relative.dot(foldNormal)
             )
         }
-    }
+        val maxDistance = localPoints.maxOfOrNull { it.normal.coerceAtLeast(0f) } ?: 0f
+        val maxTangent = localPoints.maxOfOrNull { abs(it.tangent) } ?: 0f
+        if (maxDistance <= 0.5f) return polygon
 
-    private fun DrawScope.buildFoldWarp(progress: Float, direction: FoldDirection): Float {
-        val previewEnvelope = 1f - kotlin.math.abs(progress - 0.5f) * 2f
-        return 18.dp.toPx() * previewEnvelope * direction.multiplier()
+        val curlEnvelope = sin(progress * PI).toFloat().coerceAtLeast(0f)
+        val maxCurlLift = 44.dp.toPx() * curlEnvelope
+        val maxEdgeBow = 18.dp.toPx() * curlEnvelope
+
+        return localPoints.map { point ->
+            val distanceRatio = (point.normal / maxDistance).coerceIn(0f, 1f)
+            val tangentRatio = if (maxTangent > 0.5f) {
+                (point.tangent / maxTangent).coerceIn(-1f, 1f)
+            } else {
+                0f
+            }
+            val localProgress = (
+                easedProgress +
+                    0.09f * distanceRatio * curlEnvelope -
+                    0.12f * (1f - distanceRatio) * curlEnvelope
+                ).coerceIn(0f, 1f)
+            val reflectedNormal = lerp(point.normal, -point.normal, localProgress)
+            val neutralBulge = maxCurlLift * distanceRatio * (1f - distanceRatio)
+            val freeEdgePull = maxEdgeBow * distanceRatio * (1f - abs(tangentRatio))
+            val compressedTangent = point.tangent * (1f - 0.12f * distanceRatio * curlEnvelope)
+            val bentTangent = compressedTangent + (tangentRatio * maxEdgeBow * 0.18f * distanceRatio * curlEnvelope)
+            val bentNormal = reflectedNormal + neutralBulge + freeEdgePull
+            crease.center + foldDirection * bentTangent + foldNormal * bentNormal
+        }
     }
 
     private fun List<Offset>.toComposePath(): Path {
@@ -225,49 +228,45 @@ class FoldAnimationRenderer {
         return path
     }
 
-    private fun List<Offset>.toAndroidPath(): AndroidPath {
-        val path = AndroidPath()
+    private fun List<Offset>.toSmoothComposePath(): Path {
+        val path = Path()
         if (isEmpty()) return path
-        val first = first()
-        path.moveTo(first.x, first.y)
-        drop(1).forEach { point ->
-            path.lineTo(point.x, point.y)
+        if (size <= 2) return toComposePath()
+        path.moveTo(first().x, first().y)
+        for (index in indices) {
+            val current = this[index]
+            val next = this[(index + 1) % size]
+            val midpoint = midpoint(current, next)
+            path.quadraticTo(current.x, current.y, midpoint.x, midpoint.y)
         }
         path.close()
         return path
     }
 
-    private fun buildInterpolatedFoldMatrix(
-        crease: FoldCrease,
-        progress: Float,
-        normalWarp: Offset
-    ): Matrix {
-        identityMatrix.reset()
-        reflectionMatrix.reset()
-        val angleDeg = Math.toDegrees(crease.angleRad.toDouble()).toFloat()
-        reflectionMatrix.postTranslate(-crease.center.x, -crease.center.y)
-        reflectionMatrix.postRotate(-angleDeg)
-        reflectionMatrix.postScale(1f, -1f)
-        reflectionMatrix.postRotate(angleDeg)
-        reflectionMatrix.postTranslate(crease.center.x, crease.center.y)
-
-        val identityValues = FloatArray(9)
-        val reflectionValues = FloatArray(9)
-        val blendedValues = FloatArray(9)
-        identityMatrix.getValues(identityValues)
-        reflectionMatrix.getValues(reflectionValues)
-        for (index in blendedValues.indices) {
-            blendedValues[index] = identityValues[index] +
-                (reflectionValues[index] - identityValues[index]) * progress
+    private fun DrawScope.densifyPolygon(
+        polygon: List<Offset>,
+        maxSegmentLength: Float
+    ): List<Offset> {
+        if (polygon.size < 2) return polygon
+        val result = mutableListOf<Offset>()
+        polygon.forEachIndexed { index, start ->
+            val end = polygon[(index + 1) % polygon.size]
+            result += start
+            val distance = (end - start).magnitude()
+            val steps = max(1, (distance / maxSegmentLength).toInt())
+            for (step in 1 until steps) {
+                val t = step / steps.toFloat()
+                result += Offset(
+                    x = lerp(start.x, end.x, t),
+                    y = lerp(start.y, end.y, t)
+                )
+            }
         }
-        blendedValues[Matrix.MTRANS_X] += normalWarp.x
-        blendedValues[Matrix.MTRANS_Y] += normalWarp.y
-        bitmapMatrix.setValues(blendedValues)
-        return bitmapMatrix
+        return result
     }
 
-    private fun List<Offset>.offsetBy(offset: Offset): List<Offset> {
-        return map { point -> point + offset }
+    private fun buildCurlPeak(progress: Float): Float {
+        return 46f * sin(progress * PI).toFloat().coerceAtLeast(0f)
     }
 
     private fun creaseDirection(crease: FoldCrease): Offset {
@@ -289,7 +288,46 @@ class FoldAnimationRenderer {
         return Offset(x = x * scale, y = y * scale)
     }
 
+    private fun Offset.dot(other: Offset): Float {
+        return x * other.x + y * other.y
+    }
+
+    private fun Offset.magnitude(): Float {
+        return kotlin.math.sqrt(x * x + y * y)
+    }
+
+    private fun midpoint(a: Offset, b: Offset): Offset {
+        return Offset(
+            x = (a.x + b.x) / 2f,
+            y = (a.y + b.y) / 2f
+        )
+    }
+
+    private fun lerp(start: Float, end: Float, fraction: Float): Float {
+        return start + (end - start) * fraction
+    }
+
+    private fun fastOutSlowIn(value: Float): Float {
+        val t = value.coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
+    private fun Color.blend(other: Color, fraction: Float): Color {
+        val t = fraction.coerceIn(0f, 1f)
+        return Color(
+            red = lerp(red, other.red, t),
+            green = lerp(green, other.green, t),
+            blue = lerp(blue, other.blue, t),
+            alpha = lerp(alpha, other.alpha, t)
+        )
+    }
+
     private companion object {
         val CanvasBackFaceColor = Color(0xFFFDF8F2)
     }
+
+    private data class LocalFoldPoint(
+        val tangent: Float,
+        val normal: Float
+    )
 }

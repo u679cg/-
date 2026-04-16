@@ -3,7 +3,10 @@ package com.example.kpappercutting.ui.features.creation.component
 
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -113,6 +116,14 @@ fun PaperCanvas(
     }
     val animatedFoldProgress by animateFloatAsState(
         targetValue = targetFoldProgress,
+        animationSpec = when (creaseState) {
+            is FoldInteractionState.Folding -> tween(
+                durationMillis = 720,
+                easing = FastOutSlowInEasing
+            )
+            is FoldInteractionState.Previewing -> tween(durationMillis = 90)
+            else -> spring()
+        },
         label = "crease_fold_progress"
     )
 
