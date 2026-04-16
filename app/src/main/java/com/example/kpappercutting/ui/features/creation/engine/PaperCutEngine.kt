@@ -525,6 +525,7 @@ class PaperCutEngine {
         mainPath.op(patternPath, Path.Op.DIFFERENCE)
         sketchCanvas?.drawPath(patternPath, clearFillPaint)
         updateManualFoldRecordAfterCut()
+        syncCurrentPathToManualFoldIfNeeded()
         refreshManualFoldedCompositeIfNeeded()
         updatePaperRegion()
         saveSnapshot()
@@ -899,9 +900,6 @@ class PaperCutEngine {
             !visiblePaths.staticPath.isEmpty && !visiblePaths.movingPath.isEmpty -> {
                 Path(visiblePaths.staticPath).apply {
                     op(visiblePaths.movingPath, Path.Op.UNION)
-                    // Keep the folded silhouette in path space instead of reconstructing it from
-                    // polygons so arbitrary-angle folds do not lose corners at the canvas edge.
-                    fillType = Path.FillType.WINDING
                 }
             }
 
@@ -916,9 +914,6 @@ class PaperCutEngine {
                         }
                     }
                     .let(::Path)
-                    .apply {
-                        fillType = Path.FillType.WINDING
-                    }
             }
         }
         manualFoldStack += ManualCreaseFoldRecord(
@@ -988,7 +983,6 @@ class PaperCutEngine {
             visiblePaths.movingPath.isEmpty -> Path(visiblePaths.staticPath)
             else -> Path(visiblePaths.staticPath).apply {
                 op(visiblePaths.movingPath, Path.Op.UNION)
-                fillType = Path.FillType.WINDING
             }
         }
     }
@@ -1211,6 +1205,7 @@ class PaperCutEngine {
         mainPath.op(drawingPath, Path.Op.DIFFERENCE)
         sketchCanvas?.drawPath(drawingPath, clearFillPaint)
         updateManualFoldRecordAfterCut()
+        syncCurrentPathToManualFoldIfNeeded()
         refreshManualFoldedCompositeIfNeeded()
         saveSnapshot()
     }
@@ -1242,7 +1237,7 @@ class PaperCutEngine {
             direction = foldRecord.direction
         )
         manualFoldedCompositeBitmap = refreshedBitmap
-        manualFoldStack[manualFoldStack.lastIndex] = foldRecord.copy(
+        manualFoldStack[manualFoldActiveCount - 1] = foldRecord.copy(
             foldedCompositeBitmap = refreshedBitmap.deepCopy()
         )
         syncManualFoldTopFields()
@@ -1313,6 +1308,13 @@ class PaperCutEngine {
             foldedRemovedAreaForLevel = unfoldedCutPath
         }
         syncManualFoldTopFields()
+    }
+
+    private fun syncCurrentPathToManualFoldIfNeeded() {
+        if (!isManualCreaseFolded()) return
+        val foldedPath = manualFoldedPath ?: return
+        mainPath = Path(foldedPath)
+        updatePaperRegion()
     }
 
     private fun truncateManualFoldHistoryToActiveCount() {
