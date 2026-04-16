@@ -374,6 +374,15 @@ fun PaperCanvas(
                 engine = engine,
                 modifier = Modifier.fillMaxSize(),
                 onPatternChange = { onAction(CreateUiAction.UpdateActivePattern(it)) },
+                onCanvasTransform = { centroid, pan, zoom ->
+                    onAction(
+                        CreateUiAction.TransformCanvas(
+                            centroid = centroid,
+                            pan = pan,
+                            zoom = zoom
+                        )
+                    )
+                },
                 onConfirm = { onAction(CreateUiAction.ConfirmActivePattern) },
                 onDelete = { onAction(CreateUiAction.DeleteActivePattern) }
             )
@@ -467,6 +476,7 @@ private fun PatternEditOverlay(
     engine: PaperCutEngine,
     modifier: Modifier = Modifier,
     onPatternChange: (EditablePatternState) -> Unit,
+    onCanvasTransform: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
     onConfirm: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -496,28 +506,70 @@ private fun PatternEditOverlay(
                     pattern = patternState,
                     layout = layout,
                     engine = engine
-                ) ?: return@awaitEachGesture
-
-                val startCanvasPoint = engine.displayPointToCanvas(down.position)
-                val snapshot = PatternGestureSnapshot(
-                    pattern = patternState,
-                    startCenterCanvas = patternState.center,
-                    startLocalPoint = toPatternLocal(startCanvasPoint, patternState),
-                    startDistance = distanceBetween(patternState.center, startCanvasPoint),
-                    startAngleDegrees = angleDegrees(patternState.center, startCanvasPoint)
                 )
+                val startCanvasPoint = engine.displayPointToCanvas(down.position)
+                val snapshot = handle?.let {
+                    PatternGestureSnapshot(
+                        pattern = patternState,
+                        startCenterCanvas = patternState.center,
+                        startLocalPoint = toPatternLocal(startCanvasPoint, patternState),
+                        startDistance = distanceBetween(patternState.center, startCanvasPoint),
+                        startAngleDegrees = angleDegrees(patternState.center, startCanvasPoint)
+                    )
+                }
 
-                down.consume()
                 var moved = false
+                var transformedCanvas = false
 
                 while (true) {
                     val event = awaitPointerEvent()
+                    val activePointers = event.changes.filter { it.pressed }
+                    if (activePointers.isEmpty()) {
+                        break
+                    }
+
+                    if (activePointers.size > 1) {
+                        val first = activePointers[0]
+                        val second = activePointers[1]
+                        val currentCentroid = Offset(
+                            x = (first.position.x + second.position.x) / 2f,
+                            y = (first.position.y + second.position.y) / 2f
+                        )
+                        val previousCentroid = Offset(
+                            x = (first.previousPosition.x + second.previousPosition.x) / 2f,
+                            y = (first.previousPosition.y + second.previousPosition.y) / 2f
+                        )
+                        val currentDistance = distanceBetween(first.position, second.position)
+                        val previousDistance = distanceBetween(first.previousPosition, second.previousPosition)
+                            .takeIf { it > 0.01f } ?: currentDistance
+                        val zoom = (currentDistance / previousDistance).takeIf { it.isFinite() } ?: 1f
+                        val pan = currentCentroid - previousCentroid
+
+                        onCanvasTransform(
+                            currentCentroid,
+                            pan,
+                            zoom
+                        )
+                        transformedCanvas = true
+                        activePointers.forEach { it.consume() }
+                        continue
+                    }
+
+                    if (transformedCanvas) {
+                        activePointers.forEach { pointer ->
+                            if (pointer.positionChanged()) {
+                                pointer.consume()
+                            }
+                        }
+                        continue
+                    }
+
                     val change = event.changes.firstOrNull { it.id == down.id }
                         ?: event.changes.firstOrNull()
                         ?: break
 
                     if (change.changedToUpIgnoreConsumed()) {
-                        if (!moved) {
+                        if (!moved && handle != null) {
                             when (handle) {
                                 PatternHandleType.DELETE -> onDelete()
                                 PatternHandleType.CONFIRM -> onConfirm()
@@ -532,43 +584,52 @@ private fun PatternEditOverlay(
                         continue
                     }
 
+                    val gestureSnapshot = snapshot ?: break
+                    if (handle == null) {
+                        change.consume()
+                        continue
+                    }
+
                     val currentCanvas = engine.displayPointToCanvas(change.position)
                     val updatedPattern = when (handle) {
                         PatternHandleType.BODY -> {
-                            snapshot.pattern.withCenter(
-                                snapshot.startCenterCanvas + (currentCanvas - startCanvasPoint)
+                            gestureSnapshot.pattern.withCenter(
+                                gestureSnapshot.startCenterCanvas + (currentCanvas - startCanvasPoint)
                             )
                         }
 
                         PatternHandleType.LEFT_EDGE,
                         PatternHandleType.RIGHT_EDGE -> {
-                            val local = toPatternLocal(currentCanvas, snapshot.pattern)
-                            snapshot.pattern.withSize(
+                            val local = toPatternLocal(currentCanvas, gestureSnapshot.pattern)
+                            gestureSnapshot.pattern.withSize(
                                 width = max(abs(local.x) * 2f, PatternDefaults.MIN_PATTERN_SIZE),
-                                height = snapshot.pattern.height
+                                height = gestureSnapshot.pattern.height
                             )
                         }
 
                         PatternHandleType.TOP_EDGE,
                         PatternHandleType.BOTTOM_EDGE -> {
-                            val local = toPatternLocal(currentCanvas, snapshot.pattern)
-                            snapshot.pattern.withSize(
-                                width = snapshot.pattern.width,
+                            val local = toPatternLocal(currentCanvas, gestureSnapshot.pattern)
+                            gestureSnapshot.pattern.withSize(
+                                width = gestureSnapshot.pattern.width,
                                 height = max(abs(local.y) * 2f, PatternDefaults.MIN_PATTERN_SIZE)
                             )
                         }
 
                         PatternHandleType.ROTATE_SCALE -> {
-                            val currentDistance = distanceBetween(snapshot.startCenterCanvas, currentCanvas)
-                            val currentAngle = angleDegrees(snapshot.startCenterCanvas, currentCanvas)
-                            val scaleFactor = max(currentDistance / snapshot.startDistance, 0.1f)
-                            snapshot.pattern
+                            val currentDistance = distanceBetween(gestureSnapshot.startCenterCanvas, currentCanvas)
+                            val currentAngle = angleDegrees(gestureSnapshot.startCenterCanvas, currentCanvas)
+                            val scaleFactor = max(currentDistance / gestureSnapshot.startDistance, 0.1f)
+                            gestureSnapshot.pattern
                                 .scaleUniform(scaleFactor)
-                                .copy(rotationDegrees = snapshot.pattern.rotationDegrees + (currentAngle - snapshot.startAngleDegrees))
+                                .copy(
+                                    rotationDegrees = gestureSnapshot.pattern.rotationDegrees +
+                                        (currentAngle - gestureSnapshot.startAngleDegrees)
+                                )
                         }
 
                         PatternHandleType.DELETE,
-                        PatternHandleType.CONFIRM -> snapshot.pattern
+                        PatternHandleType.CONFIRM -> gestureSnapshot.pattern
                     }.fitsWithin()
 
                     moved = moved || distanceBetween(change.position, down.position) > 6f
