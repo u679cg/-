@@ -354,6 +354,7 @@ class PaperCutEngine {
         if (selectedPaperColor == color) return
         selectedPaperColor = color
         applyPaperColor(color)
+        refreshManualFoldedCompositeIfNeeded()
         if (canvasWidth > 0 && canvasHeight > 0) {
             saveSnapshot()
         }
@@ -520,8 +521,11 @@ class PaperCutEngine {
 
     fun applyPatternCut(patternPath: Path) {
         if (canvasWidth == 0 || canvasHeight == 0) return
+        truncateManualFoldHistoryToActiveCount()
         mainPath.op(patternPath, Path.Op.DIFFERENCE)
         sketchCanvas?.drawPath(patternPath, clearFillPaint)
+        updateManualFoldRecordAfterCut()
+        refreshManualFoldedCompositeIfNeeded()
         updatePaperRegion()
         saveSnapshot()
         invalidateDisplayMatrices(baseMatrixChanged = true)
@@ -740,13 +744,10 @@ class PaperCutEngine {
         canvas.concat(currentDisplayMatrix())
         var renderedBase = false
         if (isManualCreaseFolded()) {
+            drawPaperContent(canvas, mainPath)
+            renderedBase = true
             manualFoldedCompositeBitmap?.let { bitmap ->
                 canvas.drawBitmap(bitmap, 0f, 0f, null)
-                renderedBase = true
-            }
-            if (!renderedBase) {
-                drawPaperContent(canvas, mainPath)
-                renderedBase = true
             }
         }
         if (!renderedBase) {
