@@ -423,6 +423,16 @@ class CreateViewModel : ViewModel() {
 
     private fun applyNextCreaseFoldStep() {
         if (appliedCreaseFoldSteps >= creaseFoldSequence.size) return
+        if (engine.reapplyStoredManualCreaseFold()) {
+            appliedCreaseFoldSteps += 1
+            crease = null
+            foldInteractionState = if (engine.isManualCreaseFolded()) {
+                FoldInteractionState.Folded
+            } else {
+                FoldInteractionState.Idle
+            }
+            return
+        }
         val step = creaseFoldSequence[appliedCreaseFoldSteps]
         applyCreaseFold(
             creaseToApply = step.crease,
