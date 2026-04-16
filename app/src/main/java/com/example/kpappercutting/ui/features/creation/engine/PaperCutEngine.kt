@@ -489,11 +489,9 @@ class PaperCutEngine {
 
     fun patternPlacementCenter(): Offset {
         return if (canvasWidth > 0 && canvasHeight > 0) {
-            mapPointToCanvas(
-                Offset(
-                    x = centerX,
-                    y = centerY
-                )
+            Offset(
+                x = centerX,
+                y = centerY
             )
         } else {
             Offset.Zero
@@ -502,7 +500,7 @@ class PaperCutEngine {
 
     fun patternPlacementMaxSize(): Float {
         return if (canvasWidth > 0 && canvasHeight > 0) {
-            val bounds = currentPaperBounds()
+            val bounds = currentPaperDisplayBounds()
             minOf(bounds.width(), bounds.height()) * 0.9f
         } else {
             320f
@@ -520,6 +518,13 @@ class PaperCutEngine {
     fun canvasPathToDisplay(path: Path): Path {
         return Path(path).apply {
             transform(currentDisplayMatrix())
+        }
+    }
+
+    fun displayPathToCanvas(path: Path): Path {
+        return Path(path).apply {
+            currentDisplayMatrix().invert(inverseMatrix)
+            transform(inverseMatrix)
         }
     }
 
@@ -1930,6 +1935,15 @@ class PaperCutEngine {
     private fun currentPaperBounds(): RectF {
         return RectF().also { bounds ->
             mainPath.computeBounds(bounds, true)
+        }
+    }
+
+    private fun currentPaperDisplayBounds(): RectF {
+        return RectF().also { bounds ->
+            Path(mainPath).apply {
+                transform(currentDisplayMatrix())
+                computeBounds(bounds, true)
+            }
         }
     }
 

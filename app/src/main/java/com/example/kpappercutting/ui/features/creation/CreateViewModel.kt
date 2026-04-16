@@ -173,7 +173,7 @@ class CreateViewModel : ViewModel() {
 
     private fun confirmActivePattern() {
         val pattern = activePattern ?: return
-        val path = PatternCatalog.transformedPathFor(pattern) ?: run {
+        val path = PatternCatalog.transformedPathFor(pattern)?.let(engine::displayPathToCanvas) ?: run {
             // TODO: Convert imported PNG custom patterns into cuttable contours before enabling confirm.
             return
         }

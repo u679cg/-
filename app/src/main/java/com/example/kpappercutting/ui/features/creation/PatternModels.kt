@@ -160,6 +160,20 @@ fun EditablePatternState.scaleUniform(factor: Float): EditablePatternState {
     return withSize(width * clampedFactor, height * clampedFactor)
 }
 
+fun EditablePatternState.scaleForCanvasResize(
+    scaleX: Float,
+    scaleY: Float
+): EditablePatternState {
+    return copy(
+        center = Offset(
+            x = center.x * scaleX,
+            y = center.y * scaleY
+        ),
+        width = max(width * scaleX, PatternDefaults.MIN_PATTERN_SIZE),
+        height = max(height * scaleY, PatternDefaults.MIN_PATTERN_SIZE)
+    )
+}
+
 fun EditablePatternState.canvasBounds(): RectF {
     return RectF(
         center.x - width / 2f,

@@ -46,6 +46,7 @@ import com.example.kpappercutting.ui.features.creation.PatternCatalog
 import com.example.kpappercutting.ui.features.creation.PatternDefaults
 import com.example.kpappercutting.ui.features.creation.PaperGeometryEngine
 import com.example.kpappercutting.ui.features.creation.fitsWithin
+import com.example.kpappercutting.ui.features.creation.scaleForCanvasResize
 import com.example.kpappercutting.ui.features.creation.scaleUniform
 import com.example.kpappercutting.ui.features.creation.withCenter
 import com.example.kpappercutting.ui.features.creation.withSize
@@ -150,6 +151,25 @@ fun PaperCanvas(
     Box(
         modifier = modifier
             .onSizeChanged { size ->
+                val previousSnapshot = engine.paperCanvasSnapshot()
+                if (
+                    activePattern != null &&
+                    previousSnapshot != null &&
+                    previousSnapshot.canvasWidth > 0 &&
+                    previousSnapshot.canvasHeight > 0 &&
+                    (previousSnapshot.canvasWidth != size.width || previousSnapshot.canvasHeight != size.height)
+                ) {
+                    val scaleX = size.width.toFloat() / previousSnapshot.canvasWidth.toFloat()
+                    val scaleY = size.height.toFloat() / previousSnapshot.canvasHeight.toFloat()
+                    onAction(
+                        CreateUiAction.UpdateActivePattern(
+                            activePattern.scaleForCanvasResize(
+                                scaleX = scaleX,
+                                scaleY = scaleY
+                            )
+                        )
+                    )
+                }
                 engine.attachSize(size.width, size.height)
             }
     ) {
@@ -481,11 +501,11 @@ private fun PatternEditOverlay(
     onDelete: () -> Unit
 ) {
     val currentPattern by rememberUpdatedState(pattern)
-    val previewPath = remember(pattern, engine.renderVersion) {
-        PatternCatalog.transformedPathFor(pattern)?.let(engine::canvasPathToDisplay)
+    val previewPath = remember(pattern) {
+        PatternCatalog.transformedPathFor(pattern)
     }
-    val overlayLayout = remember(pattern, engine.renderVersion) {
-        patternOverlayLayout(pattern, engine)
+    val overlayLayout = remember(pattern) {
+        patternOverlayLayout(pattern)
     }
     val overlayPaint = remember(pattern.previewColor) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -496,19 +516,18 @@ private fun PatternEditOverlay(
     }
 
     Canvas(
-        modifier = modifier.pointerInput(pattern.source.id, engine.renderVersion) {
+        modifier = modifier.pointerInput(pattern.source.id) {
             awaitEachGesture {
                 val patternState = currentPattern
                 val down = awaitFirstDown(requireUnconsumed = false)
-                val layout = patternOverlayLayout(patternState, engine)
-                val handle = detectPatternHandle(
+                var layout = patternOverlayLayout(patternState)
+                var handle = detectPatternHandle(
                     screenPoint = down.position,
                     pattern = patternState,
-                    layout = layout,
-                    engine = engine
+                    layout = layout
                 )
-                val startCanvasPoint = engine.displayPointToCanvas(down.position)
-                val snapshot = handle?.let {
+                var startCanvasPoint = down.position
+                var snapshot = handle?.let {
                     PatternGestureSnapshot(
                         pattern = patternState,
                         startCenterCanvas = patternState.center,
@@ -520,9 +539,25 @@ private fun PatternEditOverlay(
 
                 var moved = false
                 var transformedCanvas = false
+                var previousPointerCount = 1
 
                 while (true) {
                     val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                        ?: event.changes.firstOrNull()
+
+                    if (change?.changedToUpIgnoreConsumed() == true) {
+                        if (!moved && handle != null) {
+                            when (handle) {
+                                PatternHandleType.DELETE -> onDelete()
+                                PatternHandleType.CONFIRM -> onConfirm()
+                                else -> Unit
+                            }
+                        }
+                        change.consume()
+                        break
+                    }
+
                     val activePointers = event.changes.filter { it.pressed }
                     if (activePointers.isEmpty()) {
                         break
@@ -551,11 +586,37 @@ private fun PatternEditOverlay(
                             zoom
                         )
                         transformedCanvas = true
+                        previousPointerCount = activePointers.size
                         activePointers.forEach { it.consume() }
                         continue
                     }
 
                     if (transformedCanvas) {
+                        if (previousPointerCount > 1 && activePointers.size == 1) {
+                            val resumedPointer = activePointers.first()
+                            val resumedPattern = currentPattern
+                            startCanvasPoint = resumedPointer.position
+                            handle = if (isPointInPatternBody(startCanvasPoint, resumedPattern)) {
+                                PatternHandleType.BODY
+                            } else {
+                                null
+                            }
+                            snapshot = handle?.let {
+                                PatternGestureSnapshot(
+                                    pattern = resumedPattern,
+                                    startCenterCanvas = resumedPattern.center,
+                                    startLocalPoint = toPatternLocal(startCanvasPoint, resumedPattern),
+                                    startDistance = distanceBetween(resumedPattern.center, startCanvasPoint),
+                                    startAngleDegrees = angleDegrees(resumedPattern.center, startCanvasPoint)
+                                )
+                            }
+                            moved = false
+                            transformedCanvas = false
+                            previousPointerCount = 1
+                            resumedPointer.consume()
+                            continue
+                        }
+                        previousPointerCount = activePointers.size
                         activePointers.forEach { pointer ->
                             if (pointer.positionChanged()) {
                                 pointer.consume()
@@ -563,22 +624,8 @@ private fun PatternEditOverlay(
                         }
                         continue
                     }
-
-                    val change = event.changes.firstOrNull { it.id == down.id }
-                        ?: event.changes.firstOrNull()
-                        ?: break
-
-                    if (change.changedToUpIgnoreConsumed()) {
-                        if (!moved && handle != null) {
-                            when (handle) {
-                                PatternHandleType.DELETE -> onDelete()
-                                PatternHandleType.CONFIRM -> onConfirm()
-                                else -> Unit
-                            }
-                        }
-                        change.consume()
-                        break
-                    }
+                    previousPointerCount = activePointers.size
+                    change ?: break
 
                     if (!change.positionChanged()) {
                         continue
@@ -590,7 +637,7 @@ private fun PatternEditOverlay(
                         continue
                     }
 
-                    val currentCanvas = engine.displayPointToCanvas(change.position)
+                    val currentCanvas = change.position
                     val updatedPattern = when (handle) {
                         PatternHandleType.BODY -> {
                             gestureSnapshot.pattern.withCenter(
@@ -706,23 +753,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHandle(
 }
 
 private fun patternOverlayLayout(
-    pattern: EditablePatternState,
-    engine: PaperCutEngine
+    pattern: EditablePatternState
 ): PatternOverlayLayout {
     val halfWidth = pattern.width / 2f
     val halfHeight = pattern.height / 2f
-    val topLeft = engine.canvasPointToDisplay(
-        rotateLocalPoint(pattern, Offset(-halfWidth, -halfHeight))
-    )
-    val topRight = engine.canvasPointToDisplay(
-        rotateLocalPoint(pattern, Offset(halfWidth, -halfHeight))
-    )
-    val bottomRight = engine.canvasPointToDisplay(
-        rotateLocalPoint(pattern, Offset(halfWidth, halfHeight))
-    )
-    val bottomLeft = engine.canvasPointToDisplay(
-        rotateLocalPoint(pattern, Offset(-halfWidth, halfHeight))
-    )
+    val topLeft = rotateLocalPoint(pattern, Offset(-halfWidth, -halfHeight))
+    val topRight = rotateLocalPoint(pattern, Offset(halfWidth, -halfHeight))
+    val bottomRight = rotateLocalPoint(pattern, Offset(halfWidth, halfHeight))
+    val bottomLeft = rotateLocalPoint(pattern, Offset(-halfWidth, halfHeight))
     val leftCenter = midpoint(topLeft, bottomLeft)
     val rightCenter = midpoint(topRight, bottomRight)
     val topCenter = midpoint(topLeft, topRight)
@@ -757,8 +795,7 @@ private fun patternOverlayLayout(
 private fun detectPatternHandle(
     screenPoint: Offset,
     pattern: EditablePatternState,
-    layout: PatternOverlayLayout,
-    engine: PaperCutEngine
+    layout: PatternOverlayLayout
 ): PatternHandleType? {
     val hitRadius = 24f
     return when {
@@ -769,7 +806,7 @@ private fun detectPatternHandle(
         distanceBetween(screenPoint, layout.rightCenter) <= hitRadius -> PatternHandleType.RIGHT_EDGE
         distanceBetween(screenPoint, layout.topCenter) <= hitRadius -> PatternHandleType.TOP_EDGE
         distanceBetween(screenPoint, layout.bottomCenter) <= hitRadius -> PatternHandleType.BOTTOM_EDGE
-        isPointInPatternBody(engine.displayPointToCanvas(screenPoint), pattern) -> PatternHandleType.BODY
+        isPointInPatternBody(screenPoint, pattern) -> PatternHandleType.BODY
         else -> null
     }
 }
