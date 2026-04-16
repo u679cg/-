@@ -489,8 +489,12 @@ class PaperCutEngine {
 
     fun patternPlacementCenter(): Offset {
         return if (canvasWidth > 0 && canvasHeight > 0) {
-            val bounds = currentPaperBounds()
-            Offset(bounds.centerX(), bounds.centerY())
+            mapPointToCanvas(
+                Offset(
+                    x = centerX,
+                    y = centerY
+                )
+            )
         } else {
             Offset.Zero
         }
