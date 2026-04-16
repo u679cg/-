@@ -99,6 +99,7 @@ class CreateViewModel : ViewModel() {
             }
             CreateUiAction.ClearCanvas -> {
                 clearCreaseFoldSequence()
+                activePattern = null
                 engine.clearCanvasPreservingFoldSelection()
             }
             CreateUiAction.DeleteActivePattern -> activePattern = null
