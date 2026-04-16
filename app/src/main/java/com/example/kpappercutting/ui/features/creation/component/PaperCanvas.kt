@@ -114,6 +114,11 @@ fun PaperCanvas(
         is FoldInteractionState.Previewing -> state.progress
         is FoldInteractionState.Folding -> 1f
     }
+    val isFoldPreviewActive = when (val state = creaseState) {
+        is FoldInteractionState.Previewing -> state.progress > 0.001f
+        is FoldInteractionState.Folding -> true
+        else -> false
+    }
     val animatedFoldProgress by animateFloatAsState(
         targetValue = targetFoldProgress,
         animationSpec = when (creaseState) {
@@ -317,7 +322,14 @@ fun PaperCanvas(
             selectedShape
             selectedTool
             drawIntoCanvas { canvas ->
-                engine.render(canvas.nativeCanvas)
+                if (crease != null && creaseGeometry != null && isFoldPreviewActive) {
+                    engine.renderStaticPreviewBase(
+                        canvas = canvas.nativeCanvas,
+                        staticPolygon = creaseGeometry.staticPolygon
+                    )
+                } else {
+                    engine.render(canvas.nativeCanvas)
+                }
             }
             if (selectedTool == EditTool.ERASER && activePattern == null) {
                 eraserPreviewCenter?.let { center ->

@@ -769,6 +769,30 @@ class PaperCutEngine {
         canvas.restore()
     }
 
+    fun renderStaticPreviewBase(
+        canvas: Canvas,
+        staticPolygon: List<Offset>
+    ) {
+        if (canvasWidth == 0 || canvasHeight == 0 || staticPolygon.size < 3) return
+        val staticPath = Path().apply {
+            moveTo(staticPolygon.first().x, staticPolygon.first().y)
+            staticPolygon.drop(1).forEach { point ->
+                lineTo(point.x, point.y)
+            }
+            close()
+        }
+        canvas.save()
+        canvas.concat(currentDisplayMatrix())
+        drawPaperContent(canvas, staticPath)
+        sketchBitmap?.let { bitmap ->
+            canvas.save()
+            canvas.clipPath(staticPath)
+            canvas.drawBitmap(bitmap, 0f, 0f, null)
+            canvas.restore()
+        }
+        canvas.restore()
+    }
+
     fun paperCanvasSnapshot(): PaperCanvasSnapshot? {
         if (canvasWidth == 0 || canvasHeight == 0) return null
         val currentBounds = currentPaperBounds()
