@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.ui.features.culture.CulturePatternUiModel
+import com.example.kpappercutting.ui.noRippleClickable
 
 import com.example.kpappercutting.ui.features.culture.PatternStep
 
@@ -61,7 +62,7 @@ fun PatternDetailScreen(
                 tint = Color.Gray,
                 modifier = Modifier
                     .size(28.dp)
-                    .clickable { onBack() }
+                    .noRippleClickable { onBack() }
             )
             Text(
                 text = patternData.title,
@@ -215,7 +216,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                     modifier = Modifier
                         .size(64.dp)
                         .background(emptyBoxBg)
-                        .clickable {
+                        .noRippleClickable {
                             // 点击上方已放置的图片，将其退回下方
                             if (i < targetSlots.size) {
                                 val itemToRemove = targetSlots[i]
@@ -248,7 +249,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                     modifier = Modifier
                         .size(64.dp)
                         .background(if (isSelected) Color.Transparent else Color(0xFFF3E7DD))
-                        .clickable(enabled = !isSelected) {
+                        .noRippleClickable(enabled = !isSelected) {
                             // 点击下方未被选择的图片，将其按顺序放入上方框中
                             if (targetSlots.size < patternData.steps.size) {
                                 targetSlots = targetSlots + step

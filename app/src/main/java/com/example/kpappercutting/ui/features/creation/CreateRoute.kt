@@ -1,6 +1,7 @@
 // 该文件用于承接创作页的 ViewModel 与导航入口，把状态驱动的 Route 与纯渲染 Screen 分离开。
 package com.example.kpappercutting.ui.features.creation
 
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -22,7 +23,8 @@ import kotlinx.coroutines.withContext
 
 private enum class CreateSubRoute {
     MAIN,
-    ADD_PATTERN
+    ADD_PATTERN,
+    AI_PORTRAIT
 }
 
 @Composable
@@ -33,6 +35,7 @@ fun CreateRoute(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val generationRepository = remember(context) { StubAiPortraitGenerationRepository(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val foldSensorController = remember(context, viewModel) {
         FoldSensorController(context) { progress, returnedToNeutral ->
@@ -46,6 +49,9 @@ fun CreateRoute(
     }
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
     var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var portraitPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var portraitStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var isPortraitProcessing by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -83,6 +89,19 @@ fun CreateRoute(
                 isPatternSheetVisible = isPatternSheetVisible,
                 onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
                 onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
+                onOpenAiGenerate = {
+                    if (viewModel.uiState.isFolded ||
+                        viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
+                    ) {
+                        Toast.makeText(
+                            context,
+                            "请先保持画布展开且退出折痕模式，再进入 AI 生成功能。",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        currentSubRoute = CreateSubRoute.AI_PORTRAIT
+                    }
+                },
                 onMenuAction = { action ->
                     if (action == CreationMenuAction.INITIALIZE_CANVAS) {
                         viewModel.resetCanvas()
@@ -113,6 +132,62 @@ fun CreateRoute(
                     }
                 },
                 onBack = onBack
+            )
+        }
+
+        CreateSubRoute.AI_PORTRAIT -> {
+            AiPortraitGenerationScreen(
+                previewBitmap = portraitPreviewBitmap,
+                isProcessing = isPortraitProcessing,
+                statusMessage = portraitStatusMessage,
+                onBack = { currentSubRoute = CreateSubRoute.MAIN },
+                onGenerate = { request ->
+                    coroutineScope.launch {
+                        isPortraitProcessing = true
+                        portraitStatusMessage = "正在准备上传参考图并请求生成预览..."
+                        val generationResult = withContext(Dispatchers.IO) {
+                            generationRepository.generatePreview(request)
+                        }
+                        isPortraitProcessing = false
+                        generationResult.fold(
+                            onSuccess = { result ->
+                                portraitPreviewBitmap = result.previewBitmap
+                                portraitStatusMessage = result.statusMessage
+                                Toast.makeText(context, "预览结果已回填", Toast.LENGTH_SHORT).show()
+                            },
+                            onFailure = { throwable ->
+                                portraitPreviewBitmap = null
+                                portraitStatusMessage = null
+                                Toast.makeText(
+                                    context,
+                                    throwable.message ?: "AI 预览生成失败",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        )
+                    }
+                },
+                onApplyToCanvas = { clearExistingSketch ->
+                    val preview = portraitPreviewBitmap
+                    if (preview == null) {
+                        Toast.makeText(context, "请先生成预览结果", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val applied = viewModel.engine.importSketchBitmap(
+                            bitmap = preview,
+                            clearExistingSketch = clearExistingSketch
+                        )
+                        if (applied) {
+                            Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
+                            currentSubRoute = CreateSubRoute.MAIN
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
             )
         }
 

@@ -35,7 +35,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -48,6 +47,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -95,11 +95,9 @@ private fun CultureScreenContent(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(top = headerHeight - panelOverlap)
-                .shadow(
+                .ambientShadow(
                     elevation = 18.dp,
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    ambientColor = Color(0xFF000000),
-                    spotColor = Color(0xFF000000)
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                 )
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(Color(0xFFFDFDFC))
@@ -321,10 +319,15 @@ private fun TechniqueSection(
     ) {
         items.forEach { item ->
             Card(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .ambientShadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(20.dp)
+                    ),
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(
                     modifier = Modifier

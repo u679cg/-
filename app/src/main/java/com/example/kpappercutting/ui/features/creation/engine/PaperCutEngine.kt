@@ -36,6 +36,7 @@ class PaperCutEngine {
     companion object {
         private const val SCISSORS_SMOOTHING_THRESHOLD = 5f
         private const val BRUSH_SMOOTHING_THRESHOLD = 4f
+        private const val IMPORT_SKETCH_INSET_RATIO = 0.06f
     }
 
     data class SessionState(
@@ -144,6 +145,9 @@ class PaperCutEngine {
     }
     private val clearBitmapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    }
+    private val importedSketchPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        isDither = true
     }
 
     private var canvasWidth: Int = 0
@@ -540,6 +544,48 @@ class PaperCutEngine {
         saveSnapshot()
         invalidateDisplayMatrices(baseMatrixChanged = true)
         bumpRenderVersion()
+    }
+
+    fun importSketchBitmap(
+        bitmap: Bitmap,
+        clearExistingSketch: Boolean
+    ): Boolean {
+        if (canvasWidth <= 0 || canvasHeight <= 0 || bitmap.width <= 0 || bitmap.height <= 0) return false
+        if (isFolded || isManualCreaseFolded()) return false
+
+        val targetCanvas = sketchCanvas ?: return false
+        val currentBounds = currentPaperBounds()
+        if (currentBounds.isEmpty) return false
+
+        truncateManualFoldHistoryToActiveCount()
+        if (clearExistingSketch) {
+            sketchBitmap?.eraseColor(Color.TRANSPARENT)
+        }
+
+        val insetX = currentBounds.width() * IMPORT_SKETCH_INSET_RATIO
+        val insetY = currentBounds.height() * IMPORT_SKETCH_INSET_RATIO
+        val availableWidth = (currentBounds.width() - insetX * 2f).coerceAtLeast(1f)
+        val availableHeight = (currentBounds.height() - insetY * 2f).coerceAtLeast(1f)
+        val scale = minOf(
+            availableWidth / bitmap.width.toFloat(),
+            availableHeight / bitmap.height.toFloat()
+        )
+        val drawWidth = bitmap.width * scale
+        val drawHeight = bitmap.height * scale
+        val destRect = RectF(
+            currentBounds.centerX() - drawWidth / 2f,
+            currentBounds.centerY() - drawHeight / 2f,
+            currentBounds.centerX() + drawWidth / 2f,
+            currentBounds.centerY() + drawHeight / 2f
+        )
+
+        targetCanvas.drawBitmap(bitmap, null, destRect, importedSketchPaint)
+        clipSketchToPaper()
+        updatePaperRegion()
+        saveSnapshot()
+        invalidateDisplayMatrices(baseMatrixChanged = true)
+        bumpRenderVersion()
+        return true
     }
 
     fun setFoldCanvasSpec(spec: FoldCanvasSpec, forceRebuild: Boolean = false) {

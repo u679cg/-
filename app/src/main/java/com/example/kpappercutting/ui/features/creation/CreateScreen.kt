@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +52,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -60,6 +62,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.features.creation.component.FoldTechniqueBottomSheet
 import com.example.kpappercutting.ui.features.creation.component.PaperCanvas
 import com.example.kpappercutting.ui.features.creation.component.PatternBottomSheet
@@ -75,6 +79,7 @@ fun CreateScreen(
     isPatternSheetVisible: Boolean,
     onPatternSheetVisibilityChange: (Boolean) -> Unit,
     onOpenAddPattern: () -> Unit,
+    onOpenAiGenerate: () -> Unit,
     onMenuAction: (CreationMenuAction) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
@@ -142,6 +147,12 @@ fun CreateScreen(
                     }
                     onPatternSheetVisibilityChange(!isPatternSheetVisible)
                 },
+                onAiClick = {
+                    dismissFloatingPanels()
+                    isFoldSheetVisible = false
+                    onPatternSheetVisibilityChange(false)
+                    onOpenAiGenerate()
+                },
                 onEraserAnchorPositioned = { eraserAnchorBounds = it },
                 onColorAnchorPositioned = { colorAnchorBounds = it }
             )
@@ -177,8 +188,8 @@ fun CreateScreen(
                             )
                         ),
                     visible = uiState.selectedTool == EditTool.ERASER && isEraserSliderVisible,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 3 })
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 6 }) + scaleIn(initialScale = 0.97f),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 8 }) + scaleOut(targetScale = 0.97f)
                 ) {
                     EraserSizeSliderCard(
                         selectedSize = uiState.selectedEraserSize,
@@ -198,8 +209,8 @@ fun CreateScreen(
                             )
                         ),
                     visible = isColorPaletteVisible,
-                    enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 2 }),
-                    exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 3 })
+                    enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 6 }) + scaleIn(initialScale = 0.97f),
+                    exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 8 }) + scaleOut(targetScale = 0.97f)
                 ) {
                     ColorPaperStrip(
                         selectedColor = uiState.selectedPaperColor,
@@ -213,7 +224,9 @@ fun CreateScreen(
                 BottomActionBar(
                     creationMode = uiState.creationMode,
                     isCreaseFeatureAvailable = uiState.isCreaseFeatureAvailable,
-                    isCreaseModeActive = uiState.foldInteractionState != FoldInteractionState.Idle,
+                    isCreaseModeActive = uiState.crease != null &&
+                        uiState.foldInteractionState != FoldInteractionState.Idle &&
+                        uiState.foldInteractionState != FoldInteractionState.Folded,
                     traditionalFoldUiState = uiState.traditionalFoldUiState,
                     canToggleFold = when (uiState.creationMode) {
                         CreationMode.TRADITIONAL ->
@@ -349,13 +362,14 @@ private fun ModeTab(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .fillMaxHeight()
             .clip(RoundedCornerShape(8.dp,8.dp,0.dp,0.dp))
             .background(if (selected) Color.White else Color.Transparent)
-            .clickable(onClick = onClick)
-            .shadow(
+            .noRippleClickable(onClick = onClick)
+            .ambientShadow(
                 if (selected) 0.2.dp else 0.dp,
                 RoundedCornerShape(8.dp,8.dp,0.dp,0.dp),
                 clip = false),
@@ -380,7 +394,7 @@ private fun SimpleIconButton(
         modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .noRippleClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -503,8 +517,8 @@ private fun FoldTechniqueEntryButton(
 
     Surface(
         modifier = modifier
-            .shadow(4.dp, RoundedCornerShape(24.dp), clip = false)
-            .clickable(onClick = onClick),
+            .ambientShadow(4.dp, RoundedCornerShape(24.dp), clip = false)
+            .noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(24.dp),
         color = Color.White
     ) {
@@ -550,7 +564,7 @@ private fun CanvasModeToggle(
         modifier = modifier
             .height(30.dp)
             .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onToggle),
+            .noRippleClickable(onClick = onToggle),
         shape = RoundedCornerShape(999.dp),
         color = Color(0xFFF6EFE6)
     ) {
@@ -598,12 +612,12 @@ private fun CircleActionButton(
     Surface(
         modifier = Modifier
             .size(size)
-            .shadow(4.dp, CircleShape, clip = false)
-            .clickable(enabled = enabled, onClick = onClick),
+            .ambientShadow(4.dp, CircleShape, clip = false)
+            .noRippleClickable(enabled = enabled, onClick = onClick),
         shape = CircleShape,
         color = when {
             !enabled -> Color(0xFFF1ECE6)
-            selected -> Color(0xFFFCF0E1)
+            selected -> PaperRed
             else -> Color.White
         }
     ) {
@@ -612,7 +626,7 @@ private fun CircleActionButton(
                 text = text,
                 color = when {
                     !enabled -> Color(0xFFBBB1A7)
-                    selected -> PaperRed
+                    selected -> Color.White
                     else -> Color(0xFF6C6C6C)
                 },
                 fontSize = if (size < 56.dp) 12.sp else 13.sp,
@@ -633,6 +647,7 @@ private fun TopToolbar(
     onEraserToolClick: () -> Unit,
     isPatternControlSelected: Boolean,
     onPatternClick: () -> Unit,
+    onAiClick: () -> Unit,
     isColorControlSelected: Boolean,
     onColorControlClick: () -> Unit,
     onEraserAnchorPositioned: (Rect) -> Unit,
@@ -643,7 +658,7 @@ private fun TopToolbar(
             .fillMaxWidth()
             .height(42.dp)
             .padding(horizontal = 2.dp)
-            .shadow(
+            .ambientShadow(
                 elevation = 1.dp,
                 shape = RoundedCornerShape(8.dp),
                 clip = false   // 
@@ -704,7 +719,7 @@ private fun TopToolbar(
                 drawableRes = R.drawable.ic_ai,
                 enabled = true,
                 selected = false,
-                onClick = {}
+                onClick = onAiClick
             )
             Spacer(modifier = Modifier.weight(1f))
             ToolbarIcon(
@@ -733,8 +748,13 @@ private fun ColorPaperStrip(
         0xFF2E2E2E.toInt()
     )
 
+    val panelShape = RoundedCornerShape(24.dp)
+
     Surface(
-        modifier = Modifier.shadow(10.dp, RoundedCornerShape(24.dp), clip = false),
+        modifier = Modifier.ambientShadow(
+            elevation = 14.dp,
+            shape = panelShape
+        ),
         shape = RoundedCornerShape(24.dp),
         color = Color.White.copy(alpha = 0.96f)
     ) {
@@ -764,11 +784,15 @@ private fun EraserSizeSliderCard(
     onSelectSize: (EraserSize) -> Unit
 ) {
     val sliderValue = selectedSize.ordinal.toFloat()
+    val panelShape = RoundedCornerShape(20.dp)
 
     Surface(
         modifier = Modifier
             .width(214.dp)
-            .shadow(8.dp, RoundedCornerShape(20.dp), clip = false),
+            .ambientShadow(
+                elevation = 12.dp,
+                shape = panelShape
+            ),
         shape = RoundedCornerShape(20.dp),
         color = Color.White.copy(alpha = 0.96f)
     ) {
@@ -841,12 +865,10 @@ private fun ColorPaperChip(
                 scaleX = scale
                 scaleY = scale
             }
-            .shadow(
+            .ambientShadow(
                 elevation = if (selected) 8.dp else 4.dp,
                 shape = RoundedCornerShape(10.dp),
-                clip = false,
-                ambientColor = Color(0x12000000),
-                spotColor = Color(0x16000000)
+                clip = false
             )
             .clip(RoundedCornerShape(10.dp))
             .background(
@@ -877,7 +899,7 @@ private fun ColorPaperChip(
                     drawRect(Color.Black.copy(alpha = 0.04f))
                 }
             }
-            .clickable(onClick = onClick)
+            .noRippleClickable(onClick = onClick)
     ) {
         if (selected) {
             Box(
@@ -926,7 +948,7 @@ private fun ToolbarIcon(
 //                color = if (selected) Color(0xFFE5CBB0) else Color.Transparent,
 //                shape = CircleShape
 //            )
-            .clickable(enabled = enabled, onClick = onClick),
+            .noRippleClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -981,6 +1003,7 @@ fun CreateScreenPreview() {
             isPatternSheetVisible = false,
             onPatternSheetVisibilityChange = {},
             onOpenAddPattern = {},
+            onOpenAiGenerate = {},
             onMenuAction = {}
         )
     }

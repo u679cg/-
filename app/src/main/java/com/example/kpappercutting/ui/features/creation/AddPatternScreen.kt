@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.example.kpappercutting.ui.NoRippleIconButton
+import com.example.kpappercutting.ui.noRippleClickable
 
 @Composable
 fun AddPatternScreen(
@@ -56,7 +58,7 @@ fun AddPatternScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(
+            NoRippleIconButton(
                 onClick = onBack,
                 modifier = Modifier.size(36.dp)
             ) {
@@ -99,7 +101,7 @@ fun AddPatternScreen(
                     lineHeight = 22.sp
                 )
                 Surface(
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.noRippleClickable {
                         launcher.launch(arrayOf("image/png", "image/*"))
                     },
                     shape = RoundedCornerShape(18.dp),

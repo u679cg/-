@@ -330,6 +330,7 @@ class CreateViewModel : ViewModel() {
             FoldInteractionState.ReadyToFold,
             is FoldInteractionState.Previewing,
             is FoldInteractionState.Folding -> {
+                crease = null
                 foldInteractionState = FoldInteractionState.Idle
             }
         }

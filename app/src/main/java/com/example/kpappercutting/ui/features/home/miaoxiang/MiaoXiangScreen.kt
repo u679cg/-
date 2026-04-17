@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kpappercutting.ui.NoRippleIconButton
+import com.example.kpappercutting.ui.noRippleClickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -58,7 +60,7 @@ fun MiaoXiangScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    NoRippleIconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
                     }
                 },
@@ -226,7 +228,7 @@ fun ImagePreviewSlot(
                 if (isSelected) Modifier.border(4.dp, Color(0xFFB02621), RoundedCornerShape(8.dp))
                 else Modifier
             )
-            .clickable { onClick() },
+            .noRippleClickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         if (isGenerated) {

@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.CreamYellow
 import com.example.kpappercutting.ui.theme.PanmenFontFamily
@@ -247,7 +248,7 @@ fun PromotionCard() {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .clickable {
+                        .noRippleClickable {
                             if (index != pagerState.currentPage) {
                                 scope.launch {
                                     pagerState.animateScrollToPage(index)
@@ -304,7 +305,7 @@ fun ActionItem(label: String, iconPlaceholder: String, onClick: () -> Unit = {})
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable(onClick = onClick)// <-- 添加点击修饰符
+        modifier = Modifier.noRippleClickable(onClick = onClick)// <-- 添加点击修饰符
     ) {
         Surface(
             modifier = Modifier.size(48.dp),

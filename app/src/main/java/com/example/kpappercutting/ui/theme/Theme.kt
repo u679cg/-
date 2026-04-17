@@ -2,7 +2,10 @@ package com.example.kpappercutting.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -33,6 +36,7 @@ private val LightColorScheme = lightColorScheme(
     onSurface = TagGray   //直接写在 surface（卡片背景）上的文字或图标颜色。
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KPappercuttingTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -50,9 +54,11 @@ fun KPappercuttingTheme(
         else -> LightColorScheme
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalRippleConfiguration provides null) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

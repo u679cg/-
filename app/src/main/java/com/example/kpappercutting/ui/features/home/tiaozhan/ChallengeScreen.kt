@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.example.kpappercutting.ui.NoRippleIconButton
+import com.example.kpappercutting.ui.ambientShadow
 
 @Composable
 fun ChallengeScreen(onBack: () -> Unit) {
@@ -37,9 +39,14 @@ fun ChallengeScreen(onBack: () -> Unit) {
                 )
 
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ambientShadow(
+                            elevation = 24.dp,
+                            shape = RoundedCornerShape(0.dp)
+                        ),
                     color = Color.White,
-                    shadowElevation = 24.dp
+                    shadowElevation = 0.dp
                 ) {
                     Row(
                         modifier = Modifier
@@ -79,7 +86,7 @@ fun ChallengeScreen(onBack: () -> Unit) {
                     .padding(horizontal = 24.dp)
             ) {
                 // 手动放置的返回按钮
-                IconButton(
+                NoRippleIconButton(
                     onClick = onBack,
                     modifier = Modifier
                         .padding(top = 8.dp)
@@ -149,10 +156,15 @@ fun ChallengeScreen(onBack: () -> Unit) {
 
                 // 白卡本体
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ambientShadow(
+                            elevation = 12.dp,
+                            shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+                        ),
                     color = Color.White,
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    shadowElevation = 12.dp // 白卡的阴影会盖在后面的内容上
+                    shadowElevation = 0.dp // 白卡的阴影会盖在后面的内容上
                 ) {
                     Column(
                         modifier = Modifier

@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -39,6 +38,8 @@ import com.example.kpappercutting.ui.features.creation.CustomPattern
 import com.example.kpappercutting.ui.features.creation.PatternCatalog
 import com.example.kpappercutting.ui.features.creation.PatternDefaults
 import com.example.kpappercutting.ui.features.creation.PatternSource
+import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.PaperRed
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,14 +126,12 @@ private fun AddPatternCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .shadow(
+            .ambientShadow(
                 elevation = 8.dp,
                 shape = RoundedCornerShape(18.dp),
-                clip = false,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x31000000)
+                clip = false
             )
-            .clickable(onClick = onClick),
+            .noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = Color.White
     ) {
@@ -159,14 +158,12 @@ private fun PatternSourceCard(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .shadow(
+            .ambientShadow(
                 elevation = 8.dp,
                 shape = RoundedCornerShape(18.dp),
-                clip = false,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x31000000)
+                clip = false
             )
-            .clickable(enabled = enabled, onClick = onClick),
+            .noRippleClickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = if (enabled) Color.White else Color(0xFFF7F7F7)
     ) {

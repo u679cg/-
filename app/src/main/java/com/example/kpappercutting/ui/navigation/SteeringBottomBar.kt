@@ -23,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.MaterialTheme
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.theme.CreamYellow
 import com.example.kpappercutting.ui.theme.KPappercuttingTheme
 
@@ -108,7 +108,7 @@ fun CreateNavButton(
         modifier = modifier
             .size(62.dp)
             .border(4.dp,CreamYellow,CircleShape)
-            .shadow(8.dp, CircleShape)
+            .ambientShadow(8.dp, CircleShape)
             .background(color = colorResource(id = R.color.primary), shape = CircleShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center

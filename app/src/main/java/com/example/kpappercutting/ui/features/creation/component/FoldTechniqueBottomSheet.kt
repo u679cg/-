@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.ui.features.creation.ContinuousFoldLayerOptions
 import com.example.kpappercutting.ui.features.creation.FoldTechniqueCategory
 import com.example.kpappercutting.ui.features.creation.FoldTechniqueOption
+import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.PaperRed
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -154,7 +155,7 @@ private fun FoldTechniqueTab(
     onClick: () -> Unit
 ) {
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.noRippleClickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -254,7 +255,7 @@ private fun FoldTechniqueCard(
                 color = if (selected) Color(0xFFFFF1E6) else Color(0xFFF8F4EF),
                 shape = RoundedCornerShape(18.dp)
             )
-            .clickable(onClick = onClick)
+            .noRippleClickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

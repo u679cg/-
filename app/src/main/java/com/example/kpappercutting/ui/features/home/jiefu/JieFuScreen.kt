@@ -28,6 +28,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kpappercutting.ui.NoRippleIconButton
+import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.noRippleClickable
 import kotlinx.coroutines.launch
 
 enum class CardState {
@@ -61,7 +64,7 @@ fun JieFuScreen(onBack: () -> Unit) {
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    NoRippleIconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
                     }
                 },
@@ -89,7 +92,7 @@ fun JieFuScreen(onBack: () -> Unit) {
                         rotationY = rotationAnim.value
                         cameraDistance = 12f * density
                     }
-                    .clickable(
+                    .noRippleClickable(
                         enabled = cardState == CardState.FACE_DOWN
                     ) {
                         cardState = CardState.FLIPPING
@@ -152,10 +155,14 @@ fun JieFuScreen(onBack: () -> Unit) {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .ambientShadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                    )
                     .weight(1.0f),
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 color = Color.White,
-                shadowElevation = 8.dp
+                shadowElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -260,10 +267,15 @@ fun CardFaceDown() {
 @Composable
 fun CardFaceUp() {
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .ambientShadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(20.dp)
+            ),
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
-        shadowElevation = 6.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

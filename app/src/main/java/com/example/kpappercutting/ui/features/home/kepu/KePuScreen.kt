@@ -24,6 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.kpappercutting.ui.NoRippleIconButton
+import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.noRippleClickable
 
 // 知识卡片的数据模型
 data class KnowledgeItem(
@@ -79,13 +82,13 @@ fun KePuScreen(onBack: () -> Unit) {
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    NoRippleIconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
                     }
                 },
                 actions = {
                     // 右上角的收藏星星
-                    IconButton(onClick = { showHistoryDialog = true }) {
+                    NoRippleIconButton(onClick = { showHistoryDialog = true }) {
                         Icon(Icons.Filled.Star, contentDescription = "我的阅览", tint = Color(0xFFFFD54F), modifier = Modifier.size(28.dp))
                     }
                 },
@@ -188,7 +191,7 @@ fun KnowledgeCard(
     Surface(
         modifier = Modifier
             .aspectRatio(0.75f) // 卡片比例
-            .clickable(onClick = onClick),
+            .noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor)
@@ -278,10 +281,14 @@ fun KnowledgeDetailDialog(
             Surface(
                 shape = CircleShape,
                 color = Color.White,
-                shadowElevation = 4.dp,
+                shadowElevation = 0.dp,
                 modifier = Modifier
                     .size(56.dp)
-                    .clickable(onClick = onDismiss)
+                    .ambientShadow(
+                        elevation = 4.dp,
+                        shape = CircleShape
+                    )
+                    .noRippleClickable(onClick = onDismiss)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
