@@ -1,15 +1,25 @@
-// 该文件用于定义个人页所需的用户资料模型，便于后续从仓库层统一提供数据。
+//前端数据，专门负责把数据从电脑打包运到手机的容器。
 package com.example.kpappercutting.data.model
 
 data class UserProfile(
-    val id: String = "",
-    val nickname: String = "",
-    val region: String = "",
-    val bio: String = "",
-    val followingCount: Int = 0,
-    val followerCount: Int = 0,
-    val likedCount: Int = 0,
-    // --- 新增这两个字段，用于注册和登录的数据传输 ---
+    val id: Long = 0,
+//    用于注册和登录的数据传输，账号和密码 ---
     val username: String = "",
-    val password: String = ""
+    val password: String = "",
+//    昵称
+    val nickname: String = "",
+
+    val region: String = "",
+//    个人简介
+    val bio: String = "",
+//    关注
+    val followingCount: Int = 0,
+//    粉丝
+    val followerCount: Int = 0,
+//    获赞
+    val likedCount: Int = 0,
+    // --- 新增图片字段 ---
+    // --- 同步改为 String? ---
+    val avatarUrl: String? = null,
+    val backgroundUrl: String? = null
 )

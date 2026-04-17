@@ -1,9 +1,15 @@
-// 该文件用于定义个人页的 UI 状态，集中表达用户信息、统计信息和当前标签页。
 package com.example.kpappercutting.ui.features.profile
 
 data class ProfileUiState(
-    val nickname: String = "陈陈 ✨",
-    val paperCutId: String = "746u679c",
-    val region: String = "北京",
-    val selectedTabIndex: Int = 0
+    val nickname: String = "",
+    val username: String = "",
+    val region: String = "",
+    val bio: String = "",
+    val followingCount: Int = 0,
+    val followerCount: Int = 0,
+    val likedCount: Int = 0,
+    val selectedTabIndex: Int = 0,
+    // --- 移动到这里，赋予默认空值 ---
+    val avatarUrl: String = "",
+    val backgroundUrl: String = ""
 )

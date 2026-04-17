@@ -7,7 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
@@ -23,24 +25,42 @@ import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
+import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
     HistoryDetail, PatternDetail,
+    EditProfile
 }
 
 @Composable
 fun AppSkeleton() {
+
+    val context = LocalContext.current
+    val prefsHelper = remember { PrefsHelper(context) }
     // --- 登录守卫逻辑 ---
-    var isAuthenticated by remember { mutableStateOf(UserSession.isLoggedIn) }
+    // --- 修改：初始化时先读本地缓存 ---
+    var isAuthenticated by remember {
+        // 如果内存里没有，但磁盘里有，就恢复内存并标记已登录
+        val cachedUser = prefsHelper.getUser()
+        if (UserSession.currentUser == null && cachedUser != null) {
+            UserSession.currentUser = cachedUser
+            mutableStateOf(true)
+        } else {
+            mutableStateOf(UserSession.isLoggedIn)
+        }
+    }
     // 新增：门外的状态，决定是看登录页还是注册页
     var isRegistering by remember { mutableStateOf(false) }
 
     if (!isAuthenticated) {
         if (isRegistering) {
-            // 显示注册页
-            RegisterScreen(onBackToLogin = { isRegistering = false })
+            // --- 注册成功后，直接设 isAuthenticated 为 true，从而进入主页 ---
+            RegisterScreen(
+                onRegisterAndLogin = { isAuthenticated = true },
+                onBackToLogin = { isRegistering = false }
+            )
         } else {
             // 修改 LoginScreen 增加一个“去注册”的回调（如果你还没改 LoginScreen，下文会给）
             LoginScreen(
@@ -58,7 +78,8 @@ fun AppSkeleton() {
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
                 currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
-                currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail
+                currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
+                currentScreen != Screen.EditProfile
 
         val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail
 
@@ -104,11 +125,12 @@ fun AppSkeleton() {
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
                             Screen.Community -> CommunityScreen()
-                            Screen.Profile -> ProfileScreen()
+                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) })
                             Screen.JieFu -> JieFuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = { currentScreen = Screen.Home }, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.Challenge -> ChallengeScreen(onBack = { currentScreen = Screen.Home })
+                            Screen.EditProfile -> EditProfileScreen (onBack = {currentScreen = Screen.Profile})
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
                         }

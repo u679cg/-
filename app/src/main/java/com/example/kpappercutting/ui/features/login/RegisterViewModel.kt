@@ -1,7 +1,10 @@
 package com.example.kpappercutting.ui.features.login
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.kpappercutting.data.PrefsHelper
+import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
@@ -9,19 +12,28 @@ import kotlinx.coroutines.launch
 class RegisterViewModel : ViewModel() {
     private val apiService = ApiService.create()
 
-    fun register(user: String, pass: String, onResult: (Boolean, String) -> Unit) {
+    fun register(context: Context, user: String, pass: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
             try {
-                // 现在 UserProfile 有这两个参数了
                 val newUser = UserProfile(username = user, password = pass)
                 val response = apiService.register(newUser)
+
                 if (response.isSuccessful) {
-                    onResult(true, "注册成功")
+                    val savedUser = response.body()
+                    // 1. 存入内存
+                    UserSession.currentUser = savedUser
+
+                    // 2. 存入磁盘（持久化）
+                    if (savedUser != null) {
+                        PrefsHelper(context).saveUser(savedUser)
+                    }
+
+                    onSuccess()
                 } else {
-                    onResult(false, "注册失败: 用户名已存在")
+                    onError("注册失败: 账号已存在或格式错误")
                 }
             } catch (e: Exception) {
-                onResult(false, "网络错误，请检查后端是否开启")
+                onError("网络连接失败，请检查后端")
             }
         }
     }
