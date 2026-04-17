@@ -8,5 +8,8 @@ data class UserProfile(
     val bio: String = "",
     val followingCount: Int = 0,
     val followerCount: Int = 0,
-    val likedCount: Int = 0
+    val likedCount: Int = 0,
+    // --- 新增这两个字段，用于注册和登录的数据传输 ---
+    val username: String = "",
+    val password: String = ""
 )

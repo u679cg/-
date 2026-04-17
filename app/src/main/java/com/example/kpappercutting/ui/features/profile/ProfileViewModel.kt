@@ -1,13 +1,21 @@
-// 该文件用于承载个人页的状态与业务逻辑，负责管理用户资料和标签切换状态。
 package com.example.kpappercutting.ui.features.profile
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.kpappercutting.data.UserSession
 
 class ProfileViewModel : ViewModel() {
-    var uiState by mutableStateOf(ProfileUiState())
+    // 初始数据直接同步全局 Session
+    var uiState by mutableStateOf(
+        ProfileUiState(
+            nickname = UserSession.currentUser?.nickname ?: "未登录",
+            // 后端 id 是 Long，这里转成 String
+            paperCutId = UserSession.currentUser?.id?.toString() ?: "",
+            region = UserSession.currentUser?.region ?: ""
+        )
+    )
         private set
 
     fun selectTab(index: Int) {
