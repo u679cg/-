@@ -57,4 +57,10 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    //添加网络请求依赖
+    // Retrofit 网络请求框架
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    // Retrofit 的 Gson 转换器（用于把 JSON 转成 Kotlin 对象）
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
 }
