@@ -1,14 +1,18 @@
 // 该文件用于承接创作页的 ViewModel 与导航入口，把状态驱动的 Route 与纯渲染 Screen 分离开。
 package com.example.kpappercutting.ui.features.creation
 
+import android.graphics.ImageDecoder
 import android.graphics.Bitmap
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -50,17 +54,38 @@ fun CreateRoute(
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
     var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
     var portraitPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var portraitPreviewUriString by rememberSaveable {
+        mutableStateOf(CreateSessionMemoryStore.routeSessionState?.portraitPreviewUriString)
+    }
     var portraitStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isPortraitProcessing by rememberSaveable { mutableStateOf(false) }
+    val shouldListenFoldSensor by rememberUpdatedState(
+        newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
+    )
 
-    DisposableEffect(lifecycleOwner, viewModel) {
+    DisposableEffect(lifecycleOwner, viewModel, shouldListenFoldSensor) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                foldSensorController.stop()
-                viewModel.persistSession()
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    if (shouldListenFoldSensor) {
+                        foldSensorController.start()
+                    }
+                }
+
+                Lifecycle.Event.ON_STOP -> {
+                    foldSensorController.stop()
+                    viewModel.persistSession()
+                }
+
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && shouldListenFoldSensor) {
+            foldSensorController.start()
+        } else {
+            foldSensorController.stop()
+        }
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             foldSensorController.stop()
@@ -68,15 +93,33 @@ fun CreateRoute(
         }
     }
 
-    DisposableEffect(lifecycleOwner, currentSubRoute, viewModel.uiState.shouldListenFoldSensor) {
-        val shouldListen = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
-        if (shouldListen && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            foldSensorController.start()
-        } else {
-            foldSensorController.stop()
-        }
+    LaunchedEffect(context, portraitPreviewUriString) {
+        portraitPreviewBitmap = portraitPreviewUriString
+            ?.let(Uri::parse)
+            ?.let { previewUri ->
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val source = ImageDecoder.createSource(context.contentResolver, previewUri)
+                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        }
+                    }
+                }.getOrNull()
+            }
+    }
+
+    DisposableEffect(
+        currentSubRoute,
+        isPatternSheetVisible,
+        portraitPreviewUriString,
+        portraitStatusMessage
+    ) {
         onDispose {
-            foldSensorController.stop()
+            CreateSessionMemoryStore.routeSessionState =
+                (CreateSessionMemoryStore.routeSessionState ?: CreateRouteSessionState()).copy(
+                    portraitPreviewUriString = portraitPreviewUriString,
+                    portraitStatusMessage = portraitStatusMessage
+                )
         }
     }
 
@@ -140,7 +183,14 @@ fun CreateRoute(
                 previewBitmap = portraitPreviewBitmap,
                 isProcessing = isPortraitProcessing,
                 statusMessage = portraitStatusMessage,
+                initialSessionState = CreateSessionMemoryStore.routeSessionState,
                 onBack = { currentSubRoute = CreateSubRoute.MAIN },
+                onSessionStateChange = { sessionState ->
+                    CreateSessionMemoryStore.routeSessionState = sessionState.copy(
+                        portraitPreviewUriString = portraitPreviewUriString,
+                        portraitStatusMessage = portraitStatusMessage
+                    )
+                },
                 onGenerate = { request ->
                     coroutineScope.launch {
                         isPortraitProcessing = true
@@ -152,11 +202,13 @@ fun CreateRoute(
                         generationResult.fold(
                             onSuccess = { result ->
                                 portraitPreviewBitmap = result.previewBitmap
+                                portraitPreviewUriString = result.upload.localCacheUri.toString()
                                 portraitStatusMessage = result.statusMessage
                                 Toast.makeText(context, "预览结果已回填", Toast.LENGTH_SHORT).show()
                             },
                             onFailure = { throwable ->
                                 portraitPreviewBitmap = null
+                                portraitPreviewUriString = null
                                 portraitStatusMessage = null
                                 Toast.makeText(
                                     context,
@@ -178,6 +230,8 @@ fun CreateRoute(
                         )
                         if (applied) {
                             Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
+                            portraitPreviewUriString = null
+                            CreateSessionMemoryStore.routeSessionState = null
                             currentSubRoute = CreateSubRoute.MAIN
                         } else {
                             Toast.makeText(

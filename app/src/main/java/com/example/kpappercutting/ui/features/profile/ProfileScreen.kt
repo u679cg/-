@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
@@ -43,20 +44,35 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
+    val prefsHelper = remember(context) { PrefsHelper(context) }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
             scope.launch {
+                val currentUser = UserSession.currentUser
+                if (currentUser == null) {
+                    Toast.makeText(context, "登录状态已失效，请重新登录", Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+
                 // 这里的 uploadType 需要在点击时实时确定
                 val type = viewModel.currentUploadType
                 val file = uriToFile(context, it)
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val body = MultipartBody.Part.createFormData("image", file.name, requestFile)
 
-                val response = apiService.uploadImage(UserSession.currentUser!!.id, type, body)
+                val response = apiService.uploadImage(currentUser.id, type, body)
                 if (response.isSuccessful) {
-                    UserSession.currentUser = response.body()
-                    Toast.makeText(context, "上传成功", Toast.LENGTH_SHORT).show()
+                    val updatedUser = response.body()
+                    if (updatedUser != null) {
+                        UserSession.currentUser = updatedUser
+                        prefsHelper.saveUser(updatedUser)
+                        Toast.makeText(context, "上传成功", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "上传成功，但返回数据为空", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(context, "上传失败", Toast.LENGTH_SHORT).show()
                 }
             }
         }

@@ -3,8 +3,10 @@ package com.example.kpappercutting.ui
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +36,7 @@ enum class Screen {
     EditProfile
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppSkeleton() {
 
@@ -52,7 +55,7 @@ fun AppSkeleton() {
         }
     }
     // 新增：门外的状态，决定是看登录页还是注册页
-    var isRegistering by remember { mutableStateOf(false) }
+    var isRegistering by rememberSaveable { mutableStateOf(false) }
 
     if (!isAuthenticated) {
         if (isRegistering) {
@@ -70,10 +73,11 @@ fun AppSkeleton() {
         }
     } else {
         // --- 主应用逻辑 ---
-        var currentScreen by remember { mutableStateOf(Screen.Home) }
-        var previousScreen by remember { mutableStateOf(Screen.Home) }
-        var selectedHistoryEraData by remember { mutableStateOf<CultureEraUiModel?>(null) }
-        var selectedPatternData by remember { mutableStateOf<CulturePatternUiModel?>(null) }
+        var currentScreen by rememberSaveable { mutableStateOf(Screen.Home) }
+        var previousScreen by rememberSaveable { mutableStateOf(Screen.Home) }
+        var selectedHistoryEraIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+        var selectedPatternIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+        val stableStatusBarInsets = WindowInsets.statusBarsIgnoringVisibility
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
@@ -92,7 +96,7 @@ fun AppSkeleton() {
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             if (!cultureDrawBehindStatusBar) {
-                Box(modifier = Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                Box(modifier = Modifier.fillMaxWidth().windowInsetsTopHeight(stableStatusBarInsets)
                     .background(MaterialTheme.colorScheme.surface).align(Alignment.TopCenter))
             }
 
@@ -108,7 +112,13 @@ fun AppSkeleton() {
                 ) { screen ->
                     Box(
                         modifier = Modifier.fillMaxSize()
-                            .then(if (screen == Screen.Culture) Modifier else Modifier.statusBarsPadding())
+                            .then(
+                                if (screen == Screen.Culture) {
+                                    Modifier
+                                } else {
+                                    Modifier.windowInsetsPadding(stableStatusBarInsets)
+                                }
+                            )
                             .padding(bottom = if (showBottomBar) 96.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -120,8 +130,14 @@ fun AppSkeleton() {
                                 onNavigateToChallenge = { navigateTo(Screen.Challenge) }
                             )
                             Screen.Culture -> CultureScreen(
-                                onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
-                                onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
+                                onNavigateToDetail = { era ->
+                                    selectedHistoryEraIndex = defaultCultureEras.indexOf(era).takeIf { it >= 0 }
+                                    navigateTo(Screen.HistoryDetail)
+                                },
+                                onNavigateToPatternDetail = { pat ->
+                                    selectedPatternIndex = defaultCulturePatterns.indexOf(pat).takeIf { it >= 0 }
+                                    navigateTo(Screen.PatternDetail)
+                                }
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
                             Screen.Community -> CommunityScreen()
@@ -131,8 +147,12 @@ fun AppSkeleton() {
                             Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.Challenge -> ChallengeScreen(onBack = { currentScreen = Screen.Home })
                             Screen.EditProfile -> EditProfileScreen (onBack = {currentScreen = Screen.Profile})
-                            Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
-                            Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
+                            Screen.HistoryDetail -> selectedHistoryEraIndex
+                                ?.let(defaultCultureEras::getOrNull)
+                                ?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
+                            Screen.PatternDetail -> selectedPatternIndex
+                                ?.let(defaultCulturePatterns::getOrNull)
+                                ?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
                         }
                     }
                 }
