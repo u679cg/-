@@ -11,11 +11,16 @@ class ProfileViewModel : ViewModel() {
     // 这个变量用来记录用户点击的是“头像”还是“背景”，以便相册返回时知道该传给后端哪个 type
     var currentUploadType by mutableStateOf("avatar")
 
+    // 【新增】用来触发 Compose 刷新状态的“影子”变量
+    private var _refreshTrigger by mutableStateOf(0)
+
     var selectedTabIndex by mutableStateOf(0)
         private set
 
     val uiState: ProfileUiState
         get() {
+            // 这里读取了 _refreshTrigger，当它改变时，Compose 会重新计算 uiState
+            _refreshTrigger
             val user = UserSession.currentUser
             return ProfileUiState(
                 nickname = if (user?.nickname.isNullOrEmpty()) "昵称" else user!!.nickname,
@@ -31,6 +36,10 @@ class ProfileViewModel : ViewModel() {
                 backgroundUrl = user?.backgroundUrl ?: ""
             )
         }
+
+    fun refreshState() {
+        _refreshTrigger++
+    }
 
     fun selectTab(index: Int) {
         selectedTabIndex = index
