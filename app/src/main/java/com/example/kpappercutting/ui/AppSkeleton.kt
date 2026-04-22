@@ -113,13 +113,13 @@ fun AppSkeleton() {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             .then(
-                                if (screen == Screen.Culture) {
+                                if (screen == Screen.Culture || screen == Screen.Profile) {
                                     Modifier
                                 } else {
                                     Modifier.windowInsetsPadding(stableStatusBarInsets)
                                 }
                             )
-                            .padding(bottom = if (showBottomBar) 96.dp else 0.dp),
+                            .padding(bottom = if (showBottomBar) 58.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         when (screen) {
@@ -163,7 +163,7 @@ fun AppSkeleton() {
                 SteeringBottomBar(currentScreen, onSelect = ::navigateTo)
             }
 
-            AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-44).dp), visible = showBottomBar,
+            AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-36).dp), visible = showBottomBar,
                 enter = fadeIn() + scaleIn(initialScale = 0.85f) + slideInVertically { it / 3 },
                 exit = fadeOut() + scaleOut(targetScale = 0.85f) + slideOutVertically { it / 3 }) {
                 CreateNavButton(onClick = { navigateTo(Screen.Create) })
