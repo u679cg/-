@@ -11,6 +11,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
+//增加网络请求超时时间时导入
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
 interface ApiService {
     @POST("api/auth/login")
     suspend fun login(@Body credentials: Map<String, String>): Response<UserProfile>
@@ -33,8 +37,16 @@ interface ApiService {
     companion object {
         private const val BASE_URL = "http://10.21.170.92:8080/"
         fun create(): ApiService {
+            // 配置超时时间
+            val client = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS) // 连接超时
+                .readTimeout(30, TimeUnit.SECONDS)    // 读取超时
+                .writeTimeout(60, TimeUnit.SECONDS)   // 写入超时（上传大文件关键）
+                .build()
+
             return Retrofit.Builder()
                 .baseUrl(BASE_URL)
+                .client(client) // 将 client 设置给 Retrofit
                 .addConverterFactory(GsonConverterFactory.create())
                 .build()
                 .create(ApiService::class.java)

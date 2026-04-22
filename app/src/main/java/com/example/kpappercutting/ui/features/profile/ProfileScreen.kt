@@ -31,35 +31,33 @@ import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody // 必须引入
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
 
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
-    onNavigateToEdit: () -> Unit
+    onNavigateToEdit: () -> Unit,
+    onNavigateToSettings: () -> Unit // 【修复1】添加正确的参数类型定义
 ) {
     val uiState = viewModel.uiState
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
 
-    // 通用上传逻辑封装
     fun upload(uri: Uri, type: String) {
         scope.launch {
             try {
                 val file = uriToFile(context, uri)
                 val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                 val imagePart = MultipartBody.Part.createFormData("image", file.name, requestFile)
-
-                // 将字符串包装成 RequestBody，防止 Retrofit 自动加引号导致后端判断失效
                 val typePart = type.toRequestBody("text/plain".toMediaTypeOrNull())
 
                 val response = apiService.uploadImage(UserSession.currentUser!!.id, typePart, imagePart)
                 if (response.isSuccessful) {
                     UserSession.currentUser = response.body()
-                    viewModel.refreshState() // 通知UI更新数据
+                    viewModel.refreshState()
                     Toast.makeText(context, "${if(type=="avatar") "头像" else "背景"}上传成功", Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(context, "上传失败: ${response.code()}", Toast.LENGTH_SHORT).show()
@@ -70,7 +68,6 @@ fun ProfileScreen(
         }
     }
 
-    // 分离两个启动器，从源头上解决“猜错点击位置”的问题
     val avatarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let { upload(it, "avatar") }
     }
@@ -79,13 +76,11 @@ fun ProfileScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // 顶部图片/信息区域
         Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-            // 1. 底层：背景图
             Box(modifier = Modifier
                 .fillMaxSize()
                 .background(ProfileDarkBg)
-                .clickable { backgroundLauncher.launch("image/*") } // 专门处理背景
+                .clickable { backgroundLauncher.launch("image/*") }
             ) {
                 if (uiState.backgroundUrl.isNotEmpty()) {
                     AsyncImage(
@@ -97,15 +92,15 @@ fun ProfileScreen(
                 }
             }
 
-            // 2. 顶层：个人信息（包括小房子头像）
+            // 【修复2】在这里调用时，必须把从上面传下来的 onNavigateToSettings 传给子组件
             ProfileHeaderSection(
                 viewModel = viewModel,
                 onNavigateToEdit = onNavigateToEdit,
-                onAvatarClick = { avatarLauncher.launch("image/*") } // 物理隔离：点击小房子必传 avatar
+                onAvatarClick = { avatarLauncher.launch("image/*") },
+                onNavigateToSettings = onNavigateToSettings // 把参数接力下去
             )
         }
 
-        // 下部作品集
         Box(modifier = Modifier
             .fillMaxSize()
             .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
@@ -120,7 +115,8 @@ fun ProfileScreen(
 fun ProfileHeaderSection(
     viewModel: ProfileViewModel,
     onNavigateToEdit: () -> Unit,
-    onAvatarClick: () -> Unit
+    onAvatarClick: () -> Unit,
+    onNavigateToSettings: () -> Unit // 保持这里不变
 ) {
     val uiState = viewModel.uiState
     Column(modifier = Modifier
@@ -129,21 +125,15 @@ fun ProfileHeaderSection(
         .padding(24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // --- 🏠 头像区域 ---
             Box(modifier = Modifier
                 .size(80.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.White.copy(alpha = 0.2f))
-                .clickable { onAvatarClick() }, // 处理点击头像动作
+                .clickable { onAvatarClick() },
                 contentAlignment = Alignment.Center
             ) {
                 if (uiState.avatarUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = uiState.avatarUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
+                    AsyncImage(model = uiState.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
                     Text("🏠", fontSize = 40.sp)
                 }
@@ -152,19 +142,8 @@ fun ProfileHeaderSection(
             Spacer(modifier = Modifier.width(16.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = uiState.nickname,
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { onNavigateToEdit() }
-                )
-                Text(
-                    text = "账号：${uiState.username}",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                Text(text = uiState.nickname, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onNavigateToEdit() })
+                Text(text = "账号：${uiState.username}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 if (uiState.region.isNotEmpty()) {
                     Text(text = "地区：${uiState.region}", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
@@ -172,13 +151,7 @@ fun ProfileHeaderSection(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = if (uiState.bio.isEmpty()) "点击填写简介" else uiState.bio,
-            color = Color.White.copy(alpha = 0.9f),
-            fontSize = 14.sp,
-            modifier = Modifier.clickable { onNavigateToEdit() }
-        )
-
+        Text(text = if (uiState.bio.isEmpty()) "点击填写简介" else uiState.bio, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.clickable { onNavigateToEdit() })
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -199,7 +172,16 @@ fun ProfileHeaderSection(
                     Text("编辑资料", fontSize = 12.sp, color = Color.White)
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                Surface(modifier = Modifier.size(32.dp), shape = CircleShape, color = Color.White.copy(alpha = 0.2f)) {
+
+                // 设置图标按钮
+                Surface(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable { onNavigateToSettings() }, // 使用传进来的回调
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.2f)
+                ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(18.dp))
                     }
@@ -209,6 +191,7 @@ fun ProfileHeaderSection(
     }
 }
 
+// 其余 StatItem, ProfileContentSection, uriToFile 保持原样...
 @Composable
 fun ProfileContentSection(viewModel: ProfileViewModel) {
     val uiState = viewModel.uiState
@@ -249,7 +232,10 @@ fun StatItem(count: String, label: String) {
 fun uriToFile(context: android.content.Context, uri: Uri): File {
     val file = File(context.cacheDir, "temp_image_${System.currentTimeMillis()}.jpg")
     context.contentResolver.openInputStream(uri)?.use { input ->
-        FileOutputStream(file).use { output -> input.copyTo(output) }
+        val bitmap = android.graphics.BitmapFactory.decodeStream(input)
+        FileOutputStream(file).use { output ->
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, output)
+        }
     }
     return file
 }

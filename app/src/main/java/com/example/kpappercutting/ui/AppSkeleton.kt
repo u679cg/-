@@ -27,11 +27,13 @@ import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
+import com.example.kpappercutting.ui.features.profile.SettingsScreen
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
     HistoryDetail, PatternDetail,
-    EditProfile
+    EditProfile,
+    Settings
 }
 
 @Composable
@@ -79,10 +81,10 @@ fun AppSkeleton() {
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
                 currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
-                currentScreen != Screen.EditProfile
+                currentScreen != Screen.EditProfile &&
+                currentScreen != Screen.Settings
 
-        val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail
-
+        val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail || currentScreen == Screen.Settings
         fun navigateTo(screen: Screen) {
             if (screen == Screen.Create && currentScreen != Screen.Create) {
                 previousScreen = currentScreen
@@ -125,7 +127,9 @@ fun AppSkeleton() {
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
                             Screen.Community -> CommunityScreen()
-                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) })
+                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
+                                                            onNavigateToSettings = { navigateTo(Screen.Settings) }
+                                )
                             Screen.JieFu -> JieFuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = { currentScreen = Screen.Home }, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
@@ -133,6 +137,18 @@ fun AppSkeleton() {
                             Screen.EditProfile -> EditProfileScreen (onBack = {currentScreen = Screen.Profile})
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
+
+                            Screen.Settings -> SettingsScreen(
+                                onBack = { currentScreen = Screen.Profile },
+                                onLogout = {
+                                    // 核心逻辑：退出登录后，清空内存，清空本地磁盘缓存，跳回登录页
+                                    UserSession.logout()
+                                    prefsHelper.clear() // 你需要去 PrefsHelper 补一个这个方法
+                                    isAuthenticated = false
+                                }
+                            )
+
+
                         }
                     }
                 }
