@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ import coil.compose.AsyncImage
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.ui.theme.KPappercuttingTheme
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -40,11 +42,11 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     onNavigateToEdit: () -> Unit
 ) {
-    val uiState = viewModel.uiState
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
     val prefsHelper = remember(context) { PrefsHelper(context) }
+    val uiState = viewModel.uiState
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
@@ -78,40 +80,70 @@ fun ProfileScreen(
         }
     }
 
+    ProfileScreenContent(
+        uiState = uiState,
+        onNavigateToEdit = onNavigateToEdit,
+        onAvatarClick = {
+            viewModel.currentUploadType = "avatar"
+            launcher.launch("image/*")
+        },
+        onBackgroundClick = {
+            viewModel.currentUploadType = "background"
+            launcher.launch("image/*")
+        },
+        onTabSelected = viewModel::selectTab
+    )
+}
+
+@Composable
+private fun ProfileScreenContent(
+    uiState: ProfileUiState,
+    onNavigateToEdit: () -> Unit,
+    onAvatarClick: () -> Unit = {},
+    onBackgroundClick: () -> Unit = {},
+    onTabSelected: (Int) -> Unit = {}
+) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // 顶部区域：层叠背景和内容
         Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
-            // 1. 背景层 (专门处理背景点击)
-            Box(modifier = Modifier.fillMaxSize().background(ProfileDarkBg).clickable {
-                viewModel.currentUploadType = "background"
-                launcher.launch("image/*")
-            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(ProfileDarkBg)
+                    .clickable { onBackgroundClick() }
             ) {
                 if (uiState.backgroundUrl.isNotEmpty()) {
-                    AsyncImage(model = uiState.backgroundUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    AsyncImage(
+                        model = uiState.backgroundUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
                 }
             }
 
-            // 2. 内容层 (通过 padding 顶下来)
             ProfileHeaderSection(
-                viewModel = viewModel,
+                uiState = uiState,
                 onNavigateToEdit = onNavigateToEdit,
-                onAvatarClick = {
-                    viewModel.currentUploadType = "avatar" // 明确设为头像
-                    launcher.launch("image/*")
-                }
+                onAvatarClick = onAvatarClick
             )
         }
 
-        Box(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)).background(Color(0xFFFDF8F2))) {
-            ProfileContentSection(viewModel)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(Color(0xFFFDF8F2))
+        ) {
+            ProfileContentSection(
+                uiState = uiState,
+                onTabSelected = onTabSelected
+            )
         }
     }
 }
 
 @Composable
-fun ProfileHeaderSection(viewModel: ProfileViewModel, onNavigateToEdit: () -> Unit, onAvatarClick: () -> Unit) {
-    val uiState = viewModel.uiState
+fun ProfileHeaderSection(uiState: ProfileUiState, onNavigateToEdit: () -> Unit, onAvatarClick: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(24.dp).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(80.dp).clip(RoundedCornerShape(20.dp))
@@ -159,8 +191,7 @@ fun ProfileHeaderSection(viewModel: ProfileViewModel, onNavigateToEdit: () -> Un
 }
 
 @Composable
-fun ProfileContentSection(viewModel: ProfileViewModel) {
-    val uiState = viewModel.uiState
+fun ProfileContentSection(uiState: ProfileUiState, onTabSelected: (Int) -> Unit) {
     val tabs = listOf("作品", "收藏夹")
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = uiState.selectedTabIndex, containerColor = Color.Transparent, contentColor = Color(0xFF5D4037),
@@ -168,7 +199,7 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
             divider = {}
         ) {
             tabs.forEachIndexed { index, title ->
-                Tab(selected = uiState.selectedTabIndex == index, onClick = { viewModel.selectTab(index) },
+                Tab(selected = uiState.selectedTabIndex == index, onClick = { onTabSelected(index) },
                     text = { Text(text = title, fontSize = 16.sp, fontWeight = if (uiState.selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal, color = if (uiState.selectedTabIndex == index) Color(0xFF5D4037) else Color.Gray) }
                 )
             }
@@ -191,4 +222,37 @@ fun uriToFile(context: android.content.Context, uri: Uri): File {
         FileOutputStream(file).use { output -> input.copyTo(output) }
     }
     return file
+}
+
+private fun previewProfileUiState(selectedTabIndex: Int = 0) = ProfileUiState(
+    nickname = "纸语",
+    username = "papercut_001",
+    region = "陕西·延安",
+    bio = "热爱非遗剪纸，正在整理自己的作品与灵感。",
+    followingCount = 128,
+    followerCount = 342,
+    likedCount = 1560,
+    selectedTabIndex = selectedTabIndex
+)
+
+@Preview(showBackground = true, backgroundColor = 0xFFF6EFE6)
+@Composable
+private fun ProfileScreenPreview() {
+    KPappercuttingTheme {
+        ProfileScreenContent(
+            uiState = previewProfileUiState(),
+            onNavigateToEdit = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF6EFE6)
+@Composable
+private fun ProfileScreenFavoritesPreview() {
+    KPappercuttingTheme {
+        ProfileScreenContent(
+            uiState = previewProfileUiState(selectedTabIndex = 1),
+            onNavigateToEdit = {}
+        )
+    }
 }
