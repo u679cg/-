@@ -38,6 +38,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
 import androidx.compose.foundation.lazy.items
+import com.example.kpappercutting.data.PrefsHelper
 
 @Composable
 fun ProfileScreen(
@@ -51,6 +52,8 @@ fun ProfileScreen(
     val apiService = remember { ApiService.create() }
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val headerHeight = 260.dp + statusBarHeight
+    //【关键新增：初始化 PrefsHelper】
+    val prefsHelper = remember { PrefsHelper(context) }
 
     fun upload(uri: Uri, type: String) {
         scope.launch {
@@ -62,7 +65,16 @@ fun ProfileScreen(
 
                 val response = apiService.uploadImage(UserSession.currentUser!!.id, typePart, imagePart)
                 if (response.isSuccessful) {
-                    UserSession.currentUser = response.body()
+                    val updatedUser = response.body()
+
+                    // 1. 更新内存
+                    UserSession.currentUser = updatedUser
+
+                    // 2. 【关键修复：同步更新磁盘缓存】
+                    if (updatedUser != null) {
+                        prefsHelper.saveUser(updatedUser)
+                    }
+
                     viewModel.refreshState()
                     Toast.makeText(context, "${if(type=="avatar") "头像" else "背景"}上传成功", Toast.LENGTH_SHORT).show()
                 } else {
@@ -112,6 +124,7 @@ fun ProfileScreen(
                 )
             }
 
+            // 【修复2】在这里调用时，必须把从上面传下来的 onNavigateToSettings 传给子组件
             ProfileHeaderSection(
                 viewModel = viewModel,
                 onNavigateToEdit = onNavigateToEdit,
@@ -192,11 +205,12 @@ fun ProfileHeaderSection(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
 
+                // 设置图标按钮
                 Surface(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable { onNavigateToSettings() },
+                        .clickable { onNavigateToSettings() }, // 使用传进来的回调
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.2f)
                 ) {
