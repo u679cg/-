@@ -91,7 +91,12 @@ fun AppSkeleton() {
                 currentScreen != Screen.ChangePassword &&
                 currentScreen != Screen.PublishPost
 
-        val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail || currentScreen == Screen.Settings
+        //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
+        val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
+                currentScreen == Screen.Culture ||
+                currentScreen == Screen.HistoryDetail ||
+                currentScreen == Screen.Settings ||
+                currentScreen == Screen.Profile
         fun navigateTo(screen: Screen) {
             if (screen == Screen.Create && currentScreen != Screen.Create) {
                 previousScreen = currentScreen
@@ -117,7 +122,7 @@ fun AppSkeleton() {
                 ) { screen ->
                     Box(
                         modifier = Modifier.fillMaxSize()
-                            .then(if (screen == Screen.Culture) Modifier else Modifier.statusBarsPadding())
+                            .then(if (screen == Screen.Culture || screen == Screen.Profile) Modifier else Modifier.statusBarsPadding())
                             .padding(bottom = if (showBottomBar) 96.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
