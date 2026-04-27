@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,7 +50,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.data.model.CultureEra
+import com.example.kpappercutting.data.model.CulturePattern
+import com.example.kpappercutting.data.model.CultureTechnique
 import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -60,14 +64,14 @@ import kotlin.math.absoluteValue
 @Composable
 fun CultureScreen(
     viewModel: CultureViewModel = viewModel(),
-    onNavigateToDetail: (CultureEraUiModel) -> Unit = {}, // <-- 新增跳转回调
-    onNavigateToPatternDetail: (CulturePatternUiModel) -> Unit = {} // <-- 新增, 在 CultureScreen 签名处接收回调
+    onNavigateToDetail: (CultureEra) -> Unit = {},
+    onNavigateToPatternDetail: (CulturePattern) -> Unit = {}
 ) {
     CultureScreenContent(
         uiState = viewModel.uiState,
         onEraSettled = viewModel::selectEra,
-        onNavigateToDetail = onNavigateToDetail, // <-- 往下传
-        onNavigateToPatternDetail = onNavigateToPatternDetail // <-- 往下传
+        onNavigateToDetail = onNavigateToDetail,
+        onNavigateToPatternDetail = onNavigateToPatternDetail
     )
 }
 
@@ -75,10 +79,13 @@ fun CultureScreen(
 private fun CultureScreenContent(
     uiState: CultureUiState,
     onEraSettled: (Int) -> Unit,
-    onNavigateToDetail: (CultureEraUiModel) -> Unit, // <-- 接收
-    onNavigateToPatternDetail: (CulturePatternUiModel) -> Unit // <-- 接收,依次往下传递给 CultureScreenContent -> 并在里面传给 ClassicPatternsSection
+    onNavigateToDetail: (CultureEra) -> Unit,
+    onNavigateToPatternDetail: (CulturePattern) -> Unit
 ) {
+    val selectedEra = uiState.selectedEra ?: return
     val headerHeight = 200.dp
+    val panelOverlap = 28.dp
+    val extraScrollSpace = 160.dp // 给底部留出额外空间，避免最后一个元素被遮挡
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val immersiveHeaderHeight = headerHeight + statusBarHeight
 
@@ -88,54 +95,60 @@ private fun CultureScreenContent(
             .background(BackgroundCream)
     ) {
         CultureHeader(
-            bannerResId = uiState.bannerResId,
             modifier = Modifier.align(Alignment.TopCenter),
             headerHeight = immersiveHeaderHeight
         )
 
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(top = immersiveHeaderHeight)
-                .ambientShadow(
-                    elevation = 18.dp,
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-                )
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color(0xFFFDFDFC))
-                .padding(horizontal = 16.dp, vertical = 16.dp)
                 .align(Alignment.TopCenter)
         ) {
-            PaperCutHistorySection(
-                eras = uiState.eras,
-                selectedEra = uiState.selectedEra,
-                initialSelectedIndex = uiState.selectedEraIndex,
-                onEraSettled = onEraSettled,
-                onNavigateToDetail = onNavigateToDetail // <-- 继续传
-            )
-            Spacer(modifier = Modifier.height(18.dp))
-            SectionTitle("剪纸技法")
-            Spacer(modifier = Modifier.height(14.dp))
-            TechniqueSection(uiState.techniques)
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(immersiveHeaderHeight - panelOverlap))
 
-            SectionTitle("经典纹样")
-            Spacer(modifier = Modifier.height(4.dp))
-            ClassicPatternsSection(
-                items = uiState.patterns,
-                onPatternClick = onNavigateToPatternDetail // <-- 传给经典纹样板块
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            BottomEndMark()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .ambientShadow(
+                        elevation = 18.dp,
+                        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                    )
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(Color(0xFFFDFDFC))
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                PaperCutHistorySection(
+                    eras = uiState.eras,
+                    selectedEra = selectedEra,
+                    initialSelectedIndex = uiState.selectedEraIndex,
+                    onEraSettled = onEraSettled,
+                    onNavigateToDetail = onNavigateToDetail
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                SectionTitle("剪纸技法")
+                Spacer(modifier = Modifier.height(14.dp))
+                TechniqueSection(uiState.techniques)
+                Spacer(modifier = Modifier.height(18.dp))
+
+                SectionTitle("经典纹样")
+                Spacer(modifier = Modifier.height(4.dp))
+                ClassicPatternsSection(
+                    items = uiState.patterns,
+                    onPatternClick = onNavigateToPatternDetail
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                BottomEndMark()
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            Spacer(modifier = Modifier.height(extraScrollSpace))
         }
     }
 }
 
 @Composable
 private fun CultureHeader(
-    bannerResId: Int,
     modifier: Modifier = Modifier,
     headerHeight: androidx.compose.ui.unit.Dp = 200.dp
 ) {
@@ -144,34 +157,26 @@ private fun CultureHeader(
             .fillMaxWidth()
             .height(headerHeight)
             .background(Color(0xFFF7DF9A))
-    ) {
-        Image(
-            painter = painterResource(id = bannerResId),
-            contentDescription = "剪纸文化 Banner",
-            modifier = Modifier.fillMaxWidth(),
-            contentScale = ContentScale.Crop
-        )
-    }
+    )
 }
 
 @Composable
 private fun PaperCutHistorySection(
-    eras: List<CultureEraUiModel>,
-    selectedEra: CultureEraUiModel,
+    eras: List<CultureEra>,
+    selectedEra: CultureEra,
     initialSelectedIndex: Int,
     onEraSettled: (Int) -> Unit,
-    onNavigateToDetail: (CultureEraUiModel) -> Unit // <-- 接收
+    onNavigateToDetail: (CultureEra) -> Unit
 ) {
     if (eras.isEmpty()) return
 
     val eraCount = eras.size
     val normalizedInitialIndex = initialSelectedIndex.coerceIn(0, eraCount - 1)
     val virtualPageCount = Int.MAX_VALUE
-    val pageWidth = 64.dp
+    val visibleEraCount = 5
+    val sideEraCount = visibleEraCount / 2
     val pageSpacing = 10.dp
     val cardHeight = 102.dp
-    val availableSectionWidth = LocalConfiguration.current.screenWidthDp.dp - 32.dp
-    val horizontalContentPadding = (availableSectionWidth - pageWidth) / 2
     val startPage = remember(eraCount) {
         val midpoint = virtualPageCount / 2
         midpoint - (midpoint % eraCount) + normalizedInitialIndex
@@ -193,92 +198,93 @@ private fun PaperCutHistorySection(
         SectionTitle("剪纸史")
         Spacer(modifier = Modifier.height(16.dp))
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(80.dp),
-            pageSize = PageSize.Fixed(pageWidth),
-            pageSpacing = pageSpacing,
-            beyondViewportPageCount = 1,
-            verticalAlignment = Alignment.CenterVertically,
-            contentPadding = PaddingValues(horizontal = horizontalContentPadding)
-        ) { page ->
-            val eraIndex = page.floorMod(eraCount)
-            val era = eras[eraIndex]
-            val pageOffset = (
-                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-            ).absoluteValue.coerceIn(0f, 1f)
-            val selectedFraction = 1f - pageOffset
-            val cardScale = leap(0.9f, 1.08f, selectedFraction)
-            val cardAlpha = leap(0.72f, 1f, selectedFraction)
-            val containerColor = lerp(Color.White, Color(0xFFFFF8F0), selectedFraction)
-            val borderColor = lerp(Color(0xFF8E8E8E), Color(0xFFEBCB9C), selectedFraction)
-            val textColor = lerp(Color(0xFF8E8E8E), Color(0xFF7F4E1E), selectedFraction)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val pageWidth = (maxWidth - pageSpacing * (visibleEraCount - 1)) / visibleEraCount
+            val horizontalContentPadding = (pageWidth + pageSpacing) * sideEraCount
 
-            Surface(
+            HorizontalPager(
+                state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(cardHeight)
-                    .graphicsLayer {
-                        scaleX = cardScale
-                        scaleY = cardScale
-                        alpha = cardAlpha
-                    }
-                    .clickable {
-                        // 【修复点击逻辑】：判断被点击的页面索引是否等于当前 Pager 居中的索引
-                        // 注意：这里的 page 是虚拟无限分页的索引，我们需要计算余数匹配
-                        val currentCenteredIndex = pagerState.currentPage.floorMod(eraCount)
-                        val clickedIndex = page.floorMod(eraCount)
+                    .height(cardHeight),
+                pageSize = PageSize.Fixed(pageWidth),
+                pageSpacing = pageSpacing,
+                beyondViewportPageCount = sideEraCount,
+                verticalAlignment = Alignment.CenterVertically,
+                contentPadding = PaddingValues(horizontal = horizontalContentPadding)
+            ) { page ->
+                val eraIndex = page.floorMod(eraCount)
+                val era = eras[eraIndex]
+                val pageOffset = (
+                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                ).absoluteValue.coerceIn(0f, 1f)
+                val selectedFraction = 1f - pageOffset
+                val cardScale = leap(0.9f, 1.08f, selectedFraction)
+                val cardAlpha = leap(0.72f, 1f, selectedFraction)
+                val containerColor = lerp(Color.White, Color(0xFFFFF8F0), selectedFraction)
+                val borderColor = lerp(Color(0xFF8E8E8E), Color(0xFFEBCB9C), selectedFraction)
+                val textColor = lerp(Color(0xFF8E8E8E), Color(0xFF7F4E1E), selectedFraction)
 
-                        if (currentCenteredIndex == clickedIndex) {
-                            // 如果点击的是当前居中的卡片，则进入详情页
-                            onNavigateToDetail(era)
-                        } else {
-                            // 如果点击的是两侧的卡片，则滑动让它居中
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(page)
-                            }
-                        }
-                    },
-                shape = RoundedCornerShape(16.dp),
-                color = containerColor,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-                border = BorderStroke(1.dp, borderColor)
-            ) {
-                Column(
+                Surface(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                        .fillMaxWidth()
+                        .height(cardHeight)
+                        .graphicsLayer {
+                            scaleX = cardScale
+                            scaleY = cardScale
+                            alpha = cardAlpha
+                        }
+                        .clickable {
+                            val currentCenteredIndex = pagerState.currentPage.floorMod(eraCount)
+                            val clickedIndex = page.floorMod(eraCount)
+
+                            if (currentCenteredIndex == clickedIndex) {
+                                onNavigateToDetail(era)
+                            } else {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(page)
+                                }
+                            }
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    color = containerColor,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, borderColor)
                 ) {
-                    Text(
-                        text = era.title,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        color = textColor,
-                        textAlign = TextAlign.Center,
-                        fontWeight = if (selectedFraction > 0.6f) {
-                            FontWeight.SemiBold
-                        } else {
-                            FontWeight.Normal
-                        }
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = era.subtitle,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        color = textColor,
-                        textAlign = TextAlign.Center,
-                        fontWeight = if (selectedFraction > 0.6f) {
-                            FontWeight.SemiBold
-                        } else {
-                            FontWeight.Normal
-                        }
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = era.title,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            color = textColor,
+                            textAlign = TextAlign.Center,
+                            fontWeight = if (selectedFraction > 0.6f) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = era.subtitle,
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            color = textColor,
+                            textAlign = TextAlign.Center,
+                            fontWeight = if (selectedFraction > 0.6f) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -315,7 +321,7 @@ private fun leap(start: Float, stop: Float, fraction: Float): Float {
 
 @Composable
 private fun TechniqueSection(
-    items: List<CultureTechniqueUiModel>
+    items: List<CultureTechnique>
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -359,8 +365,8 @@ private fun TechniqueSection(
 
 @Composable
 private fun ClassicPatternsSection(
-    items: List<CulturePatternUiModel>,
-    onPatternClick: (CulturePatternUiModel) -> Unit // <-- 接收点击事件
+    items: List<CulturePattern>,
+    onPatternClick: (CulturePattern) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -435,5 +441,15 @@ private fun SectionTitle(title: String) {
         fontSize = 18.sp,
         fontWeight = FontWeight.SemiBold
     )
+}
+
+
+@Preview(showBackground = true, device = "spec:width=1080px,height=2340px,dpi=440")
+@Composable
+fun CultureScreenPreview() {
+    // 这里包裹你的主题
+    MaterialTheme {
+        CultureScreen()
+    }
 }
 

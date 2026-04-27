@@ -27,11 +27,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kpappercutting.ui.features.culture.CultureEraUiModel
+import com.example.kpappercutting.data.model.CultureEra
 
 @Composable
 fun HistoryDetailScreen(
-    eraData: CultureEraUiModel,
+    eraData: CultureEra,
     onBack: () -> Unit
 ) {
     val darkRedBgColor = Color(0xFF4A1010) // 提取的深红背景色

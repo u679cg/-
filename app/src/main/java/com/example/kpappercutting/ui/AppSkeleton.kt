@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.CultureEra
+import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
@@ -79,8 +81,8 @@ fun AppSkeleton() {
         // --- 主应用逻辑 ---
         var currentScreen by remember { mutableStateOf(Screen.Home) }
         var previousScreen by remember { mutableStateOf(Screen.Home) }
-        var selectedHistoryEraData by remember { mutableStateOf<CultureEraUiModel?>(null) }
-        var selectedPatternData by remember { mutableStateOf<CulturePatternUiModel?>(null) }
+        var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
+        var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
