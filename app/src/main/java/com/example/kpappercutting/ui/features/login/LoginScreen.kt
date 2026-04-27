@@ -11,23 +11,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext // 新增导入
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 
 @Composable
 fun LoginScreen(onLoginSuccess: () -> Unit, onNavigateToRegister: () -> Unit) {
     val viewModel: LoginViewModel = viewModel()
-    val context = LocalContext.current // 新增：获取当前 Context 用于操作持久化存储
+    val context = LocalContext.current
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
+    // 密码可见性状态
+    var passwordVisible by remember { mutableStateOf(false) }
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ProfileDarkBg)
-            .padding(32.dp),
+        modifier = Modifier.fillMaxSize().background(ProfileDarkBg).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -39,32 +43,32 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onNavigateToRegister: () -> Unit) {
             onValueChange = { username = it },
             label = { Text("账号", color = Color.White.copy(alpha = 0.6f)) },
             modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            )
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
         )
+
         Spacer(modifier = Modifier.height(16.dp))
 
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
             label = { Text("密码", color = Color.White.copy(alpha = 0.6f)) },
-            visualTransformation = PasswordVisualTransformation(),
+            // 密码切换
+            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                    Icon(imageVector = image, contentDescription = null, tint = Color.White.copy(alpha = 0.6f))
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            )
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
         )
+
         Spacer(modifier = Modifier.height(32.dp))
 
         Button(
-            // 修改点：增加了 context 参数，确保登录成功后能保存到本地磁盘
             onClick = { viewModel.login(context, username, password, onLoginSuccess) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621))
         ) {

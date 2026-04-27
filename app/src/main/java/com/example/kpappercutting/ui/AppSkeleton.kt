@@ -9,12 +9,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
 import com.example.kpappercutting.ui.features.community.CommunityScreen
+import com.example.kpappercutting.ui.features.community.PublishPostScreen
 import com.example.kpappercutting.ui.features.creation.CreateRoute
 import com.example.kpappercutting.ui.features.culture.*
 import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailScreen
@@ -25,6 +27,7 @@ import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
+import com.example.kpappercutting.ui.features.profile.ChangePasswordScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
@@ -33,7 +36,9 @@ enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
     HistoryDetail, PatternDetail,
     EditProfile,
-    Settings
+    Settings,
+    ChangePassword,
+    PublishPost
 }
 
 @Composable
@@ -82,7 +87,9 @@ fun AppSkeleton() {
                 currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
                 currentScreen != Screen.EditProfile &&
-                currentScreen != Screen.Settings
+                currentScreen != Screen.Settings &&
+                currentScreen != Screen.ChangePassword &&
+                currentScreen != Screen.PublishPost
 
         val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail || currentScreen == Screen.Settings
         fun navigateTo(screen: Screen) {
@@ -126,7 +133,10 @@ fun AppSkeleton() {
                                 onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
-                            Screen.Community -> CommunityScreen()
+
+                            Screen.Community -> CommunityScreen(onNavigateToPublish = { navigateTo(Screen.PublishPost) })
+                            Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = { navigateTo(Screen.Community) })
+
                             Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
                                                             onNavigateToSettings = { navigateTo(Screen.Settings) }
                                 )
@@ -141,11 +151,15 @@ fun AppSkeleton() {
                             Screen.Settings -> SettingsScreen(
                                 onBack = { currentScreen = Screen.Profile },
                                 onLogout = {
-                                    // 核心逻辑：退出登录后，清空内存，清空本地磁盘缓存，跳回登录页
                                     UserSession.logout()
-                                    prefsHelper.clear() // 你需要去 PrefsHelper 补一个这个方法
+                                    prefsHelper.clear()
                                     isAuthenticated = false
-                                }
+                                },
+                                onNavigateToChangePassword = { navigateTo(Screen.ChangePassword) } // 【新增】传递跳转指令
+                            )
+
+                            Screen.ChangePassword -> ChangePasswordScreen(
+                                onBack = { navigateTo(Screen.Settings) } // 修改密码完后回到设置页
                             )
 
 

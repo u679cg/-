@@ -1,8 +1,10 @@
 //告诉 Retrofit 框架：我要访问后端的哪个接口（比如 /api/auth/login），传什么数据，回什么数据。
 //前端增加网络请求的地方
-// java/com/example/kpappercutting/data/network/ApiService.kt
+
 package com.example.kpappercutting.data.network
 
+import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
 import okhttp3.RequestBody // 确保引入这个
@@ -34,8 +36,34 @@ interface ApiService {
         @Part image: MultipartBody.Part
     ): Response<UserProfile>
 
+    //前端网络层 —— 增加请求定义
+    @POST("api/auth/change-password")
+    suspend fun changePassword(@Body request: Map<String, String>): Response<Map<String, String>>
+
+    // 动态图片上传
+    @Multipart
+    @POST("api/posts/upload")
+    suspend fun uploadPostImage(@Part image: MultipartBody.Part): Response<Map<String, String>>
+
+    // 创建动态
+    @POST("api/posts/create")
+    suspend fun createPost(@Body request: CreatePostRequest): Response<Post>
+
+    @GET("api/posts/all")
+    suspend fun getAllPosts(): Response<List<Post>>
+
+    // 【新增】获取个人作品
+    @GET("api/posts/user/{userId}")
+    suspend fun getUserPosts(@Path("userId") userId: Long): Response<List<Post>>
+
+    @POST("api/posts/like")
+    suspend fun toggleLike(@Body body: Map<String, Long>): Response<Map<String, Any>>
+
+    @GET("api/posts/liked/{userId}")
+    suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
+
     companion object {
-        private const val BASE_URL = "http://10.21.170.92:8080/"
+        private const val BASE_URL = "http://10.21.204.100:8080/"
         fun create(): ApiService {
             // 配置超时时间
             val client = OkHttpClient.Builder()
@@ -53,3 +81,5 @@ interface ApiService {
         }
     }
 }
+
+

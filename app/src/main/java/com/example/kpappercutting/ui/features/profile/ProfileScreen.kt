@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.ui.features.community.PostItemCard
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -34,6 +36,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
+import androidx.compose.foundation.lazy.items
 
 @Composable
 fun ProfileScreen(
@@ -195,7 +198,9 @@ fun ProfileHeaderSection(
 @Composable
 fun ProfileContentSection(viewModel: ProfileViewModel) {
     val uiState = viewModel.uiState
-    val tabs = listOf("作品", "收藏夹")
+    // 【修改】重命名 Tab
+    val tabs = listOf("作品", "我的喜欢")
+
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(
             selectedTabIndex = uiState.selectedTabIndex,
@@ -216,6 +221,35 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
                     onClick = { viewModel.selectTab(index) },
                     text = { Text(text = title, fontSize = 16.sp, fontWeight = if (uiState.selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal, color = if (uiState.selectedTabIndex == index) Color(0xFF5D4037) else Color.Gray) }
                 )
+            }
+        }
+
+        // 【新增】显示具体的作品列表
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (uiState.selectedTabIndex) {
+                0 -> {
+                    // 作品列表：复用社区的 PostItemCard
+                    if (viewModel.userPosts.isEmpty()) {
+                        Text("还没有作品，快去发布吧~", modifier = Modifier.align(Alignment.Center), color = Color.Gray)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(viewModel.userPosts) { post ->
+                                PostItemCard(post) // 直接复用之前定义的组件！
+                            }
+                            item { Spacer(Modifier.height(80.dp)) }
+                        }
+                    }
+                }
+                1 -> {
+                    // “我的喜欢”占位
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("暂无喜欢的作品", color = Color.Gray)
+                    }
+                }
             }
         }
     }

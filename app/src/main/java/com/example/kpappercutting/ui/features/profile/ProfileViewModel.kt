@@ -1,25 +1,44 @@
 package com.example.kpappercutting.ui.features.profile
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.network.ApiService
+import kotlinx.coroutines.launch
 
 class ProfileViewModel : ViewModel() {
-    // --- 修复点：只保留这一行。删掉下面那行 lateinit ---
-    // 这个变量用来记录用户点击的是“头像”还是“背景”，以便相册返回时知道该传给后端哪个 type
+    private val apiService = ApiService.create()
+
+    // 【新增】存放个人作品列表
+    var userPosts by mutableStateOf<List<Post>>(emptyList())
+        private set
+
     var currentUploadType by mutableStateOf("avatar")
-
-    // 【新增】用来触发 Compose 刷新状态的“影子”变量
     private var _refreshTrigger by mutableStateOf(0)
-
     var selectedTabIndex by mutableStateOf(0)
         private set
 
+    var likedPosts by mutableStateOf<List<Post>>(emptyList())
+        private set
+
+    fun loadLikedPosts() {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            val res = apiService.getLikedPosts(userId)
+            if (res.isSuccessful) {
+                likedPosts = res.body() ?: emptyList()
+            }
+        }
+    }
+
+    init {
+        refreshState()
+    }
+
     val uiState: ProfileUiState
         get() {
-            // 这里读取了 _refreshTrigger，当它改变时，Compose 会重新计算 uiState
             _refreshTrigger
             val user = UserSession.currentUser
             return ProfileUiState(
@@ -31,7 +50,6 @@ class ProfileViewModel : ViewModel() {
                 followerCount = user?.followerCount ?: 0,
                 likedCount = user?.likedCount ?: 0,
                 selectedTabIndex = selectedTabIndex,
-                // 同步全局 Session 里的图片地址
                 avatarUrl = user?.avatarUrl ?: "",
                 backgroundUrl = user?.backgroundUrl ?: ""
             )
@@ -39,6 +57,23 @@ class ProfileViewModel : ViewModel() {
 
     fun refreshState() {
         _refreshTrigger++
+        // 【新增】刷新状态时同步加载作品
+        loadUserWorks()
+    }
+
+    // 【新增】加载个人作品方法
+    fun loadUserWorks() {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            try {
+                val res = apiService.getUserPosts(userId)
+                if (res.isSuccessful) {
+                    userPosts = res.body() ?: emptyList()
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     fun selectTab(index: Int) {
