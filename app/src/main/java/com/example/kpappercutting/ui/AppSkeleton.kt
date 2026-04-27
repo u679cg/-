@@ -9,12 +9,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
 import com.example.kpappercutting.ui.features.community.CommunityScreen
+import com.example.kpappercutting.ui.features.community.PublishPostScreen
 import com.example.kpappercutting.ui.features.creation.CreateRoute
 import com.example.kpappercutting.ui.features.culture.*
 import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailScreen
@@ -25,13 +27,18 @@ import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
+import com.example.kpappercutting.ui.features.profile.ChangePasswordScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
+import com.example.kpappercutting.ui.features.profile.SettingsScreen
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
     HistoryDetail, PatternDetail,
-    EditProfile
+    EditProfile,
+    Settings,
+    ChangePassword,
+    PublishPost
 }
 
 @Composable
@@ -79,10 +86,17 @@ fun AppSkeleton() {
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
                 currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
-                currentScreen != Screen.EditProfile
+                currentScreen != Screen.EditProfile &&
+                currentScreen != Screen.Settings &&
+                currentScreen != Screen.ChangePassword &&
+                currentScreen != Screen.PublishPost
 
-        val cultureDrawBehindStatusBar = currentScreen == Screen.Culture || currentScreen == Screen.HistoryDetail
-
+        //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
+        val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
+                currentScreen == Screen.Culture ||
+                currentScreen == Screen.HistoryDetail ||
+                currentScreen == Screen.Settings ||
+                currentScreen == Screen.Profile
         fun navigateTo(screen: Screen) {
             if (screen == Screen.Create && currentScreen != Screen.Create) {
                 previousScreen = currentScreen
@@ -108,7 +122,7 @@ fun AppSkeleton() {
                 ) { screen ->
                     Box(
                         modifier = Modifier.fillMaxSize()
-                            .then(if (screen == Screen.Culture) Modifier else Modifier.statusBarsPadding())
+                            .then(if (screen == Screen.Culture || screen == Screen.Profile) Modifier else Modifier.statusBarsPadding())
                             .padding(bottom = if (showBottomBar) 96.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -124,8 +138,13 @@ fun AppSkeleton() {
                                 onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
-                            Screen.Community -> CommunityScreen()
-                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) })
+
+                            Screen.Community -> CommunityScreen(onNavigateToPublish = { navigateTo(Screen.PublishPost) })
+                            Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = { navigateTo(Screen.Community) })
+
+                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
+                                                            onNavigateToSettings = { navigateTo(Screen.Settings) }
+                                )
                             Screen.JieFu -> JieFuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = { currentScreen = Screen.Home }, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
@@ -133,6 +152,22 @@ fun AppSkeleton() {
                             Screen.EditProfile -> EditProfileScreen (onBack = {currentScreen = Screen.Profile})
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
+
+                            Screen.Settings -> SettingsScreen(
+                                onBack = { currentScreen = Screen.Profile },
+                                onLogout = {
+                                    UserSession.logout()
+                                    prefsHelper.clear()
+                                    isAuthenticated = false
+                                },
+                                onNavigateToChangePassword = { navigateTo(Screen.ChangePassword) } // 【新增】传递跳转指令
+                            )
+
+                            Screen.ChangePassword -> ChangePasswordScreen(
+                                onBack = { navigateTo(Screen.Settings) } // 修改密码完后回到设置页
+                            )
+
+
                         }
                     }
                 }

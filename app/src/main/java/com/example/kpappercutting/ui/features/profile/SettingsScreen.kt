@@ -32,16 +32,19 @@ fun getCacheSize(context: Context): String {
     } catch (e: Exception) {
         e.printStackTrace()
     }
-    // 转换为 MB，保留两位小数
     val mbSize = size.toDouble() / (1024 * 1024)
     return String.format("%.2f MB", mbSize)
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onLogout: () -> Unit,
+    onNavigateToChangePassword: () -> Unit // 【新增参数】接收来自 AppSkeleton 的跳转指令
+) {
     val context = LocalContext.current
 
-    // 【新增状态】用于实时观察并显示缓存大小
+    // 用于实时观察并显示缓存大小
     var cacheSize by remember { mutableStateOf(getCacheSize(context)) }
 
     Column(modifier = Modifier.fillMaxSize().background(Color(0xFFFDF8F2))) {
@@ -70,20 +73,16 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
         // 设置选项组
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
 
+            // 【核心修改】：点击跳转到修改密码页
             SettingItem("账号与安全") {
-                Toast.makeText(context, "修改密码功能即将上线", Toast.LENGTH_SHORT).show()
+                onNavigateToChangePassword()
             }
 
-            // 【功能实现】：清理缓存
+            // 清理缓存功能
             SettingItem("清理缓存", cacheSize) {
                 try {
-                    // 1. 物理删除缓存目录下的所有文件
                     context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-
-                    // 2. 重新计算大小并更新 UI 状态
                     cacheSize = getCacheSize(context)
-
-                    // 3. 提示用户
                     Toast.makeText(context, "清理成功", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(context, "清理失败: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -91,11 +90,11 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             }
 
             SettingItem("关于刻纸 App", "v1.0.2") {
-                // 可以在这里加个简单的关于弹窗
+                // 暂时留空
             }
 
             SettingItem("隐私协议") {
-                // 暂时不写逻辑
+                // 暂时留空
             }
         }
 
@@ -120,7 +119,7 @@ fun SettingItem(title: String, subtitle: String = "", onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp) // 稍微调高一点，增加点击舒适度
+            .height(64.dp)
             .clickable { onClick() },
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -136,7 +135,6 @@ fun SettingItem(title: String, subtitle: String = "", onClick: () -> Unit) {
             )
         }
 
-        // 修改：将右侧图标改为（向右箭头），这比齿轮更符合设置页的逻辑
         Icon(
             Icons.Default.ArrowForward,
             contentDescription = null,

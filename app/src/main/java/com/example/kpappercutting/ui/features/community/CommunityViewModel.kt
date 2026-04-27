@@ -1,16 +1,110 @@
 // 该文件用于承载社区页的状态与业务逻辑，负责标签切换和后续动态流数据加载。
+
 package com.example.kpappercutting.ui.features.community
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.data.repository.CommunityRepositoryImpl
+import com.example.kpappercutting.ui.features.profile.uriToFile // 复用之前的工具函数
+import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 
 class CommunityViewModel : ViewModel() {
+    private val apiService = ApiService.create()
+    private val repository = CommunityRepositoryImpl(apiService)
+
     var uiState by mutableStateOf(CommunityUiState())
         private set
 
-    fun selectTab(index: Int) {
-        uiState = uiState.copy(selectedTabIndex = index)
+    init { refreshPosts() }
+
+    fun refreshPosts() {
+        viewModelScope.launch {
+            repository.fetchPosts()?.let { uiState = uiState.copy(postList = it) }
+        }
     }
+
+    // 发布动态逻辑
+    fun publishPost(
+        context: Context,
+        content: String,
+        imageUri: Uri?,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            try {
+                var finalImageUrl: String? = null
+
+                // 1. 如果有图片，先上传图片
+                imageUri?.let {
+                    val file = uriToFile(context, it)
+                    val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
+                    val body = MultipartBody.Part.createFormData("image", file.name, requestFile)
+                    val uploadRes = apiService.uploadPostImage(body)
+                    if (uploadRes.isSuccessful) {
+                        finalImageUrl = uploadRes.body()?.get("url")
+                    }
+                }
+
+                // 2. 提交动态数据
+                val request = CreatePostRequest(
+                    userId = UserSession.currentUser?.id,
+                    content = content,
+                    imageUrl = finalImageUrl
+                )
+
+                val res = apiService.createPost(request)
+
+                if (res.isSuccessful) {
+                    refreshPosts()
+                    onSuccess()
+                } else {
+                    onError("发布失败: ${res.code()}")
+                }
+            } catch (e: Exception) {
+                onError("连接服务器失败，请检查网络")
+                e.printStackTrace() // 在 Logcat 查看详细错误
+            }
+        }
+    }
+
+    fun toggleLike(postId: Long) {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            try {
+                val res = apiService.toggleLike(mapOf("userId" to userId, "postId" to postId))
+                if (res.isSuccessful) {
+                    // 本地快速更新 UI 状态，不重新拉取全量数据，体验更好
+                    uiState = uiState.copy(
+                        postList = uiState.postList.map { post ->
+                            if (post.id == postId) {
+                                val isNowLiked = res.body()?.get("status") == "liked"
+                                val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: post.likeCount
+                                post.copy(isLiked = isNowLiked, likeCount = newCount)
+                            } else post
+                        }
+                    )
+                }
+            } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+
+    fun selectTab(index: Int) { uiState = uiState.copy(selectedTabIndex = index) }
 }
+
+data class CommunityUiState(
+    val selectedTabIndex: Int = 0,
+    val tabs: List<String> = listOf("动态圈", "云市"),
+    val postList: List<Post> = emptyList()
+)
