@@ -10,11 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -23,17 +22,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.ui.Screen
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.shadow
 import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.theme.CreamYellow
@@ -43,58 +43,50 @@ import com.example.kpappercutting.ui.theme.KPappercuttingTheme
 @Composable
 fun SteeringBottomBar(current: Screen, onSelect: (Screen) -> Unit) {
     // visual dimensions
-    val barHeight: Dp = 58.dp
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .windowInsetsPadding(WindowInsets.navigationBars)
+    val barHeight: Dp = 50.dp
+    val barShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth()
+            .shadow(8.dp, barShape),
+        color = MaterialTheme.colorScheme.surface,
+        shape = barShape
     ) {
-        // 圆角背景板
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(barHeight),
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-//            tonalElevation = 0.dp
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SmallNavItem(
+                    label = "首页",
+                    iconResId= R.drawable.ic_home,
+                    selected = current == Screen.Home,
+                    onClick = { onSelect(Screen.Home) })
+                SmallNavItem(
+                    label = "文化",
+                    iconResId = R.drawable.ic_culture,
+                    selected = current == Screen.Culture,
+                    onClick = { onSelect(Screen.Culture) })
 
-        ) {
-            // Empty container for the bar background.
-        }
+                // placeholder space for center circular button
+                Spacer(modifier = Modifier.width(80.dp))
 
-        // Row of 4 side items with a spacer for the center helm
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(barHeight)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SmallNavItem(
-                label = "首页",
-                iconResId= R.drawable.ic_home,
-                selected = current == Screen.Home,
-                onClick = { onSelect(Screen.Home) })
-            SmallNavItem(
-                label = "文化",
-                iconResId = R.drawable.ic_culture,
-                selected = current == Screen.Culture,
-                onClick = { onSelect(Screen.Culture) })
+                SmallNavItem(
+                    label = "社区",
+                    iconResId = R.drawable.ic_community,
+                    selected = current == Screen.Community, onClick = { onSelect(Screen.Community) })
+                SmallNavItem(
+                    label = "我的",
+                    iconResId = R.drawable.ic_profile,
+                    selected = current == Screen.Profile,
+                    onClick = { onSelect(Screen.Profile) })
+            }
 
-            // placeholder space for center circular button
-            Spacer(modifier = Modifier.width(80.dp))
-
-            SmallNavItem(
-                label = "社区",
-                iconResId = R.drawable.ic_community,
-                selected = current == Screen.Community, onClick = { onSelect(Screen.Community) })
-            SmallNavItem(
-                label = "我的",
-                iconResId = R.drawable.ic_profile,
-                selected = current == Screen.Profile,
-                onClick = { onSelect(Screen.Profile) })
+            Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,15 +41,12 @@ data class KnowledgeItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KePuScreen(onBack: () -> Unit) {
-    // 模拟数据：生成 12 个小知识，前几个有真实数据，后面的作为占位
-    // 使用 mutableStateListOf 以便点击时能够触发 UI 更新
-    val knowledgeList = remember {
-        mutableStateListOf(
+    val initialKnowledgeList = remember {
+        listOf(
             KnowledgeItem(1, "剪纸指路", "陕北、山西一带，过去窑洞门上贴不同剪纸，外人一看就知道：这家是新婚、生子、祝寿，还是办丧事，相当于古代的“家庭状态公告牌”。", false),
             KnowledgeItem(2, "生肖信仰", "剪纸中最常见的题材之一是十二生肖。古人相信把生肖剪出来贴在窗户上，能祈求风调雨顺、辟邪消灾。", false),
             KnowledgeItem(3, "水传剪纸", "有一种罕见的“水传剪纸”，是将剪好的图案放在水面上，利用水的张力让它展开，极具观赏性。", false),
             KnowledgeItem(4, "非遗传承", "中国剪纸在2009年被联合国教科文组织列入《人类非物质文化遗产代表作名录》。", false),
-            // 下面是占位符
             KnowledgeItem(5, "占位知识", "这是科普内容的详细描述...", false),
             KnowledgeItem(6, "占位知识", "这是科普内容的详细描述...", false),
             KnowledgeItem(7, "占位知识", "这是科普内容的详细描述...", false),
@@ -59,10 +58,29 @@ fun KePuScreen(onBack: () -> Unit) {
         )
     }
 
+    // 模拟数据：生成 12 个小知识，前几个有真实数据，后面的作为占位
+    // 使用 mutableStateListOf 以便点击时能够触发 UI 更新
+    val knowledgeList = rememberSaveable(
+        saver = listSaver(
+            save = { state -> state.map(KnowledgeItem::isRead) },
+            restore = { readStates ->
+                mutableStateListOf<KnowledgeItem>().apply {
+                    initialKnowledgeList.forEachIndexed { index, item ->
+                        add(item.copy(isRead = readStates.getOrNull(index) as? Boolean ?: false))
+                    }
+                }
+            }
+        )
+    ) {
+        mutableStateListOf<KnowledgeItem>().apply {
+            addAll(initialKnowledgeList)
+        }
+    }
+
     // 状态：当前正在展示弹窗的知识项（为 null 时不显示弹窗）
-    var selectedItem by remember { mutableStateOf<KnowledgeItem?>(null) }
+    var selectedItemId by rememberSaveable { mutableStateOf<Int?>(null) }
     // 状态：是否显示“我的阅览”提示（简易实现）
-    var showHistoryDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
 
     // 计算已点亮的数量
     val readCount = knowledgeList.count { it.isRead }
@@ -145,7 +163,7 @@ fun KePuScreen(onBack: () -> Unit) {
                             // 标记为已读，并保存回列表
                             knowledgeList[index] = item.copy(isRead = true)
                             // 触发弹窗
-                            selectedItem = knowledgeList[index]
+                            selectedItemId = knowledgeList[index].id
                         }
                     )
                 }
@@ -154,10 +172,11 @@ fun KePuScreen(onBack: () -> Unit) {
     }
 
     // 3. 点击小卡的详情弹窗 (利用 Compose 的 Dialog 组件)
+    val selectedItem = knowledgeList.firstOrNull { it.id == selectedItemId }
     if (selectedItem != null) {
         KnowledgeDetailDialog(
-            item = selectedItem!!,
-            onDismiss = { selectedItem = null }
+            item = selectedItem,
+            onDismiss = { selectedItemId = null }
         )
     }
 

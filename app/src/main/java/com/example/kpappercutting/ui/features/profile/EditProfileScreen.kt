@@ -4,9 +4,11 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
@@ -18,10 +20,11 @@ fun EditProfileScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
+    val prefsHelper = remember(context) { PrefsHelper(context) }
 
-    var nickname by remember { mutableStateOf(user.nickname) }
-    var region by remember { mutableStateOf(user.region) }
-    var bio by remember { mutableStateOf(user.bio) }
+    var nickname by rememberSaveable(user.id) { mutableStateOf(user.nickname) }
+    var region by rememberSaveable(user.id) { mutableStateOf(user.region) }
+    var bio by rememberSaveable(user.id) { mutableStateOf(user.bio) }
 
     Scaffold(
         topBar = {
@@ -40,10 +43,16 @@ fun EditProfileScreen(onBack: () -> Unit) {
                                     nickname = nickname, region = region, bio = bio
                                 ))
                                 if (response.isSuccessful) {
-                                    UserSession.currentUser = response.body() // 更新全局 Session
-                                    Toast.makeText(context, "修改成功", Toast.LENGTH_SHORT).show()
-                                    // --- 修复点 3：保存成功后必须调用 onBack() 返回个人页 ---
-                                    onBack()
+                                    val updatedUser = response.body()
+                                    if (updatedUser != null) {
+                                        UserSession.currentUser = updatedUser // 更新全局 Session
+                                        prefsHelper.saveUser(updatedUser)
+                                        Toast.makeText(context, "修改成功", Toast.LENGTH_SHORT).show()
+                                        // --- 修复点 3：保存成功后必须调用 onBack() 返回个人页 ---
+                                        onBack()
+                                    } else {
+                                        Toast.makeText(context, "保存成功，但返回数据为空", Toast.LENGTH_SHORT).show()
+                                    }
                                 } else {
                                     Toast.makeText(context, "保存失败", Toast.LENGTH_SHORT).show()
                                 }

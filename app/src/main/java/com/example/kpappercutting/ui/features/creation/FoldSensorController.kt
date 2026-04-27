@@ -23,9 +23,8 @@ class FoldSensorController(
 
     fun start() {
         if (listening) return
-        listening = true
         val activeSensor = rotationSensor ?: gravitySensor ?: return
-        sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME)
+        listening = sensorManager.registerListener(this, activeSensor, SensorManager.SENSOR_DELAY_GAME)
     }
 
     fun stop() {

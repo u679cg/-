@@ -37,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,20 +59,56 @@ fun AiPortraitGenerationScreen(
     previewBitmap: Bitmap?,
     isProcessing: Boolean,
     statusMessage: String?,
+    initialSessionState: CreateRouteSessionState?,
     onBack: () -> Unit,
+    onSessionStateChange: (CreateRouteSessionState) -> Unit,
     onGenerate: (AiPortraitGenerationRequest) -> Unit,
     onApplyToCanvas: (Boolean) -> Unit
 ) {
-    var selectedImageUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedStyle by rememberSaveable { mutableStateOf(AiPortraitStylePreset.PAPER_CUT) }
-    var prompt by rememberSaveable { mutableStateOf(selectedStyle.promptHint) }
-    var generationStrength by rememberSaveable { mutableStateOf(0.7f) }
-    var replaceExistingSketch by rememberSaveable { mutableStateOf(false) }
+    val restoredState = initialSessionState ?: CreateRouteSessionState()
+    var selectedImageUriString by rememberSaveable(restoredState.selectedReferenceImageUriString) {
+        mutableStateOf(restoredState.selectedReferenceImageUriString)
+    }
+    var selectedStyle by rememberSaveable(restoredState.selectedStyleName) {
+        mutableStateOf(
+            AiPortraitStylePreset.entries.firstOrNull { it.name == restoredState.selectedStyleName }
+                ?: AiPortraitStylePreset.PAPER_CUT
+        )
+    }
+    var prompt by rememberSaveable(restoredState.prompt) { mutableStateOf(restoredState.prompt) }
+    var generationStrength by rememberSaveable(restoredState.generationStrength) {
+        mutableStateOf(restoredState.generationStrength)
+    }
+    var replaceExistingSketch by rememberSaveable(restoredState.replaceExistingSketch) {
+        mutableStateOf(restoredState.replaceExistingSketch)
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         selectedImageUriString = uri?.toString()
+    }
+
+    LaunchedEffect(
+        selectedImageUriString,
+        selectedStyle,
+        prompt,
+        generationStrength,
+        replaceExistingSketch,
+        statusMessage,
+        initialSessionState?.portraitPreviewUriString
+    ) {
+        onSessionStateChange(
+            CreateRouteSessionState(
+                portraitPreviewUriString = initialSessionState?.portraitPreviewUriString,
+                portraitStatusMessage = statusMessage,
+                selectedReferenceImageUriString = selectedImageUriString,
+                selectedStyleName = selectedStyle.name,
+                prompt = prompt,
+                generationStrength = generationStrength,
+                replaceExistingSketch = replaceExistingSketch
+            )
+        )
     }
 
     Column(

@@ -18,6 +18,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -189,10 +190,22 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
     val emptyBoxBg = Color(0xFFF4EFE6)
 
     // 初始化时打乱图片顺序 (保存打乱后的 step 对象)
-    val shuffledSteps by remember { mutableStateOf(patternData.steps.shuffled()) }
+    val shuffledStepNumbers by rememberSaveable(patternData.title) {
+        mutableStateOf(patternData.steps.shuffled().map(PatternStep::stepNumber))
+    }
+    val shuffledSteps = remember(patternData.steps, shuffledStepNumbers) {
+        shuffledStepNumbers.mapNotNull { stepNumber ->
+            patternData.steps.firstOrNull { it.stepNumber == stepNumber }
+        }
+    }
 
     // 用户当前放置在上方目标框里的项 (存的是 shuffledSteps 中的对象)
-    var targetSlots by remember { mutableStateOf(listOf<PatternStep>()) }
+    var targetSlotNumbers by rememberSaveable(patternData.title) { mutableStateOf(emptyList<Int>()) }
+    val targetSlots = remember(patternData.steps, targetSlotNumbers) {
+        targetSlotNumbers.mapNotNull { stepNumber ->
+            patternData.steps.firstOrNull { it.stepNumber == stepNumber }
+        }
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -220,7 +233,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                             // 点击上方已放置的图片，将其退回下方
                             if (i < targetSlots.size) {
                                 val itemToRemove = targetSlots[i]
-                                targetSlots = targetSlots - itemToRemove
+                                targetSlotNumbers = targetSlotNumbers - itemToRemove.stepNumber
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -252,7 +265,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                         .noRippleClickable(enabled = !isSelected) {
                             // 点击下方未被选择的图片，将其按顺序放入上方框中
                             if (targetSlots.size < patternData.steps.size) {
-                                targetSlots = targetSlots + step
+                                targetSlotNumbers = targetSlotNumbers + step.stepNumber
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -286,7 +299,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                         Toast.makeText(context, "太棒了！排序完全正确！", Toast.LENGTH_LONG).show()
                     } else {
                         Toast.makeText(context, "哎呀，顺序不对，再试一次吧！", Toast.LENGTH_SHORT).show()
-                        targetSlots = emptyList() // 错误的话自动清空重来
+                        targetSlotNumbers = emptyList() // 错误的话自动清空重来
                     }
                 }
             },

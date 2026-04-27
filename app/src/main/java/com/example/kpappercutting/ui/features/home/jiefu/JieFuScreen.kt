@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +44,18 @@ enum class CardState {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JieFuScreen(onBack: () -> Unit) {
-    var cardState by remember { mutableStateOf(CardState.FACE_DOWN) }
-    var collectedCount by remember { mutableStateOf(0) }
+    var cardState by rememberSaveable { mutableStateOf(CardState.FACE_DOWN) }
+    var collectedCount by rememberSaveable { mutableStateOf(0) }
 
-    val rotationAnim = remember { Animatable(0f) }
+    val rotationAnim = remember { Animatable(if (cardState == CardState.FACE_DOWN) 0f else 180f) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(cardState) {
+        val targetRotation = if (cardState == CardState.FACE_DOWN) 0f else 180f
+        if (rotationAnim.targetValue != targetRotation || rotationAnim.value != targetRotation) {
+            rotationAnim.snapTo(targetRotation)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -98,7 +106,7 @@ fun JieFuScreen(onBack: () -> Unit) {
                         cardState = CardState.FLIPPING
                         coroutineScope.launch {
                             rotationAnim.animateTo(
-                                targetValue = 900f,
+                                targetValue = 180f,
                                 animationSpec = tween(1500, easing = FastOutSlowInEasing)
                             )
                             cardState = CardState.FACE_UP
