@@ -198,7 +198,6 @@ fun ProfileHeaderSection(
 @Composable
 fun ProfileContentSection(viewModel: ProfileViewModel) {
     val uiState = viewModel.uiState
-    // 【修改】重命名 Tab
     val tabs = listOf("作品", "我的喜欢")
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -209,8 +208,7 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
             indicator = { tabPositions ->
                 TabRowDefaults.SecondaryIndicator(
                     modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTabIndex]).padding(horizontal = 60.dp),
-                    color = Color(0xFFB02621),
-                    height = 2.dp
+                    color = Color(0xFFB02621), height = 2.dp
                 )
             },
             divider = {}
@@ -218,19 +216,17 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
             tabs.forEachIndexed { index, title ->
                 Tab(
                     selected = uiState.selectedTabIndex == index,
-                    onClick = { viewModel.selectTab(index) },
+                    onClick = { viewModel.selectTab(index) }, // 此方法已在 ViewModel 增强：切换时加载数据
                     text = { Text(text = title, fontSize = 16.sp, fontWeight = if (uiState.selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal, color = if (uiState.selectedTabIndex == index) Color(0xFF5D4037) else Color.Gray) }
                 )
             }
         }
 
-        // 【新增】显示具体的作品列表
         Box(modifier = Modifier.fillMaxSize()) {
             when (uiState.selectedTabIndex) {
-                0 -> {
-                    // 作品列表：复用社区的 PostItemCard
+                0 -> { // 作品栏
                     if (viewModel.userPosts.isEmpty()) {
-                        Text("还没有作品，快去发布吧~", modifier = Modifier.align(Alignment.Center), color = Color.Gray)
+                        Text("还没有作品", modifier = Modifier.align(Alignment.Center), color = Color.Gray)
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -238,16 +234,27 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             items(viewModel.userPosts) { post ->
-                                PostItemCard(post) // 直接复用之前定义的组件！
+                                PostItemCard(post) // 作品页通常只需展示
                             }
                             item { Spacer(Modifier.height(80.dp)) }
                         }
                     }
                 }
-                1 -> {
-                    // “我的喜欢”占位
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无喜欢的作品", color = Color.Gray)
+                1 -> { // 我的喜欢栏
+                    if (viewModel.likedPosts.isEmpty()) {
+                        Text("暂无喜欢的作品", modifier = Modifier.align(Alignment.Center), color = Color.Gray)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(viewModel.likedPosts) { post ->
+                                // 【注意】：这里展示的是用户点过赞的所有帖子
+                                PostItemCard(post)
+                            }
+                            item { Spacer(Modifier.height(80.dp)) }
+                        }
                     }
                 }
             }
