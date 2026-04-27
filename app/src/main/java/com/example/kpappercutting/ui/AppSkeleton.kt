@@ -122,8 +122,14 @@ fun AppSkeleton() {
                 ) { screen ->
                     Box(
                         modifier = Modifier.fillMaxSize()
-                            .then(if (screen == Screen.Culture || screen == Screen.Profile) Modifier else Modifier.statusBarsPadding())
-                            .padding(bottom = if (showBottomBar) 96.dp else 0.dp),
+                            .then(
+                                if (screen == Screen.Culture || screen == Screen.Profile) {
+                                    Modifier
+                                } else {
+                                    Modifier.statusBarsPadding()
+                                }
+                            )
+                            .padding(bottom = if (showBottomBar) 58.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         when (screen) {

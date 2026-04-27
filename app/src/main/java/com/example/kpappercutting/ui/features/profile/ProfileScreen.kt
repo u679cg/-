@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +49,8 @@ fun ProfileScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val headerHeight = 260.dp + statusBarHeight
 
     fun upload(uri: Uri, type: String) {
         scope.launch {
@@ -79,7 +82,7 @@ fun ProfileScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().height(headerHeight)) {
             Box(modifier = Modifier
                 .fillMaxSize()
                 .background(ProfileDarkBg)
@@ -93,14 +96,27 @@ fun ProfileScreen(
                         contentScale = ContentScale.Crop
                     )
                 }
+
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.56f),
+                                    Color.Black.copy(alpha = 0.28f),
+                                    Color.Black.copy(alpha = 0.56f)
+                                )
+                            )
+                        )
+                )
             }
 
-            // 【修复2】在这里调用时，必须把从上面传下来的 onNavigateToSettings 传给子组件
             ProfileHeaderSection(
                 viewModel = viewModel,
                 onNavigateToEdit = onNavigateToEdit,
                 onAvatarClick = { avatarLauncher.launch("image/*") },
-                onNavigateToSettings = onNavigateToSettings // 把参数接力下去
+                onNavigateToSettings = onNavigateToSettings
             )
         }
 
@@ -119,13 +135,13 @@ fun ProfileHeaderSection(
     viewModel: ProfileViewModel,
     onNavigateToEdit: () -> Unit,
     onAvatarClick: () -> Unit,
-    onNavigateToSettings: () -> Unit // 保持这里不变
+    onNavigateToSettings: () -> Unit
 ) {
     val uiState = viewModel.uiState
     Column(modifier = Modifier
         .fillMaxWidth()
         .statusBarsPadding()
-        .padding(24.dp)
+        .padding(horizontal = 24.dp, vertical = 24.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier
@@ -176,12 +192,11 @@ fun ProfileHeaderSection(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // 设置图标按钮
                 Surface(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .clickable { onNavigateToSettings() }, // 使用传进来的回调
+                        .clickable { onNavigateToSettings() },
                     shape = CircleShape,
                     color = Color.White.copy(alpha = 0.2f)
                 ) {

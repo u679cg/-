@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -76,7 +79,8 @@ private fun CultureScreenContent(
     onNavigateToPatternDetail: (CulturePatternUiModel) -> Unit // <-- 接收,依次往下传递给 CultureScreenContent -> 并在里面传给 ClassicPatternsSection
 ) {
     val headerHeight = 200.dp
-    val panelOverlap = 28.dp
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val immersiveHeaderHeight = headerHeight + statusBarHeight
 
     Box(
         modifier = Modifier
@@ -86,7 +90,7 @@ private fun CultureScreenContent(
         CultureHeader(
             bannerResId = uiState.bannerResId,
             modifier = Modifier.align(Alignment.TopCenter),
-            headerHeight = headerHeight
+            headerHeight = immersiveHeaderHeight
         )
 
         Column(
@@ -94,7 +98,7 @@ private fun CultureScreenContent(
                 .fillMaxWidth()
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(top = headerHeight - panelOverlap)
+                .padding(top = immersiveHeaderHeight)
                 .ambientShadow(
                     elevation = 18.dp,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
