@@ -150,14 +150,14 @@ class CreateViewModel : ViewModel() {
         traditionalSelectedFoldTechnique = technique
         restoreTraditionalCanvasModeFor(technique)
         applyTraditionalCanvasSpecToEngine()
+        foldContinuousTechniqueIfNeeded()
     }
 
     private fun updateTraditionalContinuousFoldLayerCount(layerCount: Int) {
         traditionalContinuousFoldLayerCount = layerCount
         if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
-            // TODO: When PaperCutEngine supports real continuous binary folding geometry,
-            // replace this temporary TWO_PART fallback with the selected layer count.
             applyTraditionalCanvasSpecToEngine()
+            foldContinuousTechniqueIfNeeded()
         }
     }
 
@@ -266,7 +266,9 @@ class CreateViewModel : ViewModel() {
         technique: FoldTechniqueOption,
         canvasMode: CanvasMode
     ): CanvasMode {
-        return if (supportsSpecialCanvasMode(technique)) {
+        return if (technique == FoldTechniqueOption.CONTINUOUS) {
+            CanvasMode.SPECIAL_SHAPE
+        } else if (supportsSpecialCanvasMode(technique)) {
             canvasMode
         } else {
             CanvasMode.SECTOR
@@ -274,7 +276,9 @@ class CreateViewModel : ViewModel() {
     }
 
     private fun defaultCanvasModeFor(technique: FoldTechniqueOption): CanvasMode {
-        return if (supportsSpecialCanvasMode(technique)) {
+        return if (technique == FoldTechniqueOption.CONTINUOUS) {
+            CanvasMode.SPECIAL_SHAPE
+        } else if (supportsSpecialCanvasMode(technique)) {
             CanvasMode.SECTOR
         } else {
             CanvasMode.SECTOR
@@ -282,11 +286,14 @@ class CreateViewModel : ViewModel() {
     }
 
     private fun applyTraditionalCanvasSpecToEngine() {
-        val spec = FoldCanvasRegistry.getCanvasSpec(
-            foldType = traditionalSelectedFoldTechnique.foldType,
-            canvasMode = traditionalSelectedCanvasMode
-        )
+        val spec = traditionalSelectedFoldTechnique.toCanvasSpec()
         engine.setFoldCanvasSpec(spec)
+    }
+
+    private fun foldContinuousTechniqueIfNeeded() {
+        if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS && !engine.isFolded) {
+            engine.toggleFold()
+        }
     }
 
     private fun updatePaperShape(shape: com.example.kpappercutting.data.model.PaperShape) {
@@ -303,14 +310,22 @@ class CreateViewModel : ViewModel() {
 
     private fun applyCanvasSpecToEngineForMode(forceRebuild: Boolean) {
         val spec = if (CreationMode.fromShape(engine.selectedShape) == CreationMode.TRADITIONAL) {
-            FoldCanvasRegistry.getCanvasSpec(
-                foldType = traditionalSelectedFoldTechnique.foldType,
-                canvasMode = traditionalSelectedCanvasMode
-            )
+            traditionalSelectedFoldTechnique.toCanvasSpec()
         } else {
             FoldCanvasRegistry.getFreeCreateCanvasSpec()
         }
         engine.setFoldCanvasSpec(spec, forceRebuild = forceRebuild)
+    }
+
+    private fun FoldTechniqueOption.toCanvasSpec(): FoldCanvasSpec {
+        return if (this == FoldTechniqueOption.CONTINUOUS) {
+            FoldCanvasRegistry.getContinuousHalfFoldSpec(traditionalContinuousFoldLayerCount)
+        } else {
+            FoldCanvasRegistry.getCanvasSpec(
+                foldType = foldType,
+                canvasMode = traditionalSelectedCanvasMode
+            )
+        }
     }
 
     private fun toggleCreaseMode() {

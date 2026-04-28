@@ -1,5 +1,6 @@
 package com.example.kpappercutting.ui.features.home.tiaozhan
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -25,6 +26,8 @@ import com.example.kpappercutting.ui.ambientShadow
 
 @Composable
 fun ChallengeScreen(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+
     Scaffold(
         // 🚨 核心改动：不再使用 topBar 插槽！自己手动管理返回按钮图层！
         topBar = { },
@@ -77,6 +80,17 @@ fun ChallengeScreen(onBack: () -> Unit) {
                 .fillMaxSize()
                 .padding(paddingValues) // 保留底部 padding 防吸底栏遮挡
         ) {
+            // 返回按钮需要位于滚动白卡之上，否则透明滚动区域会拦截点击。
+            NoRippleIconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(start = 12.dp, top = 8.dp)
+                    .zIndex(2f)
+            ) {
+                Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
+            }
+
             // ================= 1. 底层图层：返回按钮 + 背景内容 (zIndex 默认较低) =================
             Column(
                 modifier = Modifier
@@ -85,17 +99,7 @@ fun ChallengeScreen(onBack: () -> Unit) {
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(horizontal = 24.dp)
             ) {
-                // 手动放置的返回按钮
-                NoRippleIconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .offset(x = (-12).dp) // 稍微向左偏移，对齐屏幕边缘的视觉基线
-                ) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(68.dp))
 
                 Surface(
                     color = Color(0xFFB02621),

@@ -234,7 +234,7 @@ private fun ContinuousFoldTechniqueContent(
         }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "二分连续法当前仅提供界面占位，后续将在引擎中补充真实连续折叠几何。",
+            text = "滑动选择连续对折后的层数，画布会同步切换为对应的长方形折叠面。",
             color = Color(0xFF8B837B),
             fontSize = 12.sp,
             lineHeight = 18.sp

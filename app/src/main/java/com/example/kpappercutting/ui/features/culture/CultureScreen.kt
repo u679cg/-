@@ -85,7 +85,7 @@ private fun CultureScreenContent(
     val selectedEra = uiState.selectedEra ?: return
     val headerHeight = 200.dp
     val panelOverlap = 28.dp
-    val extraScrollSpace = 160.dp // 给底部留出额外空间，避免最后一个元素被遮挡
+    val extraScrollSpace = 58.dp // 给底部留出额外空间，避免最后一个元素被遮挡
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val immersiveHeaderHeight = headerHeight + statusBarHeight
 

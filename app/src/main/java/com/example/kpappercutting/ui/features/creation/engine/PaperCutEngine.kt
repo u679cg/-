@@ -26,6 +26,7 @@ import com.example.kpappercutting.ui.features.creation.FoldCatalog
 import com.example.kpappercutting.ui.features.creation.FoldGeometry
 import com.example.kpappercutting.ui.features.creation.FoldDirection
 import com.example.kpappercutting.ui.features.creation.FoldMode
+import com.example.kpappercutting.ui.features.creation.FoldType
 import com.example.kpappercutting.ui.features.creation.PaperCanvasSnapshot
 import com.example.kpappercutting.ui.features.creation.PreviewBoundsStrategy
 import com.example.kpappercutting.ui.features.creation.spec
@@ -591,10 +592,14 @@ class PaperCutEngine {
     fun setFoldCanvasSpec(spec: FoldCanvasSpec, forceRebuild: Boolean = false) {
         val previousSpec = currentCanvasSpec
         if (!forceRebuild &&
+            currentCanvasSpec.foldType == spec.foldType &&
             currentCanvasSpec.foldMode == spec.foldMode &&
             currentCanvasSpec.canvasMode == spec.canvasMode &&
             currentCanvasSpec.shapeType == spec.shapeType &&
-            currentCanvasSpec.basePaperShapeOverride == spec.basePaperShapeOverride
+            currentCanvasSpec.basePaperShapeOverride == spec.basePaperShapeOverride &&
+            currentCanvasSpec.sectorParameters == spec.sectorParameters &&
+            currentCanvasSpec.polygonPoints == spec.polygonPoints &&
+            currentCanvasSpec.symmetryInfo == spec.symmetryInfo
         ) {
             return
         }
@@ -654,6 +659,8 @@ class PaperCutEngine {
         if (foldMode == FoldMode.NONE) return
         if (isFolded) {
             unfoldLogic()
+        } else if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+            foldContinuousHalfFoldFromUnfoldedState()
         } else {
             foldLogic(captureRemovedAreaFromCurrentUnfoldedState())
         }
@@ -1409,6 +1416,29 @@ class PaperCutEngine {
         saveSnapshot()
     }
 
+    private fun foldContinuousHalfFoldFromUnfoldedState() {
+        if (canvasWidth == 0 || canvasHeight == 0) return
+        val unfoldedPaperPath = Path(mainPath)
+        val foldedBoundary = createCanvasBoundaryPath(currentCanvasSpec)
+        val removedFromFoldedBase = captureContinuousHalfFoldRemovedAreaFromUnfoldedPaper(unfoldedPaperPath)
+
+        preFoldPaperPath = unfoldedPaperPath
+        preFoldSketchBitmap = clipBitmapToPath(sketchBitmap.deepCopy(), preFoldPaperPath!!)
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        mainPath = Path(foldedBoundary).apply {
+            op(removedFromFoldedBase, Path.Op.DIFFERENCE)
+        }
+        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        sketchCanvas = Canvas(sketchBitmap!!)
+        foldedBasePath = Path(mainPath)
+        foldedBaseSketchBitmap = sketchBitmap.deepCopy()
+        isFolded = true
+        updatePaperRegion()
+        invalidateDisplayMatrices(baseMatrixChanged = true)
+        saveSnapshot()
+    }
+
     private fun buildExpandedPaperPath(): Path {
         val geometry = currentFoldGeometry() ?: return Path(mainPath)
         val basePath = preFoldPaperPath ?: return Path(mainPath)
@@ -1737,6 +1767,11 @@ class PaperCutEngine {
         if (canvasWidth == 0 || canvasHeight == 0) return
         val unfoldBasePath = buildUnfoldBasePath(currentCanvasSpec)
         val removedFromUnfoldedBase = removedArea ?: captureRemovedArea(unfoldBasePath, mainPath)
+        val removedFromFoldedBase = if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+            collapseContinuousHalfFoldRemovedArea(removedFromUnfoldedBase)
+        } else {
+            removedFromUnfoldedBase
+        }
         preFoldPaperPath = Path(unfoldBasePath).apply {
             op(removedFromUnfoldedBase, Path.Op.DIFFERENCE)
         }
@@ -1744,7 +1779,7 @@ class PaperCutEngine {
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         val foldedBoundary = createCanvasBoundaryPath(currentCanvasSpec)
         mainPath = Path(foldedBoundary).apply {
-            op(removedFromUnfoldedBase, Path.Op.DIFFERENCE)
+            op(removedFromFoldedBase, Path.Op.DIFFERENCE)
         }
         sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
@@ -1757,6 +1792,9 @@ class PaperCutEngine {
     }
 
     private fun expandPathByFoldSymmetry(path: Path, geometry: FoldGeometry): Path {
+        if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+            return expandPathByContinuousHalfFold(path)
+        }
         val foldedUnit = Path().apply {
             addPath(path)
             if (geometry.mirrorEnabled) {
@@ -1772,6 +1810,153 @@ class PaperCutEngine {
             fullPath.addPath(foldedUnit, rotateMatrix)
         }
         return fullPath
+    }
+
+    private fun expandPathByContinuousHalfFold(path: Path): Path {
+        val layerCount = currentContinuousHalfFoldLayerCount()
+        val unfoldBounds = continuousHalfFoldUnfoldBounds(currentCanvasSpec)
+        val foldedBounds = RectF().also { createCanvasBoundaryPath(currentCanvasSpec).computeBounds(it, true) }
+        val layerWidth = unfoldBounds.width() / layerCount.toFloat()
+        val foldedWidth = foldedBounds.width()
+        if (layerWidth <= 0f || foldedWidth <= 0f) return Path(path)
+
+        val fullPath = Path()
+        val layerScale = layerWidth / foldedWidth
+        repeat(layerCount) { index ->
+            val layerCenterX = unfoldBounds.left + layerWidth * (index + 0.5f)
+            val matrix = continuousFoldedToUnfoldedMatrix(
+                foldedBounds = foldedBounds,
+                layerCenterX = layerCenterX,
+                layerScale = layerScale,
+                layerIndex = index
+            )
+            fullPath.addPath(path, matrix)
+        }
+        return fullPath
+    }
+
+    private fun collapseContinuousHalfFoldRemovedArea(removedArea: Path): Path {
+        val layerCount = currentContinuousHalfFoldLayerCount()
+        val unfoldBounds = continuousHalfFoldUnfoldBounds(currentCanvasSpec)
+        val foldedBounds = RectF().also { createCanvasBoundaryPath(currentCanvasSpec).computeBounds(it, true) }
+        val layerWidth = unfoldBounds.width() / layerCount.toFloat()
+        val foldedWidth = foldedBounds.width()
+        if (layerWidth <= 0f || foldedWidth <= 0f) return Path(removedArea)
+
+        val collapsedPath = Path()
+        val layerScale = layerWidth / foldedWidth
+        repeat(layerCount) { index ->
+            val layerLeft = unfoldBounds.left + layerWidth * index
+            val layerRight = layerLeft + layerWidth
+            val layerPath = Path(removedArea).apply {
+                op(
+                    Path().apply {
+                        addRect(
+                            layerLeft,
+                            unfoldBounds.top,
+                            layerRight,
+                            unfoldBounds.bottom,
+                            Path.Direction.CW
+                        )
+                    },
+                    Path.Op.INTERSECT
+                )
+            }
+            if (!layerPath.isEmpty) {
+                val layerCenterX = layerLeft + layerWidth / 2f
+                val matrix = continuousUnfoldedToFoldedMatrix(
+                    foldedBounds = foldedBounds,
+                    layerCenterX = layerCenterX,
+                    layerScale = layerScale,
+                    layerIndex = index
+                )
+                layerPath.transform(matrix)
+                collapsedPath.addPath(layerPath)
+            }
+        }
+        return collapsedPath
+    }
+
+    private fun captureContinuousHalfFoldRemovedAreaFromUnfoldedPaper(unfoldedPaperPath: Path): Path {
+        val layerCount = currentContinuousHalfFoldLayerCount()
+        val unfoldBounds = continuousHalfFoldUnfoldBounds(currentCanvasSpec)
+        val foldedBounds = RectF().also { createCanvasBoundaryPath(currentCanvasSpec).computeBounds(it, true) }
+        val layerWidth = unfoldBounds.width() / layerCount.toFloat()
+        val foldedWidth = foldedBounds.width()
+        if (layerWidth <= 0f || foldedWidth <= 0f) return Path()
+
+        val collapsedPath = Path()
+        val layerScale = layerWidth / foldedWidth
+        repeat(layerCount) { index ->
+            val layerLeft = unfoldBounds.left + layerWidth * index
+            val layerRight = layerLeft + layerWidth
+            val layerRectPath = Path().apply {
+                addRect(
+                    layerLeft,
+                    unfoldBounds.top,
+                    layerRight,
+                    unfoldBounds.bottom,
+                    Path.Direction.CW
+                )
+            }
+            val removedInLayer = Path(layerRectPath).apply {
+                op(unfoldedPaperPath, Path.Op.DIFFERENCE)
+            }
+            if (!removedInLayer.isEmpty) {
+                val matrix = continuousUnfoldedToFoldedMatrix(
+                    foldedBounds = foldedBounds,
+                    layerCenterX = layerLeft + layerWidth / 2f,
+                    layerScale = layerScale,
+                    layerIndex = index
+                )
+                removedInLayer.transform(matrix)
+                collapsedPath.addPath(removedInLayer)
+            }
+        }
+        return collapsedPath
+    }
+
+    private fun continuousFoldedToUnfoldedMatrix(
+        foldedBounds: RectF,
+        layerCenterX: Float,
+        layerScale: Float,
+        layerIndex: Int
+    ): Matrix {
+        val foldedCenterX = foldedBounds.centerX()
+        return Matrix().apply {
+            if (layerScale != 1f) {
+                postScale(layerScale, 1f, foldedCenterX, centerY)
+            }
+            if (layerIndex % 2 == 0) {
+                postScale(-1f, 1f, foldedCenterX, centerY)
+            }
+            postTranslate(layerCenterX - foldedCenterX, 0f)
+        }
+    }
+
+    private fun continuousUnfoldedToFoldedMatrix(
+        foldedBounds: RectF,
+        layerCenterX: Float,
+        layerScale: Float,
+        layerIndex: Int
+    ): Matrix {
+        val foldedCenterX = foldedBounds.centerX()
+        return Matrix().apply {
+            postTranslate(foldedCenterX - layerCenterX, 0f)
+            if (layerIndex % 2 == 0) {
+                postScale(-1f, 1f, foldedCenterX, centerY)
+            }
+            if (layerScale != 1f) {
+                postScale(1f / layerScale, 1f, foldedCenterX, centerY)
+            }
+        }
+    }
+
+    private fun currentContinuousHalfFoldLayerCount(): Int {
+        return (
+            currentCanvasSpec.symmetryInfo.rotationCopies *
+                if (currentCanvasSpec.symmetryInfo.mirrorEnabled) 2 else 1
+            ).coerceAtLeast(1)
     }
 
     private fun expandPathByManualCreaseSymmetry(path: Path, crease: FoldCrease): Path {
@@ -1936,11 +2121,30 @@ class PaperCutEngine {
     private fun buildUnfoldBasePath(spec: FoldCanvasSpec): Path {
         return when (spec.canvasMode) {
             CanvasMode.SPECIAL_SHAPE -> Path().apply {
-                addRect(paperBounds, Path.Direction.CW)
+                if (spec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+                    addRect(continuousHalfFoldUnfoldBounds(spec), Path.Direction.CW)
+                } else {
+                    addRect(paperBounds, Path.Direction.CW)
+                }
             }
 
             CanvasMode.SECTOR -> createBasePaperPath(selectedShape)
         }
+    }
+
+    private fun continuousHalfFoldUnfoldBounds(spec: FoldCanvasSpec): RectF {
+        val layerCount = (
+            spec.symmetryInfo.rotationCopies *
+                if (spec.symmetryInfo.mirrorEnabled) 2 else 1
+            ).coerceAtLeast(1)
+        val foldedBounds = RectF().also { createCanvasBoundaryPath(spec).computeBounds(it, true) }
+        val unfoldedWidth = foldedBounds.width() * layerCount
+        return RectF(
+            centerX - unfoldedWidth / 2f,
+            foldedBounds.top,
+            centerX + unfoldedWidth / 2f,
+            foldedBounds.bottom
+        )
     }
 
     private fun createCanvasBoundaryPath(spec: FoldCanvasSpec): Path {

@@ -266,7 +266,9 @@ fun CreateScreen(
                 continuousFoldLayerCount = uiState.traditionalFoldUiState.continuousFoldLayerCount,
                 onTechniqueSelected = { technique ->
                     onAction(CreateUiAction.SelectTraditionalFoldTechnique(technique))
-                    isFoldSheetVisible = false
+                    if (technique != FoldTechniqueOption.CONTINUOUS) {
+                        isFoldSheetVisible = false
+                    }
                 },
                 onContinuousLayerCountChange = { layerCount ->
                     onAction(CreateUiAction.SetTraditionalContinuousFoldLayerCount(layerCount))

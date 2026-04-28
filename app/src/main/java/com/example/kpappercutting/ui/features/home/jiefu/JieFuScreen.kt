@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,12 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kpappercutting.ui.NoRippleIconButton
-import com.example.kpappercutting.ui.ambientShadow
-import com.example.kpappercutting.ui.noRippleClickable
 import kotlinx.coroutines.launch
 
 enum class CardState {
@@ -44,18 +39,11 @@ enum class CardState {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JieFuScreen(onBack: () -> Unit) {
-    var cardState by rememberSaveable { mutableStateOf(CardState.FACE_DOWN) }
-    var collectedCount by rememberSaveable { mutableStateOf(0) }
+    var cardState by remember { mutableStateOf(CardState.FACE_DOWN) }
+    var collectedCount by remember { mutableStateOf(0) }
 
-    val rotationAnim = remember { Animatable(if (cardState == CardState.FACE_DOWN) 0f else 180f) }
+    val rotationAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
-
-    LaunchedEffect(cardState) {
-        val targetRotation = if (cardState == CardState.FACE_DOWN) 0f else 180f
-        if (rotationAnim.targetValue != targetRotation || rotationAnim.value != targetRotation) {
-            rotationAnim.snapTo(targetRotation)
-        }
-    }
 
     Scaffold(
         topBar = {
@@ -72,7 +60,7 @@ fun JieFuScreen(onBack: () -> Unit) {
                     }
                 },
                 navigationIcon = {
-                    NoRippleIconButton(onClick = onBack) {
+                    IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
                     }
                 },
@@ -95,18 +83,18 @@ fun JieFuScreen(onBack: () -> Unit) {
             // 2. 核心卡牌 (尺寸调小，位置绝对固定)
             Box(
                 modifier = Modifier
-                    .size(width = 170.dp, height = 230.dp) // 更小更精致的比例
+                    .size(width = 160.dp, height = 230.dp) // 更小更精致的比例
                     .graphicsLayer {
                         rotationY = rotationAnim.value
                         cameraDistance = 12f * density
                     }
-                    .noRippleClickable(
+                    .clickable(
                         enabled = cardState == CardState.FACE_DOWN
                     ) {
                         cardState = CardState.FLIPPING
                         coroutineScope.launch {
                             rotationAnim.animateTo(
-                                targetValue = 180f,
+                                targetValue = 900f,
                                 animationSpec = tween(1500, easing = FastOutSlowInEasing)
                             )
                             cardState = CardState.FACE_UP
@@ -156,21 +144,17 @@ fun JieFuScreen(onBack: () -> Unit) {
             }
 
             // 4. 卡牌/按钮 与 抽屉之间的“保底”间距
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
             // 5. 下半部分：收集网格（抽屉）
             // weight(1f) 会自动填满屏幕下方所有剩余空间，自然受到上方按钮的影响
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .ambientShadow(
-                        elevation = 8.dp,
-                        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-                    )
                     .weight(1.0f),
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 color = Color.White,
-                shadowElevation = 0.dp
+                shadowElevation = 8.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
@@ -275,15 +259,10 @@ fun CardFaceDown() {
 @Composable
 fun CardFaceUp() {
     Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .ambientShadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(20.dp)
-            ),
+        modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
-        shadowElevation = 0.dp
+        shadowElevation = 6.dp
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -306,7 +285,7 @@ fun CardFaceUp() {
             // 解决换行问题：强行限制 1 行，并根据宽度自适应
             Text(
                 text = "【谷雨 · 喜鹊登梅】",
-                fontSize = 15.sp, // 字体稍微减小
+                fontSize = 16.sp, // 字体稍微减小
                 maxLines = 1,     // 绝不换行
                 overflow = TextOverflow.Ellipsis,
                 color = Color(0xFFB02621),
@@ -331,14 +310,5 @@ fun SlotItem(isFilled: Boolean) {
         if (isFilled) {
             Text("已集", color = Color.White, fontSize = 12.sp)
         }
-    }
-}
-
-@Preview(showBackground = true, device = "spec:width=1080px,height=2340px,dpi=440")
-@Composable
-fun HomeScreenPreview() {
-    // 这里包裹你的主题
-    MaterialTheme {
-        JieFuScreen { }
     }
 }
