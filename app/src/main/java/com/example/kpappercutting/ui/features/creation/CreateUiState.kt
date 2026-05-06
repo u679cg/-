@@ -7,7 +7,7 @@ data class TraditionalFoldUiState(
     val selectedFoldTechnique: FoldTechniqueOption = FoldTechniqueOption.SIX_PART,
     val selectedCanvasMode: CanvasMode = CanvasMode.SECTOR,
     val supportsSpecialCanvasMode: Boolean = false,
-    val continuousFoldLayerCount: Int = 4
+    val continuousFoldLayerCount: Int = ContinuousFoldLayerOptions.first()
 )
 
 data class CreateUiState(

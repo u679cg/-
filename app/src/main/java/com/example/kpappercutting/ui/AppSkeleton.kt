@@ -1,5 +1,8 @@
 package com.example.kpappercutting.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -8,10 +11,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.CultureEra
+import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
@@ -62,6 +69,7 @@ fun AppSkeleton() {
     var isRegistering by remember { mutableStateOf(false) }
 
     if (!isAuthenticated) {
+        StatusBarIconColorEffect(useDarkIcons = true)
         if (isRegistering) {
             // --- 注册成功后，直接设 isAuthenticated 为 true，从而进入主页 ---
             RegisterScreen(
@@ -79,8 +87,10 @@ fun AppSkeleton() {
         // --- 主应用逻辑 ---
         var currentScreen by remember { mutableStateOf(Screen.Home) }
         var previousScreen by remember { mutableStateOf(Screen.Home) }
-        var selectedHistoryEraData by remember { mutableStateOf<CultureEraUiModel?>(null) }
-        var selectedPatternData by remember { mutableStateOf<CulturePatternUiModel?>(null) }
+        var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
+        var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
+
+        StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile)
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
@@ -122,7 +132,13 @@ fun AppSkeleton() {
                 ) { screen ->
                     Box(
                         modifier = Modifier.fillMaxSize()
-                            .then(if (screen == Screen.Culture) Modifier else Modifier.statusBarsPadding())
+                            .then(
+                                if (screen == Screen.Culture || screen == Screen.Profile) {
+                                    Modifier
+                                } else {
+                                    Modifier.statusBarsPadding()
+                                }
+                            )
                             .padding(bottom = if (showBottomBar) 58.dp else 0.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -185,4 +201,20 @@ fun AppSkeleton() {
             }
         }
     }
+}
+
+@Composable
+private fun StatusBarIconColorEffect(useDarkIcons: Boolean) {
+    val view = LocalView.current
+
+    SideEffect {
+        val activity = view.context.findActivity() ?: return@SideEffect
+        WindowCompat.getInsetsController(activity.window, view).isAppearanceLightStatusBars = useDarkIcons
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

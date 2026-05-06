@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -17,8 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,18 +28,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.kpappercutting.ui.features.culture.CulturePatternUiModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.ui.noRippleClickable
-
-import com.example.kpappercutting.ui.features.culture.PatternStep
 
 @Composable
 fun PatternDetailScreen(
-    patternData: CulturePatternUiModel,
+    patternData: CulturePattern,
     onBack: () -> Unit
+) {
+    val viewModel: PatternDetailViewModel = viewModel(
+        key = "PatternDetail_${patternData.title}",
+        factory = PatternDetailViewModel.factory(patternData)
+    )
+    PatternDetailContent(
+        uiState = viewModel.uiState,
+        onBack = onBack,
+        onAddStep = viewModel::addStepToTarget,
+        onRemoveStep = viewModel::removeStepFromTarget,
+        onCheckPractice = viewModel::checkPractice
+    )
+}
+
+@Composable
+private fun PatternDetailContent(
+    uiState: PatternDetailUiState,
+    onBack: () -> Unit,
+    onAddStep: (Int) -> Unit,
+    onRemoveStep: (Int) -> Unit,
+    onCheckPractice: () -> PracticeCheckResult
 ) {
     val bgColor = Color(0xFFFAFAFA) // 整体背景色
     val titleColor = Color(0xFF333333)
+    val patternData = uiState.pattern
 
     Column(
         modifier = Modifier
@@ -99,7 +118,12 @@ fun PatternDetailScreen(
             // --- 3. 掌握练习模块 (互动小游戏) ---
             Text("掌握练习", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = titleColor)
             Spacer(modifier = Modifier.height(16.dp))
-            PracticeCard(patternData)
+            PracticeCard(
+                uiState = uiState,
+                onAddStep = onAddStep,
+                onRemoveStep = onRemoveStep,
+                onCheckPractice = onCheckPractice
+            )
 
             Spacer(modifier = Modifier.height(40.dp)) // 底部留白
         }
@@ -108,7 +132,7 @@ fun PatternDetailScreen(
 
 // --- 折剪教学卡片 ---
 @Composable
-private fun TutorialCard(patternData: CulturePatternUiModel) {
+private fun TutorialCard(patternData: CulturePattern) {
     val cardBgColor = Color(0xFFFDFBF7)
     val cardBorderColor = Color(0xFFEFE6D5)
 
@@ -183,29 +207,19 @@ private fun TutorialCard(patternData: CulturePatternUiModel) {
 
 // --- 掌握练习卡片 (互动排序游戏) ---
 @Composable
-private fun PracticeCard(patternData: CulturePatternUiModel) {
+private fun PracticeCard(
+    uiState: PatternDetailUiState,
+    onAddStep: (Int) -> Unit,
+    onRemoveStep: (Int) -> Unit,
+    onCheckPractice: () -> PracticeCheckResult
+) {
     val context = LocalContext.current
     val cardBgColor = Color(0xFFFDFBF7)
     val cardBorderColor = Color(0xFFEFE6D5)
     val emptyBoxBg = Color(0xFFF4EFE6)
-
-    // 初始化时打乱图片顺序 (保存打乱后的 step 对象)
-    val shuffledStepNumbers by rememberSaveable(patternData.title) {
-        mutableStateOf(patternData.steps.shuffled().map(PatternStep::stepNumber))
-    }
-    val shuffledSteps = remember(patternData.steps, shuffledStepNumbers) {
-        shuffledStepNumbers.mapNotNull { stepNumber ->
-            patternData.steps.firstOrNull { it.stepNumber == stepNumber }
-        }
-    }
-
-    // 用户当前放置在上方目标框里的项 (存的是 shuffledSteps 中的对象)
-    var targetSlotNumbers by rememberSaveable(patternData.title) { mutableStateOf(emptyList<Int>()) }
-    val targetSlots = remember(patternData.steps, targetSlotNumbers) {
-        targetSlotNumbers.mapNotNull { stepNumber ->
-            patternData.steps.firstOrNull { it.stepNumber == stepNumber }
-        }
-    }
+    val patternData = uiState.pattern
+    val shuffledSteps = uiState.shuffledSteps
+    val targetSlots = uiState.targetSteps
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -230,10 +244,8 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                         .size(64.dp)
                         .background(emptyBoxBg)
                         .noRippleClickable {
-                            // 点击上方已放置的图片，将其退回下方
                             if (i < targetSlots.size) {
-                                val itemToRemove = targetSlots[i]
-                                targetSlotNumbers = targetSlotNumbers - itemToRemove.stepNumber
+                                onRemoveStep(targetSlots[i].stepNumber)
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -263,10 +275,7 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
                         .size(64.dp)
                         .background(if (isSelected) Color.Transparent else Color(0xFFF3E7DD))
                         .noRippleClickable(enabled = !isSelected) {
-                            // 点击下方未被选择的图片，将其按顺序放入上方框中
-                            if (targetSlots.size < patternData.steps.size) {
-                                targetSlotNumbers = targetSlotNumbers + step.stepNumber
-                            }
+                            onAddStep(step.stepNumber)
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -290,16 +299,15 @@ private fun PracticeCard(patternData: CulturePatternUiModel) {
         // 3. 提交检查按钮
         Button(
             onClick = {
-                if (targetSlots.size < patternData.steps.size) {
-                    Toast.makeText(context, "请先完成排序喔~", Toast.LENGTH_SHORT).show()
-                } else {
-                    // 判断排序是否正确
-                    val isCorrect = targetSlots == patternData.steps
-                    if (isCorrect) {
+                when (onCheckPractice()) {
+                    PracticeCheckResult.Incomplete -> {
+                        Toast.makeText(context, "请先完成排序喔~", Toast.LENGTH_SHORT).show()
+                    }
+                    PracticeCheckResult.Correct -> {
                         Toast.makeText(context, "太棒了！排序完全正确！", Toast.LENGTH_LONG).show()
-                    } else {
+                    }
+                    PracticeCheckResult.Incorrect -> {
                         Toast.makeText(context, "哎呀，顺序不对，再试一次吧！", Toast.LENGTH_SHORT).show()
-                        targetSlotNumbers = emptyList() // 错误的话自动清空重来
                     }
                 }
             },

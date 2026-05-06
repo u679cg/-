@@ -136,8 +136,6 @@ enum class FoldTechniqueOption(
                 require(continuousLayerCount in ContinuousFoldLayerOptions) {
                     "Unsupported continuous fold layer count: $continuousLayerCount"
                 }
-                // TODO: Replace this temporary fallback with real continuous binary-fold geometry.
-                // For now we keep the UI/state selectable while the engine renders with TWO_PART.
                 FoldMode.TWO_PART
             }
 
@@ -170,7 +168,7 @@ enum class FoldTechniqueOption(
     }
 }
 
-val ContinuousFoldLayerOptions: List<Int> = listOf(4, 6, 8, 10)
+val ContinuousFoldLayerOptions: List<Int> = listOf(2, 4, 8, 16)
 
 data class FoldGeometry(
     val wedgeSweepAngle: Float,
@@ -414,8 +412,15 @@ object FoldCanvasRegistry {
             FoldType.TWELFTH_FOLD -> defaultSectorSpec(FoldMode.TWELVE_PART, foldType)
             FoldType.FIFTH_FOLD -> defaultSectorSpec(FoldMode.FIVE_POINT, foldType)
             FoldType.TENTH_FOLD -> defaultSectorSpec(FoldMode.TEN_PART, foldType)
-            FoldType.CONTINUOUS_HALF_FOLD -> defaultSectorSpec(FoldMode.TWO_PART, foldType)
+            FoldType.CONTINUOUS_HALF_FOLD -> continuousHalfFoldSpec(ContinuousFoldLayerOptions.first())
         }
+    }
+
+    fun getContinuousHalfFoldSpec(layerCount: Int): FoldCanvasSpec {
+        require(layerCount in ContinuousFoldLayerOptions) {
+            "Unsupported continuous fold layer count: $layerCount"
+        }
+        return continuousHalfFoldSpec(layerCount)
     }
 
     fun getCanvasSpec(option: FoldTechniqueOption, canvasMode: CanvasMode): FoldCanvasSpec {
@@ -518,5 +523,37 @@ object FoldCanvasRegistry {
                 previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
             )
         }
+    }
+
+    private fun continuousHalfFoldSpec(layerCount: Int): FoldCanvasSpec {
+        val foldedWidthFraction = 0.5f
+        val left = 0.5f - foldedWidthFraction / 2f
+        val right = 0.5f + foldedWidthFraction / 2f
+        return FoldCanvasSpec(
+            foldType = FoldType.CONTINUOUS_HALF_FOLD,
+            foldMode = FoldMode.TWO_PART,
+            canvasMode = CanvasMode.SPECIAL_SHAPE,
+            shapeType = CanvasShapeType.RECTANGLE,
+            polygonPoints = listOf(
+                NormalizedPoint(left, 0f),
+                NormalizedPoint(right, 0f),
+                NormalizedPoint(right, 1f),
+                NormalizedPoint(left, 1f)
+            ),
+            foldEdges = listOf(
+                CanvasEdgeSpec(3, 0, CanvasEdgeRole.FOLD),
+                CanvasEdgeSpec(1, 2, CanvasEdgeRole.FOLD)
+            ),
+            openEdges = listOf(
+                CanvasEdgeSpec(0, 1, CanvasEdgeRole.OPEN),
+                CanvasEdgeSpec(2, 3, CanvasEdgeRole.OPEN)
+            ),
+            symmetryInfo = FoldSymmetryInfo(
+                rotationCopies = layerCount / 2,
+                rotationStepAngle = 0f,
+                mirrorEnabled = true
+            ),
+            previewBoundsStrategy = PreviewBoundsStrategy.CENTERED_FIT
+        )
     }
 }
