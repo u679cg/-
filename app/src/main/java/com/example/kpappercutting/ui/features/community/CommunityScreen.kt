@@ -112,7 +112,8 @@ fun PostItemCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
-                    model = post.author.avatarUrl,
+//                    model = post.author.avatarUrl,
+                    model = post.author.fullAvatarUrl,  // 【修改为】使用 fullAvatarUrl
                     contentDescription = null,
                     modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE0E0E0)),
                     contentScale = ContentScale.Crop
@@ -128,7 +129,8 @@ fun PostItemCard(
             if (!post.imageUrl.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 AsyncImage(
-                    model = post.imageUrl, contentDescription = null,
+                    // model = post.imageUrl 【修改为】使用 fullImageUrl
+                    model = post.fullImageUrl, contentDescription = null,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(8.dp)),
                     contentScale = ContentScale.FillWidth
                 )

@@ -54,8 +54,10 @@ class ProfileViewModel : ViewModel() {
                 followerCount = user?.followerCount ?: 0,
                 likedCount = user?.likedCount ?: 0,
                 selectedTabIndex = selectedTabIndex,
-                avatarUrl = user?.avatarUrl ?: "",
-                backgroundUrl = user?.backgroundUrl ?: ""
+//                avatarUrl = user?.avatarUrl ?: "",        // 【旧代码】拿的是未拼接的相对路径
+//                backgroundUrl = user?.backgroundUrl ?: "" // 【旧代码】拿的是未拼接的相对路径
+                avatarUrl = user?.fullAvatarUrl ?: "",        // 【修改为】调用我们在 UserProfile 中新增的 fullAvatarUrl
+                backgroundUrl = user?.fullBackgroundUrl ?: "" // 【修改为】调用 fullBackgroundUrl
             )
         }
 

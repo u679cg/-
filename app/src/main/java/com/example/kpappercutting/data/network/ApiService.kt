@@ -63,7 +63,22 @@ interface ApiService {
     suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
 
     companion object {
-        private const val BASE_URL = "http://10.21.170.92:8080/"
+        // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val
+        //private const val BASE_URL = "http://10.21.170.92:8080/"
+        const val BASE_URL = "http://10.21.170.92:8080/"
+
+        // 2. 增加一个专门用来拼接图片路径的辅助函数 getFullImageUrl()
+        fun getFullImageUrl(path: String?): String? {
+            if (path.isNullOrEmpty()) return null
+            // 兼容处理：如果数据库里还有以前带 http 的旧数据，直接返回，防止拼错
+            if (path.startsWith("http")) return path
+
+            // 严谨拼接：去掉 BASE_URL 结尾的 / ，加上路径开头的 /,防止“双斜杠”问题
+            val base = BASE_URL.removeSuffix("/")
+            val safePath = if (path.startsWith("/")) path else "/$path"
+            return base + safePath
+        }
+
         fun create(): ApiService {
             // 配置超时时间
             val client = OkHttpClient.Builder()
