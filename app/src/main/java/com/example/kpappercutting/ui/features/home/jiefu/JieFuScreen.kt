@@ -83,7 +83,7 @@ fun JieFuScreen(onBack: () -> Unit) {
             // 2. 核心卡牌 (尺寸调小，位置绝对固定)
             Box(
                 modifier = Modifier
-                    .size(width = 160.dp, height = 230.dp) // 更小更精致的比例
+                    .size(width = 180.dp, height = 250.dp) // 更小更精致的比例
                     .graphicsLayer {
                         rotationY = rotationAnim.value
                         cameraDistance = 12f * density
@@ -144,7 +144,7 @@ fun JieFuScreen(onBack: () -> Unit) {
             }
 
             // 4. 卡牌/按钮 与 抽屉之间的“保底”间距
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             // 5. 下半部分：收集网格（抽屉）
             // weight(1f) 会自动填满屏幕下方所有剩余空间，自然受到上方按钮的影响
@@ -285,7 +285,7 @@ fun CardFaceUp() {
             // 解决换行问题：强行限制 1 行，并根据宽度自适应
             Text(
                 text = "【谷雨 · 喜鹊登梅】",
-                fontSize = 16.sp, // 字体稍微减小
+                fontSize = 14.sp, // 字体稍微减小
                 maxLines = 1,     // 绝不换行
                 overflow = TextOverflow.Ellipsis,
                 color = Color(0xFFB02621),
