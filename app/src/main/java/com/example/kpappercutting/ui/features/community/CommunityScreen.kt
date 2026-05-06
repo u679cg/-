@@ -110,6 +110,23 @@ fun PostItemCard(
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            // --- 【新增：状态提示标签】 ---
+            if (post.status != 1) {
+                Surface(
+                    // 审核中用橙色背景，失败用红色背景
+                    color = if (post.status == 0) Color(0xFFFFF7E6) else Color(0xFFFFECEC),
+                    shape = RoundedCornerShape(4.dp),
+                    modifier = Modifier.padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = if (post.status == 0) "🕒 作品审核中..." else "❌ 审核失败，仅自己可见",
+                        color = if (post.status == 0) Color(0xFFFA8C16) else Color(0xFFF5222D),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
 //                    model = post.author.avatarUrl,

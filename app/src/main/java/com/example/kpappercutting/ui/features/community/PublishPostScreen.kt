@@ -55,7 +55,7 @@ fun PublishPostScreen(
                             isPublishing = true
                             viewModel.publishPost(context, content, selectedImageUri,
                                 onSuccess = {
-                                    Toast.makeText(context, "发布成功！", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "发布成功，审核通过后将在动态圈展示！", Toast.LENGTH_SHORT).show()
                                     onBack()
                                 },
                                 onError = { msg ->
