@@ -63,7 +63,7 @@ interface ApiService {
     suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
 
     companion object {
-        private const val BASE_URL = "http://10.21.204.100:8080/"
+        private const val BASE_URL = "http://10.21.170.92:8080/"
         fun create(): ApiService {
             // 配置超时时间
             val client = OkHttpClient.Builder()
