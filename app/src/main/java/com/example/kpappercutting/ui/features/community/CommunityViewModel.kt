@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
@@ -96,6 +97,54 @@ class CommunityViewModel : ViewModel() {
                     )
                 }
             } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+
+    // 当前详情页展示的评论列表
+    var currentComments = mutableStateListOf<Comment>()
+        private set
+
+    fun loadComments(postId: Long) {
+        viewModelScope.launch {
+            val res = apiService.getComments(postId)
+            if (res.isSuccessful) {
+                currentComments.clear()
+                res.body()?.let { currentComments.addAll(it) }
+            }
+        }
+    }
+
+    fun addComment(postId: Long, content: String, onSuccess: () -> Unit) {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            val res = apiService.createComment(mapOf("postId" to postId, "userId" to userId, "content" to content))
+            if (res.isSuccessful) {
+                loadComments(postId) // 刷新列表
+                refreshPosts() // 刷新主页评论数
+                onSuccess()
+            }
+        }
+    }
+
+    fun deletePost(postId: Long, onSuccess: () -> Unit) {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            val res = apiService.deletePost(postId, userId)
+            if (res.isSuccessful) {
+                refreshPosts()
+                onSuccess()
+            }
+        }
+    }
+
+    fun deleteComment(commentId: Long, postId: Long) {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            val res = apiService.deleteComment(commentId, userId)
+            if (res.isSuccessful) {
+                loadComments(postId)
+            }
         }
     }
 

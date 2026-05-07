@@ -19,10 +19,13 @@ import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
+import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
 import com.example.kpappercutting.ui.features.community.CommunityScreen
+import com.example.kpappercutting.ui.features.community.CommunityViewModel
+import com.example.kpappercutting.ui.features.community.PostDetailScreen
 import com.example.kpappercutting.ui.features.community.PublishPostScreen
 import com.example.kpappercutting.ui.features.creation.CreateRoute
 import com.example.kpappercutting.ui.features.culture.*
@@ -45,7 +48,8 @@ enum class Screen {
     EditProfile,
     Settings,
     ChangePassword,
-    PublishPost
+    PublishPost,
+    PostDetail
 }
 
 @Composable
@@ -77,7 +81,7 @@ fun AppSkeleton() {
                 onBackToLogin = { isRegistering = false }
             )
         } else {
-            // 修改 LoginScreen 增加一个“去注册”的回调（如果你还没改 LoginScreen，下文会给）
+            // 修改 LoginScreen 增加一个“去注册”的回调
             LoginScreen(
                 onLoginSuccess = { isAuthenticated = true },
                 onNavigateToRegister = { isRegistering = true }
@@ -89,6 +93,10 @@ fun AppSkeleton() {
         var previousScreen by remember { mutableStateOf(Screen.Home) }
         var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
+        var selectedPost by remember { mutableStateOf<Post?>(null) }
+
+        // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
+        val communityViewModel: CommunityViewModel = viewModel()
 
         StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile)
 
@@ -99,7 +107,8 @@ fun AppSkeleton() {
                 currentScreen != Screen.EditProfile &&
                 currentScreen != Screen.Settings &&
                 currentScreen != Screen.ChangePassword &&
-                currentScreen != Screen.PublishPost
+                currentScreen != Screen.PublishPost &&
+                currentScreen != Screen.PostDetail // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
@@ -155,12 +164,27 @@ fun AppSkeleton() {
                             )
                             Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
 
-                            Screen.Community -> CommunityScreen(onNavigateToPublish = { navigateTo(Screen.PublishPost) })
+                            // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
+                            Screen.Community -> CommunityScreen(
+                                viewModel = communityViewModel,
+                                onNavigateToPublish = { navigateTo(Screen.PublishPost) },
+                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
+                            )
+
                             Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = { navigateTo(Screen.Community) })
 
-                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
-                                                            onNavigateToSettings = { navigateTo(Screen.Settings) }
+                            // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参
+                            Screen.PostDetail -> selectedPost?.let { post ->
+                                PostDetailScreen(
+                                    post = post,
+                                    viewModel = communityViewModel,
+                                    onBack = { navigateTo(Screen.Community) }
                                 )
+                            }
+
+                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
+                                onNavigateToSettings = { navigateTo(Screen.Settings) }
+                            )
                             Screen.JieFu -> JieFuScreen(onBack = { currentScreen = Screen.Home })
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = { currentScreen = Screen.Home }, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
@@ -182,8 +206,6 @@ fun AppSkeleton() {
                             Screen.ChangePassword -> ChangePasswordScreen(
                                 onBack = { navigateTo(Screen.Settings) } // 修改密码完后回到设置页
                             )
-
-
                         }
                     }
                 }

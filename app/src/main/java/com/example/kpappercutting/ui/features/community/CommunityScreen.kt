@@ -28,7 +28,8 @@ import com.example.kpappercutting.ui.ambientShadow
 @Composable
 fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
-    onNavigateToPublish: () -> Unit
+    onNavigateToPublish: () -> Unit,
+    onNavigateToDetail: (Post) -> Unit // 【新增参数】详情页跳转回调
 ) {
     val uiState = viewModel.uiState
 
@@ -62,8 +63,8 @@ fun CommunityScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.selectedTabIndex) {
-                    // 【修正点】：将 viewModel 传入 TrendsList
-                    0 -> TrendsList(posts = uiState.postList, viewModel = viewModel)
+                    // 【修改点】：将点击跳转事件传递给 TrendsList
+                    0 -> TrendsList(posts = uiState.postList, viewModel = viewModel, onNavigateToDetail = onNavigateToDetail)
                     1 -> MarketPlaceholder()
                 }
             }
@@ -82,16 +83,21 @@ fun CommunityScreen(
 }
 
 @Composable
-fun TrendsList(posts: List<Post>, viewModel: CommunityViewModel) {
+fun TrendsList(
+    posts: List<Post>,
+    viewModel: CommunityViewModel,
+    onNavigateToDetail: (Post) -> Unit // 【新增参数】
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(posts) { post ->
-            // 【修正点】：在这里给 PostItemCard 绑定具体的点击逻辑
+            // 【修改点】：为卡片绑定点击跳转逻辑，传递 Modifier.clickable
             PostItemCard(
                 post = post,
+                modifier = Modifier.clickable { onNavigateToDetail(post) },
                 onLikeClick = { viewModel.toggleLike(post.id) }
             )
         }
@@ -102,10 +108,12 @@ fun TrendsList(posts: List<Post>, viewModel: CommunityViewModel) {
 @Composable
 fun PostItemCard(
     post: Post,
+    modifier: Modifier = Modifier, // 【新增参数】：支持外部传递 Modifier 以便绑定点击事件
     onLikeClick: () -> Unit = {}
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().ambientShadow(elevation = 2.dp, shape = RoundedCornerShape(16.dp)),
+        // 【修改点】：将外层 modifier 融入到 Card 的 modifier 链中
+        modifier = modifier.fillMaxWidth().ambientShadow(elevation = 2.dp, shape = RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -129,8 +137,7 @@ fun PostItemCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AsyncImage(
-//                    model = post.author.avatarUrl,
-                    model = post.author.fullAvatarUrl,  // 【修改为】使用 fullAvatarUrl
+                    model = post.author.fullAvatarUrl,  // 使用 fullAvatarUrl
                     contentDescription = null,
                     modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE0E0E0)),
                     contentScale = ContentScale.Crop
@@ -146,7 +153,6 @@ fun PostItemCard(
             if (!post.imageUrl.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 AsyncImage(
-                    // model = post.imageUrl 【修改为】使用 fullImageUrl
                     model = post.fullImageUrl, contentDescription = null,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(8.dp)),
                     contentScale = ContentScale.FillWidth

@@ -3,6 +3,7 @@
 
 package com.example.kpappercutting.data.network
 
+import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
@@ -48,6 +49,20 @@ interface ApiService {
     // 创建动态
     @POST("api/posts/create")
     suspend fun createPost(@Body request: CreatePostRequest): Response<Post>
+
+    // 评论相关接口定义
+    @GET("api/comments/post/{postId}")
+    suspend fun getComments(@Path("postId") postId: Long): Response<List<Comment>>
+
+    @POST("api/comments/create")
+    suspend fun createComment(@Body body: Map<String, Any>): Response<Comment>
+
+    @DELETE("api/comments/{commentId}")
+    suspend fun deleteComment(@Path("commentId") commentId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
+
+    // 删除动态
+    @DELETE("api/posts/{postId}")
+    suspend fun deletePost(@Path("postId") postId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
 
     @GET("api/posts/all")
     suspend fun getAllPosts(): Response<List<Post>>
