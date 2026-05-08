@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
@@ -27,149 +28,147 @@ import com.example.kpappercutting.data.model.Post
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostDetailScreen(
-    post: Post, // 初始数据引用
+    post: Post,
     viewModel: CommunityViewModel,
     onBack: () -> Unit
 ) {
-    // 【核心修复】：实时从 ViewModel 的状态中获取该动态的最新数据
-    // 这样当在详情页点赞修改了 ViewModel 中的 postList 时，这里的 UI 会立即刷新
+    // 实时获取最新状态
     val postFromState = viewModel.uiState.postList.find { it.id == post.id } ?: post
-
     var commentText by remember { mutableStateOf("") }
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
 
-    // 进入页面加载评论
     LaunchedEffect(post.id) {
         viewModel.loadComments(post.id)
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("动态详情", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = {
-                    // 权限校验
-                    if (postFromState.author.id == currentUserId) {
-                        var showMenu by remember { mutableStateOf(false) }
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "更多")
-                            }
-                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("删除动态", color = Color.Red) },
-                                    onClick = {
-                                        showMenu = false
-                                        viewModel.deletePost(postFromState.id) { onBack() }
-                                    }
-                                )
-                            }
+    // 整个页面的根容器
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("动态详情", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            // 使用推荐的 AutoMirrored 版本
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
-        },
-        bottomBar = {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shadowElevation = 8.dp,
-                color = Color.White
-            ) {
-                Row(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .navigationBarsPadding()
-                        .imePadding(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextField(
-                        value = commentText,
-                        onValueChange = { commentText = it },
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("发表你的评论...", fontSize = 14.sp) },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF5F5F5),
-                            unfocusedContainerColor = Color(0xFFF5F5F5),
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        maxLines = 3
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(
-                        onClick = {
-                            if (commentText.isNotBlank()) {
-                                viewModel.addComment(postFromState.id, commentText) {
-                                    commentText = ""
+                    },
+                    actions = {
+                        if (postFromState.author.id == currentUserId) {
+                            var showMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, "更多") }
+                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("删除动态", color = Color.Red) },
+                                        onClick = {
+                                            showMenu = false
+                                            viewModel.deletePost(postFromState.id) { onBack() }
+                                        }
+                                    )
                                 }
                             }
-                        },
-                        enabled = commentText.isNotBlank()
-                    ) {
-                        Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                )
+            }
+        ) { paddingValues ->
+            // 列表内容
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(Color(0xFFFDF8F2))
+                    .padding(bottom = 80.dp) // 给底部悬浮输入框留出空间
+            ) {
+                item {
+                    PostItemCard(
+                        post = postFromState,
+                        onLikeClick = { viewModel.toggleLike(postFromState.id) }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(thickness = 1.dp, color = Color(0xFFEEEEEE))
+                    Text(
+                        text = "全部评论 (${comments.size})",
+                        modifier = Modifier.padding(16.dp),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (comments.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                            Text("暂无评论，快来抢沙发吧~", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
+                } else {
+                    items(comments) { comment ->
+                        CommentItem(
+                            comment = comment,
+                            isMine = comment.author.id == currentUserId,
+                            onDelete = { viewModel.deleteComment(comment.id, postFromState.id) }
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = 0.5.dp,
+                            color = Color(0xFFF0F0F0)
+                        )
                     }
                 }
+                item { Spacer(modifier = Modifier.height(16.dp)) }
             }
         }
-    ) { paddingValues ->
-        LazyColumn(
+
+        // 悬浮在底部的输入框，处于 BoxScope 中，align 才能生效
+        Surface(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(Color(0xFFFDF8F2))
+                .align(Alignment.BottomCenter) // 必须在 Box 内部
+                .fillMaxWidth()
+                .imePadding(),
+            shadowElevation = 16.dp,
+            color = Color.White
         ) {
-            item {
-                // 使用响应式的 postFromState
-                PostItemCard(
-                    post = postFromState,
-                    onLikeClick = { viewModel.toggleLike(postFromState.id) }
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .navigationBarsPadding(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextField(
+                    value = commentText,
+                    onValueChange = { commentText = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("发表你的评论...", fontSize = 14.sp) },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color(0xFFF5F5F5),
+                        unfocusedContainerColor = Color(0xFFF5F5F5),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    maxLines = 3
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-                HorizontalDivider(thickness = 1.dp, color = Color(0xFFEEEEEE))
-
-                Text(
-                    text = "全部评论 (${comments.size})",
-                    modifier = Modifier.padding(16.dp),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF333333)
-                )
-            }
-
-            if (comments.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                        Text("暂无评论，快来抢沙发吧~", color = Color.Gray, fontSize = 13.sp)
-                    }
-                }
-            } else {
-                items(comments) { comment ->
-                    CommentItem(
-                        comment = comment,
-                        isMine = comment.author.id == currentUserId,
-                        onDelete = { viewModel.deleteComment(comment.id, postFromState.id) }
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        thickness = 0.5.dp,
-                        color = Color(0xFFF0F0F0)
-                    )
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(
+                    onClick = {
+                        if (commentText.isNotBlank()) {
+                            viewModel.addComment(postFromState.id, commentText) {
+                                commentText = ""
+                            }
+                        }
+                    },
+                    enabled = commentText.isNotBlank()
+                ) {
+                    Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
                 }
             }
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
 
-// --- 这里是之前报错缺少的组件定义 ---
 @Composable
 fun CommentItem(
     comment: Comment,

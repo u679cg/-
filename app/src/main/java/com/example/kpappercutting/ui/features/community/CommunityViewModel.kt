@@ -4,6 +4,7 @@ package com.example.kpappercutting.ui.features.community
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
@@ -120,13 +121,32 @@ class CommunityViewModel : ViewModel() {
     }
 
     fun addComment(postId: Long, content: String, onSuccess: () -> Unit) {
-        val userId = UserSession.currentUser?.id ?: return
+        // --- 插入到这里 ---
+        println("DEBUG: 点击了发送按钮")
+        println("DEBUG: 当前用户ID是: ${UserSession.currentUser?.id}")
+        println("DEBUG: 帖子ID是: $postId")
+        // ----------------
+
+        val userId = UserSession.currentUser?.id ?: run {
+            Log.e("Comment", "用户未登录，无法评论")
+            // 这里可以加一个 Toast 提示用户
+            return
+        }
+
         viewModelScope.launch {
-            val res = apiService.createComment(mapOf("postId" to postId, "userId" to userId, "content" to content))
-            if (res.isSuccessful) {
-                loadComments(postId) // 刷新列表
-                refreshPosts() // 刷新主页评论数
-                onSuccess()
+            try {
+                val res = apiService.createComment(mapOf("postId" to postId, "userId" to userId, "content" to content))
+                if (res.isSuccessful) {
+                    loadComments(postId)
+                    refreshPosts()
+                    onSuccess()
+                } else {
+                    // 打印错误日志，或者用 Toast 提示用户
+                    println("评论失败: ${res.code()}")
+                }
+            } catch (e: Exception) {
+                // 【重要】：捕获反序列化或网络异常，防止闪退
+                e.printStackTrace()
             }
         }
     }
