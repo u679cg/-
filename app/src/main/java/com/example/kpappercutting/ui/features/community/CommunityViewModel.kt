@@ -4,6 +4,7 @@ package com.example.kpappercutting.ui.features.community
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,9 @@ class CommunityViewModel : ViewModel() {
 
     var uiState by mutableStateOf(CommunityUiState())
         private set
+
+    // 【新增】：持久化滚动状态。它在 ViewModel 销毁前会一直保留滚动位置
+    val listState = LazyListState()
 
     init { refreshPosts() }
 

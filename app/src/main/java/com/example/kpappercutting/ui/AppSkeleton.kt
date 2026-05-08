@@ -166,7 +166,7 @@ fun AppSkeleton() {
 
                             // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
                             Screen.Community -> CommunityScreen(
-                                viewModel = communityViewModel,
+                                viewModel = communityViewModel,// 这里保证了使用的是同一个存有 scrollState 的实例
                                 onNavigateToPublish = { navigateTo(Screen.PublishPost) },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
                             )

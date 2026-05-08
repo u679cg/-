@@ -1,8 +1,6 @@
 package com.example.kpappercutting.ui.features.community
 
-
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,16 +27,19 @@ import com.example.kpappercutting.data.model.Post
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostDetailScreen(
-    post: Post,
+    post: Post, // 初始数据引用
     viewModel: CommunityViewModel,
     onBack: () -> Unit
 ) {
+    // 【核心修复】：实时从 ViewModel 的状态中获取该动态的最新数据
+    // 这样当在详情页点赞修改了 ViewModel 中的 postList 时，这里的 UI 会立即刷新
+    val postFromState = viewModel.uiState.postList.find { it.id == post.id } ?: post
+
     var commentText by remember { mutableStateOf("") }
-    // 注意：这里的 comments 必须观察 viewModel 中的状态
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
 
-    // 进入页面时，根据当前动态 ID 加载评论列表
+    // 进入页面加载评论
     LaunchedEffect(post.id) {
         viewModel.loadComments(post.id)
     }
@@ -53,24 +54,19 @@ fun PostDetailScreen(
                     }
                 },
                 actions = {
-                    // 如果当前登录用户是发布者，显示更多菜单（删除功能）
-                    if (post.author.id == currentUserId) {
+                    // 权限校验
+                    if (postFromState.author.id == currentUserId) {
                         var showMenu by remember { mutableStateOf(false) }
                         Box {
                             IconButton(onClick = { showMenu = true }) {
                                 Icon(Icons.Default.MoreVert, contentDescription = "更多")
                             }
-                            DropdownMenu(
-                                expanded = showMenu,
-                                onDismissRequest = { showMenu = false }
-                            ) {
+                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                                 DropdownMenuItem(
                                     text = { Text("删除动态", color = Color.Red) },
                                     onClick = {
                                         showMenu = false
-                                        viewModel.deletePost(post.id) {
-                                            onBack() // 删除成功后返回列表页
-                                        }
+                                        viewModel.deletePost(postFromState.id) { onBack() }
                                     }
                                 )
                             }
@@ -81,7 +77,6 @@ fun PostDetailScreen(
             )
         },
         bottomBar = {
-            // 底部评论输入框
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shadowElevation = 8.dp,
@@ -90,8 +85,8 @@ fun PostDetailScreen(
                 Row(
                     modifier = Modifier
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .navigationBarsPadding() // 适配全面屏底部遮挡
-                        .imePadding(), // 适配键盘弹出
+                        .navigationBarsPadding()
+                        .imePadding(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextField(
@@ -111,8 +106,8 @@ fun PostDetailScreen(
                     TextButton(
                         onClick = {
                             if (commentText.isNotBlank()) {
-                                viewModel.addComment(post.id, commentText) {
-                                    commentText = "" // 发送成功清空输入框
+                                viewModel.addComment(postFromState.id, commentText) {
+                                    commentText = ""
                                 }
                             }
                         },
@@ -130,14 +125,13 @@ fun PostDetailScreen(
                 .padding(paddingValues)
                 .background(Color(0xFFFDF8F2))
         ) {
-            // 1. 动态详情头部（直接复用之前的 PostItemCard）
             item {
+                // 使用响应式的 postFromState
                 PostItemCard(
-                    post = post,
-                    onLikeClick = { viewModel.toggleLike(post.id) }
+                    post = postFromState,
+                    onLikeClick = { viewModel.toggleLike(postFromState.id) }
                 )
 
-                // 分割线
                 Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(thickness = 1.dp, color = Color(0xFFEEEEEE))
 
@@ -150,7 +144,6 @@ fun PostDetailScreen(
                 )
             }
 
-            // 2. 评论列表
             if (comments.isEmpty()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
@@ -162,7 +155,7 @@ fun PostDetailScreen(
                     CommentItem(
                         comment = comment,
                         isMine = comment.author.id == currentUserId,
-                        onDelete = { viewModel.deleteComment(comment.id, post.id) }
+                        onDelete = { viewModel.deleteComment(comment.id, postFromState.id) }
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),
@@ -171,13 +164,12 @@ fun PostDetailScreen(
                     )
                 }
             }
-
-            // 底部留白，防止内容被输入框遮挡
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
 }
 
+// --- 这里是之前报错缺少的组件定义 ---
 @Composable
 fun CommentItem(
     comment: Comment,
@@ -190,7 +182,6 @@ fun CommentItem(
             .padding(16.dp),
         verticalAlignment = Alignment.Top
     ) {
-        // 评论者头像
         AsyncImage(
             model = comment.author.fullAvatarUrl,
             contentDescription = null,
@@ -216,12 +207,8 @@ fun CommentItem(
                     color = Color(0xFF555555)
                 )
 
-                // 如果是自己的评论，显示删除小图标
                 if (isMine) {
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier.size(24.dp)
-                    ) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(24.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "删除评论",

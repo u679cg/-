@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,7 +65,11 @@ fun CommunityScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.selectedTabIndex) {
                     // 【修改点】：将点击跳转事件传递给 TrendsList
-                    0 -> TrendsList(posts = uiState.postList, viewModel = viewModel, onNavigateToDetail = onNavigateToDetail)
+                    0 -> TrendsList(posts = uiState.postList,
+                        viewModel = viewModel,
+                        onNavigateToDetail = onNavigateToDetail,
+                        scrollState = viewModel.listState // 传递状态，滚动状态保留
+                        )
                     1 -> MarketPlaceholder()
                 }
             }
@@ -86,15 +91,17 @@ fun CommunityScreen(
 fun TrendsList(
     posts: List<Post>,
     viewModel: CommunityViewModel,
-    onNavigateToDetail: (Post) -> Unit // 【新增参数】
+    onNavigateToDetail: (Post) -> Unit, // 【新增参数】
+    scrollState: LazyListState // 【新增参数】滚动状态保留
 ) {
     LazyColumn(
+        state = scrollState,// 【关键修复】：指定 state 为我们传入的持久化状态，滚动状态保留
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         items(posts) { post ->
-            // 【修改点】：为卡片绑定点击跳转逻辑，传递 Modifier.clickable
+            // 【修改点】：为卡片绑定点击跳转逻辑，传递 Modifier.clickable,
             PostItemCard(
                 post = post,
                 modifier = Modifier.clickable { onNavigateToDetail(post) },
