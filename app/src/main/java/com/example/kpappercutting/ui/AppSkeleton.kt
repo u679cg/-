@@ -246,7 +246,17 @@ fun AppSkeleton() {
 
             AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter), visible = showBottomBar,
                 enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                SteeringBottomBar(currentScreen, onSelect = ::navigateToPrimary)
+                SteeringBottomBar(
+                    current = currentScreen,
+                    onSelect = { screen ->
+                        if (screen == Screen.Community) {
+                            communityViewModel.refreshPosts()
+                        }
+                        if (screen != currentScreen) {
+                            navigateToPrimary(screen)
+                        }
+                    }
+                )
             }
 
             AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-44).dp), visible = showBottomBar,

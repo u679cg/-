@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import coil.compose.AsyncImage
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.ui.ambientShadow
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
@@ -65,11 +67,18 @@ fun CommunityScreen(
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.selectedTabIndex) {
                     // 【修改点】：将点击跳转事件传递给 TrendsList
-                    0 -> TrendsList(posts = uiState.postList,
-                        viewModel = viewModel,
-                        onNavigateToDetail = onNavigateToDetail,
-                        scrollState = viewModel.listState // 传递状态，滚动状态保留
+                    0 -> PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = viewModel::refreshPosts,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        TrendsList(
+                            posts = uiState.postList,
+                            viewModel = viewModel,
+                            onNavigateToDetail = onNavigateToDetail,
+                            scrollState = viewModel.listState // 传递状态，滚动状态保留
                         )
+                    }
                     1 -> MarketPlaceholder()
                 }
             }
