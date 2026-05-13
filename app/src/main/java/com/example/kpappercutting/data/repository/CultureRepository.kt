@@ -1,5 +1,6 @@
 package com.example.kpappercutting.data.repository
 
+import android.content.Context
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.CultureContent
 import com.example.kpappercutting.data.model.CultureEra
@@ -7,20 +8,70 @@ import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.CultureTechnique
 import com.example.kpappercutting.data.model.HistorySection
 import com.example.kpappercutting.data.model.PatternStep
+import org.json.JSONObject
 
 interface CultureRepository {
     fun getCultureContent(): CultureContent
 }
 
-class DefaultCultureRepository : CultureRepository {
+class DefaultCultureRepository(private val context: Context) : CultureRepository {
+
     override fun getCultureContent(): CultureContent {
         return CultureContent(
-            eras = defaultCultureEras,
+            eras = defaultCultureEras, // 剪纸史建议以后也按此逻辑抽离
             techniques = defaultCultureTechniques,
-            patterns = defaultCulturePatterns
+            patterns = loadPatternsFromJson()
         )
     }
+
+    private fun loadPatternsFromJson(): List<CulturePattern> {
+        val patterns = mutableListOf<CulturePattern>()
+        try {
+            // 1. 读取 Assets 里的 JSON
+            val jsonString = context.assets.open("culture_data.json")
+                .bufferedReader().use { it.readText() }
+            val root = JSONObject(jsonString)
+            val patternsArray = root.getJSONArray("patterns")
+
+            // 2. 解析每一项
+            for (i in 0 until patternsArray.length()) {
+                val obj = patternsArray.getJSONObject(i)
+                val title = obj.getString("title")
+                val iconName = obj.getString("iconName")
+                val desc = obj.getString("generalDescription")
+
+                // 转换图标 ID
+                val iconResId = context.resources.getIdentifier(iconName, "drawable", context.packageName)
+
+                // 解析步骤
+                val stepsArray = obj.getJSONArray("steps")
+                val stepList = mutableListOf<PatternStep>()
+                for (j in 0 until stepsArray.length()) {
+                    val sObj = stepsArray.getJSONObject(j)
+                    val imgName = sObj.getString("img")
+                    val imgResId = context.resources.getIdentifier(imgName, "drawable", context.packageName)
+
+                    stepList.add(PatternStep(
+                        stepNumber = sObj.getInt("num"),
+                        instruction = sObj.getString("text"),
+                        imageResId = if (imgResId != 0) imgResId else R.drawable.pattern_1 // 兜底图
+                    ) )
+                }
+
+                patterns.add(CulturePattern(
+                    iconResId = if (iconResId != 0) iconResId else R.drawable.pattern_1,
+                    title = title,
+                    generalDescription = desc,
+                    steps = stepList
+                ))
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        return patterns
+    }
 }
+
 
 private val defaultCultureEras = listOf(
     CultureEra(
@@ -82,21 +133,4 @@ private val defaultCultureTechniques = listOf(
     CultureTechnique(R.drawable.skill_1, "剪刻技法"),
     CultureTechnique(R.drawable.skill_2, "折剪技法"),
     CultureTechnique(R.drawable.skill_3, "创作方法")
-)
-
-private val defaultCulturePatterns = listOf(
-    CulturePattern(
-        iconResId = R.drawable.pattern_1,
-        title = "套方纹",
-        generalDescription = "套方纹是由一大一小两个正方形纹和十字纹连接而成。制作时需使用八分法折纸，严格按步骤剪去粗线边，展开即成。",
-        steps = listOf(
-            PatternStep(1, "八分法折叠", R.drawable.pattern_1),
-            PatternStep(2, "画出辅助线", R.drawable.pattern_1),
-            PatternStep(3, "沿粗线剪开", R.drawable.pattern_1),
-            PatternStep(4, "展开即成型", R.drawable.pattern_1)
-        )
-    ),
-    CulturePattern(R.drawable.pattern_2, "方胜纹", "假数据占位", emptyList()),
-    CulturePattern(R.drawable.pattern_3, "连环纹", "假数据占位", emptyList()),
-    CulturePattern(R.drawable.pattern_4, "联珠纹", "假数据占位", emptyList())
 )

@@ -4,6 +4,7 @@
 package com.example.kpappercutting.data.network
 
 import com.example.kpappercutting.data.model.Comment
+import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
@@ -54,8 +55,12 @@ interface ApiService {
     @GET("api/comments/post/{postId}")
     suspend fun getComments(@Path("postId") postId: Long): Response<List<Comment>>
 
+//    @POST("api/comments/create")
+//    suspend fun createComment(@Body body: Map<String, Any>): Response<Comment>
+
+    // createComment 方法
     @POST("api/comments/create")
-    suspend fun createComment(@Body body: Map<String, Any>): Response<Comment>
+    suspend fun createComment(@Body request: CreateCommentRequest): Response<Any>
 
     @DELETE("api/comments/{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
