@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
@@ -52,7 +53,8 @@ import kotlin.math.roundToInt
 fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     onNavigateToEdit: () -> Unit,
-    onNavigateToSettings: () -> Unit
+    onNavigateToSettings: () -> Unit,
+    onNavigateToDetail: (Post) -> Unit
 ) {
     val uiState = viewModel.uiState
     val scope = rememberCoroutineScope()
@@ -200,7 +202,10 @@ fun ProfileScreen(
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Color(0xFFFDF8F2))
         ) {
-            ProfileContentSection(viewModel)
+            ProfileContentSection(
+                viewModel = viewModel,
+                onNavigateToDetail = onNavigateToDetail
+            )
         }
 
         // 4. 顶部常驻状态栏 (折叠后显示)
@@ -300,7 +305,10 @@ fun ProfileHeaderSection(
 }
 
 @Composable
-fun ProfileContentSection(viewModel: ProfileViewModel) {
+fun ProfileContentSection(
+    viewModel: ProfileViewModel,
+    onNavigateToDetail: (Post) -> Unit
+) {
     val uiState = viewModel.uiState
     val tabs = listOf("作品", "我的喜欢")
     Column(modifier = Modifier.fillMaxSize()) {
@@ -336,7 +344,10 @@ fun ProfileContentSection(viewModel: ProfileViewModel) {
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(currentList) { post ->
-                        PostItemCard(post)
+                        PostItemCard(
+                            post = post,
+                            modifier = Modifier.clickable { onNavigateToDetail(post) }
+                        )
                     }
                 }
             }

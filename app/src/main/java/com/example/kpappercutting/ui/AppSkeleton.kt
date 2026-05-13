@@ -209,8 +209,10 @@ fun AppSkeleton() {
                                 )
                             }
 
-                            Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
-                                onNavigateToSettings = { navigateTo(Screen.Settings) }
+                            Screen.Profile -> ProfileScreen(
+                                onNavigateToEdit = { navigateTo(Screen.EditProfile) },
+                                onNavigateToSettings = { navigateTo(Screen.Settings) },
+                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
                             )
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
