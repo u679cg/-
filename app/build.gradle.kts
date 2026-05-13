@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.material3.lint)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.foundation.layout)
+    implementation(libs.androidx.compiler)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -72,4 +73,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
 
     implementation("androidx.compose.material:material-icons-extended")
+}
+
+configurations.all {
+    exclude(group = "com.google.guava", module = "listenablefuture")
 }

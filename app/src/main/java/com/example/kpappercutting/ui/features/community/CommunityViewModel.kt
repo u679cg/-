@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
+import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
@@ -121,31 +122,32 @@ class CommunityViewModel : ViewModel() {
     }
 
     fun addComment(postId: Long, content: String, onSuccess: () -> Unit) {
-        // --- 插入到这里 ---
-        println("DEBUG: 点击了发送按钮")
-        println("DEBUG: 当前用户ID是: ${UserSession.currentUser?.id}")
-        println("DEBUG: 帖子ID是: $postId")
-        // ----------------
-
         val userId = UserSession.currentUser?.id ?: run {
-            Log.e("Comment", "用户未登录，无法评论")
-            // 这里可以加一个 Toast 提示用户
+            Log.e("Comment", "用户未登录")
             return
         }
 
         viewModelScope.launch {
             try {
-                val res = apiService.createComment(mapOf("postId" to postId, "userId" to userId, "content" to content))
+                // --- 修改这里：不再使用 mapOf，改用 CreateCommentRequest ---
+                val request = CreateCommentRequest(
+                    postId = postId,
+                    userId = userId,
+                    content = content
+                )
+
+                val res = apiService.createComment(request)
+                // -----------------------------------------------------
+
                 if (res.isSuccessful) {
                     loadComments(postId)
-                    refreshPosts()
+                    refreshPosts() // 刷新动态列表以更新评论数
                     onSuccess()
                 } else {
-                    // 打印错误日志，或者用 Toast 提示用户
-                    println("评论失败: ${res.code()}")
+                    Log.e("CommentError", "服务器返回错误: ${res.code()}")
                 }
             } catch (e: Exception) {
-                // 【重要】：捕获反序列化或网络异常，防止闪退
+                Log.e("CommentError", "请求异常: ${e.message}")
                 e.printStackTrace()
             }
         }

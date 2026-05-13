@@ -1,15 +1,17 @@
 package com.example.kpappercutting.ui.features.culture
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import com.example.kpappercutting.data.repository.CultureRepository
+import androidx.lifecycle.AndroidViewModel
 import com.example.kpappercutting.data.repository.DefaultCultureRepository
 
-class CultureViewModel(
-    private val repository: CultureRepository = DefaultCultureRepository()
-) : ViewModel() {
+// 改为继承 AndroidViewModel 以获取 Context (即 application)
+class CultureViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repository = DefaultCultureRepository(application)
+
     var uiState by mutableStateOf(createInitialState())
         private set
 
