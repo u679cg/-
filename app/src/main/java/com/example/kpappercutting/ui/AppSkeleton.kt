@@ -143,16 +143,11 @@ fun AppSkeleton() {
         }
 
         fun navigateToPrimary(screen: Screen) {
-            if (screen == Screen.Home) {
-                backStack.clear()
-                backStack.add(Screen.Home)
-                return
-            }
-
-            if (screen == currentScreen) return
             backStack.clear()
             backStack.add(Screen.Home)
-            backStack.add(screen)
+            if (screen != Screen.Home) {
+                backStack.add(screen)
+            }
         }
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
