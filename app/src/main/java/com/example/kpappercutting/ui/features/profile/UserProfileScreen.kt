@@ -1,0 +1,383 @@
+package com.example.kpappercutting.ui.features.profile
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.model.UserProfile
+import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.ui.features.community.PostItemCard
+import com.example.kpappercutting.ui.theme.ProfileDarkBg
+import com.example.kpappercutting.ui.theme.KPappercuttingTheme
+import java.util.Locale
+
+@Composable
+fun UserProfileScreen(
+    user: UserProfile,
+    onBack: () -> Unit,
+    onNavigateToDetail: (Post) -> Unit,
+    onAuthorClick: (UserProfile) -> Unit,
+    onToggleLike: (Post) -> Unit,
+    postRefreshKey: Int = 0,
+    resolvePost: (Post) -> Post = { it }
+) {
+    val apiService = remember { ApiService.create() }
+    var displayUser by remember(user.id) { mutableStateOf(user) }
+    var posts by remember(user.id) { mutableStateOf<List<Post>>(emptyList()) }
+    var isLoading by remember(user.id) { mutableStateOf(true) }
+    val resolvedPosts = remember(posts, postRefreshKey) {
+        posts.map(resolvePost).filterPublished()
+    }
+
+    LaunchedEffect(user.id) {
+        isLoading = true
+        displayUser = user
+        try {
+            val response = apiService.getUserPosts(user.id)
+            if (response.isSuccessful) {
+                posts = response.body()?.filterPublished()?.map(resolvePost) ?: emptyList()
+                posts.firstOrNull()?.author?.let { displayUser = it }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        } finally {
+            isLoading = false
+        }
+    }
+
+    UserProfileContent(
+        displayUser = displayUser,
+        posts = resolvedPosts,
+        isLoading = isLoading,
+        onBack = onBack,
+        onNavigateToDetail = onNavigateToDetail,
+        onAuthorClick = onAuthorClick,
+        onToggleLike = onToggleLike
+    )
+}
+
+@Composable
+private fun UserProfileContent(
+    displayUser: UserProfile,
+    posts: List<Post>,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onNavigateToDetail: (Post) -> Unit,
+    onAuthorClick: (UserProfile) -> Unit,
+    onToggleLike: (Post) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFFDF8F2)),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            UserProfileHeader(
+                user = displayUser,
+                onBack = onBack
+            )
+        }
+
+        item {
+            Text(
+                text = "TA 的作品",
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = Color(0xFF5D4037),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (isLoading) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = Color(0xFFB02621))
+                }
+            }
+        } else if (posts.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("暂无作品", color = Color.Gray)
+                }
+            }
+        } else {
+            items(posts) { post ->
+                PostItemCard(
+                    post = post,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .clickable { onNavigateToDetail(post) },
+                    onAuthorClick = onAuthorClick,
+                    onLikeClick = { onToggleLike(post) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserProfileHeader(
+    user: UserProfile,
+    onBack: () -> Unit
+) {
+    val avatarTopPadding = 70.dp
+    val avatarSize = 80.dp
+    val panelGap = 16.dp
+    val panelOverlap = 32.dp
+    val headerImageHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
+            avatarTopPadding + avatarSize + panelGap + panelOverlap
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFFDF8F2))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(headerImageHeight)
+                .background(ProfileDarkBg)
+        ) {
+            AsyncImage(
+                model = user.fullBackgroundUrl,
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.5f),
+                                Color.Black.copy(alpha = 0.25f)
+                            )
+                        )
+                    )
+            )
+
+            Box(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, top = 16.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .clickable { onBack() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = avatarTopPadding, start = 24.dp, end = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = user.fullAvatarUrl,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = user.nickname.ifEmpty { user.username },
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (user.region.isNotEmpty()) {
+                        Text(
+                            text = user.region,
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = headerImageHeight - panelOverlap)
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color.White)
+                .padding(horizontal = 24.dp, vertical = 22.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ReadOnlyStatItem(user.likedCount, "获赞", Modifier.weight(1f))
+                ReadOnlyStatItem(user.followingCount, "关注", Modifier.weight(1f))
+                ReadOnlyStatItem(user.followerCount, "粉丝", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = user.bio.ifEmpty { "这个用户还没有填写简介" },
+                color = Color(0xFF333333),
+                fontSize = 14.sp,
+                lineHeight = 20.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadOnlyStatItem(
+    count: Int,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = formatProfileCount(count),
+            color = Color(0xFF20202A),
+            fontSize = 25.sp,
+            fontWeight = FontWeight.Black
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            color = Color(0xFF777777),
+            fontSize = 15.sp
+        )
+    }
+}
+
+private fun formatProfileCount(count: Int): String {
+    return if (count >= 10000) {
+        String.format(Locale.US, "%.1f万", count / 10000f).replace(".0万", "万")
+    } else {
+        count.toString()
+    }
+}
+
+private fun List<Post>.filterPublished(): List<Post> {
+    return filter { it.status == 1 }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFDF8F2, widthDp = 393, heightDp = 852)
+@Composable
+private fun UserProfileScreenPreview() {
+    val previewUser = UserProfile(
+        id = 2,
+        username = "paper_artist",
+        nickname = "剪纸手艺人",
+        region = "陕西 西安",
+        bio = "热爱传统纹样和现代剪纸创作，分享日常作品与灵感。",
+        followingCount = 567,
+        followerCount = 44220,
+        likedCount = 274460,
+        avatarUrl = null,
+        backgroundUrl = null
+    )
+    val previewPosts = listOf(
+        Post(
+            id = 101,
+            author = previewUser,
+            content = "新做的一幅窗花，尝试把莲花纹样和云纹组合在一起。",
+            imageUrl = null,
+            likeCount = 1380,
+            commentCount = 24,
+            createTime = "2026-05-14T00:36:58",
+            isLiked = true,
+            status = 1
+        ),
+        Post(
+            id = 102,
+            author = previewUser,
+            content = "今天练习了对称折剪，边缘处理比上次顺手很多。",
+            imageUrl = null,
+            likeCount = 860,
+            commentCount = 12,
+            createTime = "2026-05-13T21:12:00",
+            isLiked = false,
+            status = 1
+        )
+    )
+
+    KPappercuttingTheme {
+        UserProfileContent(
+            displayUser = previewUser,
+            posts = previewPosts,
+            isLoading = false,
+            onBack = {},
+            onNavigateToDetail = {},
+            onAuthorClick = {},
+            onToggleLike = {}
+        )
+    }
+}

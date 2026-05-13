@@ -21,6 +21,7 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.features.login.LoginScreen
 import com.example.kpappercutting.ui.navigation.CreateNavButton
 import com.example.kpappercutting.ui.navigation.SteeringBottomBar
@@ -42,6 +43,7 @@ import com.example.kpappercutting.ui.features.profile.ChangePasswordScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
+import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
@@ -50,7 +52,8 @@ enum class Screen {
     Settings,
     ChangePassword,
     PublishPost,
-    PostDetail
+    PostDetail,
+    UserProfile
 }
 
 @Composable
@@ -99,11 +102,12 @@ fun AppSkeleton() {
         var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
+        var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
 
-        StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile)
+        StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile && currentScreen != Screen.UserProfile)
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
@@ -113,14 +117,16 @@ fun AppSkeleton() {
                 currentScreen != Screen.Settings &&
                 currentScreen != Screen.ChangePassword &&
                 currentScreen != Screen.PublishPost &&
-                currentScreen != Screen.PostDetail // 详情页不显示底部导航栏
+                currentScreen != Screen.PostDetail &&
+                currentScreen != Screen.UserProfile // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
                 currentScreen == Screen.Culture ||
                 currentScreen == Screen.HistoryDetail ||
                 currentScreen == Screen.Settings ||
-                currentScreen == Screen.Profile
+                currentScreen == Screen.Profile ||
+                currentScreen == Screen.UserProfile
 
         fun navigateBack() {
             if (backStack.size > 1) {
@@ -150,6 +156,11 @@ fun AppSkeleton() {
             }
         }
 
+        fun navigateToUserProfile(user: UserProfile) {
+            selectedUserProfile = user
+            navigateTo(Screen.UserProfile)
+        }
+
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             if (!cultureDrawBehindStatusBar) {
                 Box(modifier = Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
@@ -169,7 +180,7 @@ fun AppSkeleton() {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             .then(
-                                if (screen == Screen.Culture || screen == Screen.Profile) {
+                                if (screen == Screen.Culture || screen == Screen.Profile || screen == Screen.UserProfile) {
                                     Modifier
                                 } else {
                                     Modifier.statusBarsPadding()
@@ -195,7 +206,8 @@ fun AppSkeleton() {
                             Screen.Community -> CommunityScreen(
                                 viewModel = communityViewModel,// 这里保证了使用的是同一个存有 scrollState 的实例
                                 onNavigateToPublish = { navigateTo(Screen.PublishPost) },
-                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
+                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onAuthorClick = ::navigateToUserProfile
                             )
 
                             Screen.PublishPost -> PublishPostScreen(viewModel = communityViewModel, onBack = ::navigateBack)
@@ -205,7 +217,8 @@ fun AppSkeleton() {
                                 PostDetailScreen(
                                     post = post,
                                     viewModel = communityViewModel,
-                                    onBack = ::navigateBack
+                                    onBack = ::navigateBack,
+                                    onAuthorClick = ::navigateToUserProfile
                                 )
                             }
 
@@ -216,6 +229,17 @@ fun AppSkeleton() {
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
                                 refreshKey = communityViewModel.dataVersion
                             )
+                            Screen.UserProfile -> selectedUserProfile?.let { user ->
+                                UserProfileScreen(
+                                    user = user,
+                                    onBack = ::navigateBack,
+                                    onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                    onAuthorClick = ::navigateToUserProfile,
+                                    onToggleLike = { post -> communityViewModel.toggleLike(post) },
+                                    postRefreshKey = communityViewModel.dataVersion,
+                                    resolvePost = communityViewModel::resolvePost
+                                )
+                            }
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(onBack = ::navigateBack)

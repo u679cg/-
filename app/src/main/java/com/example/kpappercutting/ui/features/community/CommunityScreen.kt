@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.ambientShadow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -32,7 +33,8 @@ import com.example.kpappercutting.ui.ambientShadow
 fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
     onNavigateToPublish: () -> Unit,
-    onNavigateToDetail: (Post) -> Unit // 【新增参数】详情页跳转回调
+    onNavigateToDetail: (Post) -> Unit,
+    onAuthorClick: (UserProfile) -> Unit
 ) {
     val uiState = viewModel.uiState
 
@@ -76,6 +78,7 @@ fun CommunityScreen(
                             posts = uiState.postList,
                             viewModel = viewModel,
                             onNavigateToDetail = onNavigateToDetail,
+                            onAuthorClick = onAuthorClick,
                             scrollState = viewModel.listState // 传递状态，滚动状态保留
                         )
                     }
@@ -101,6 +104,7 @@ fun TrendsList(
     posts: List<Post>,
     viewModel: CommunityViewModel,
     onNavigateToDetail: (Post) -> Unit, // 【新增参数】
+    onAuthorClick: (UserProfile) -> Unit,
     scrollState: LazyListState // 【新增参数】滚动状态保留
 ) {
     LazyColumn(
@@ -114,6 +118,7 @@ fun TrendsList(
             PostItemCard(
                 post = post,
                 modifier = Modifier.clickable { onNavigateToDetail(post) },
+                onAuthorClick = onAuthorClick,
                 onLikeClick = { viewModel.toggleLike(post) }
             )
         }
@@ -125,6 +130,7 @@ fun TrendsList(
 fun PostItemCard(
     post: Post,
     modifier: Modifier = Modifier, // 【新增参数】：支持外部传递 Modifier 以便绑定点击事件
+    onAuthorClick: (UserProfile) -> Unit = {},
     onLikeClick: () -> Unit = {}
 ) {
     Card(
@@ -155,12 +161,21 @@ fun PostItemCard(
                 AsyncImage(
                     model = post.author.fullAvatarUrl,  // 使用 fullAvatarUrl
                     contentDescription = null,
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE0E0E0)),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE0E0E0))
+                        .clickable { onAuthorClick(post.author) },
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
-                    Text(text = post.author.nickname, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        text = post.author.nickname,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.clickable { onAuthorClick(post.author) }
+                    )
                     Text(text = "来自剪纸社区", color = Color.Gray, fontSize = 12.sp)
                 }
             }
@@ -215,3 +230,5 @@ fun MarketPlaceholder() {
         Text(text = "云市板块开发中...", color = Color.Gray)
     }
 }
+
+
