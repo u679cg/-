@@ -3,6 +3,10 @@
 package com.example.kpappercutting.ui.features.community
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.lazy.LazyListState
@@ -16,11 +20,12 @@ import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.data.repository.CommunityRepositoryImpl
-import com.example.kpappercutting.ui.features.profile.uriToFile // 复用之前的工具函数
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import java.io.FileOutputStream
 
 class CommunityViewModel : ViewModel() {
     private val apiService = ApiService.create()
@@ -76,7 +81,7 @@ class CommunityViewModel : ViewModel() {
 
                 // 1. 如果有图片，先上传图片
                 imageUri?.let {
-                    val file = uriToFile(context, it)
+                    val file = uriToPostImageFile(context, it)
                     val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                     val body = MultipartBody.Part.createFormData("image", file.name, requestFile)
                     val uploadRes = apiService.uploadPostImage(body)
@@ -204,6 +209,28 @@ class CommunityViewModel : ViewModel() {
 
 
     fun selectTab(index: Int) { uiState = uiState.copy(selectedTabIndex = index) }
+}
+
+private fun uriToPostImageFile(context: Context, uri: Uri): File {
+    val file = File(context.cacheDir, "temp_post_image_${System.currentTimeMillis()}.jpg")
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val sourceBitmap = BitmapFactory.decodeStream(input) ?: return@use
+        val whiteBackgroundBitmap = Bitmap.createBitmap(
+            sourceBitmap.width,
+            sourceBitmap.height,
+            Bitmap.Config.ARGB_8888
+        )
+        Canvas(whiteBackgroundBitmap).apply {
+            drawColor(AndroidColor.WHITE)
+            drawBitmap(sourceBitmap, 0f, 0f, null)
+        }
+        FileOutputStream(file).use { output ->
+            whiteBackgroundBitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+        }
+        sourceBitmap.recycle()
+        whiteBackgroundBitmap.recycle()
+    }
+    return file
 }
 
 data class CommunityUiState(

@@ -185,7 +185,11 @@ fun PostItemCard(
                 Spacer(modifier = Modifier.height(12.dp))
                 AsyncImage(
                     model = post.fullImageUrl, contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).clip(RoundedCornerShape(8.dp)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color.White),
                     contentScale = ContentScale.FillWidth
                 )
             }

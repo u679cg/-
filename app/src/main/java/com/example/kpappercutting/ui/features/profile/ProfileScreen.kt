@@ -1,5 +1,9 @@
 package com.example.kpappercutting.ui.features.profile
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -375,10 +379,21 @@ fun StatItem(count: String, label: String) {
 fun uriToFile(context: android.content.Context, uri: Uri): File {
     val file = File(context.cacheDir, "temp_image_${System.currentTimeMillis()}.jpg")
     context.contentResolver.openInputStream(uri)?.use { input ->
-        val bitmap = android.graphics.BitmapFactory.decodeStream(input)
-        FileOutputStream(file).use { output ->
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, output)
+        val bitmap = BitmapFactory.decodeStream(input) ?: return@use
+        val whiteBackgroundBitmap = Bitmap.createBitmap(
+            bitmap.width,
+            bitmap.height,
+            Bitmap.Config.ARGB_8888
+        )
+        Canvas(whiteBackgroundBitmap).apply {
+            drawColor(AndroidColor.WHITE)
+            drawBitmap(bitmap, 0f, 0f, null)
         }
+        FileOutputStream(file).use { output ->
+            whiteBackgroundBitmap.compress(Bitmap.CompressFormat.JPEG, 70, output)
+        }
+        bitmap.recycle()
+        whiteBackgroundBitmap.recycle()
     }
     return file
 }

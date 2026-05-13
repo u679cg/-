@@ -116,6 +116,7 @@ fun PublishPostScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
                             .border(1.dp, Color.LightGray, RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Crop
                     )
