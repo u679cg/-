@@ -3,6 +3,7 @@ package com.example.kpappercutting.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -75,6 +76,10 @@ fun AppSkeleton() {
     if (!isAuthenticated) {
         StatusBarIconColorEffect(useDarkIcons = true)
         if (isRegistering) {
+            BackHandler {
+                isRegistering = false
+            }
+
             // --- 注册成功后，直接设 isAuthenticated 为 true，从而进入主页 ---
             RegisterScreen(
                 onRegisterAndLogin = { isAuthenticated = true },
@@ -89,8 +94,8 @@ fun AppSkeleton() {
         }
     } else {
         // --- 主应用逻辑 ---
-        var currentScreen by remember { mutableStateOf(Screen.Home) }
-        var previousScreen by remember { mutableStateOf(Screen.Home) }
+        val backStack = remember { mutableStateListOf(Screen.Home) }
+        val currentScreen = backStack.last()
         var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
@@ -116,11 +121,38 @@ fun AppSkeleton() {
                 currentScreen == Screen.HistoryDetail ||
                 currentScreen == Screen.Settings ||
                 currentScreen == Screen.Profile
-        fun navigateTo(screen: Screen) {
-            if (screen == Screen.Create && currentScreen != Screen.Create) {
-                previousScreen = currentScreen
+
+        fun navigateBack() {
+            if (backStack.size > 1) {
+                backStack.removeAt(backStack.lastIndex)
+            } else if (currentScreen == Screen.Home) {
+                context.findActivity()?.finish()
+            } else {
+                backStack.clear()
+                backStack.add(Screen.Home)
             }
-            currentScreen = screen
+        }
+
+        BackHandler {
+            navigateBack()
+        }
+
+        fun navigateTo(screen: Screen) {
+            if (screen == currentScreen) return
+            backStack.add(screen)
+        }
+
+        fun navigateToPrimary(screen: Screen) {
+            if (screen == Screen.Home) {
+                backStack.clear()
+                backStack.add(Screen.Home)
+                return
+            }
+
+            if (screen == currentScreen) return
+            backStack.clear()
+            backStack.add(Screen.Home)
+            backStack.add(screen)
         }
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -162,7 +194,7 @@ fun AppSkeleton() {
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
                                 onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
                             )
-                            Screen.Create -> CreateRoute(onBack = { currentScreen = previousScreen })
+                            Screen.Create -> CreateRoute(onBack = ::navigateBack)
 
                             // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
                             Screen.Community -> CommunityScreen(
@@ -171,40 +203,42 @@ fun AppSkeleton() {
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
                             )
 
-                            Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = { navigateTo(Screen.Community) })
+                            Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = ::navigateBack)
 
                             // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参
                             Screen.PostDetail -> selectedPost?.let { post ->
                                 PostDetailScreen(
                                     post = post,
                                     viewModel = communityViewModel,
-                                    onBack = { navigateTo(Screen.Community) }
+                                    onBack = ::navigateBack
                                 )
                             }
 
                             Screen.Profile -> ProfileScreen(onNavigateToEdit = { navigateTo(Screen.EditProfile) },
                                 onNavigateToSettings = { navigateTo(Screen.Settings) }
                             )
-                            Screen.JieFu -> JieFuScreen(onBack = { currentScreen = Screen.Home })
-                            Screen.MiaoXiang -> MiaoXiangScreen(onBack = { currentScreen = Screen.Home }, onNavigateToCreate = { navigateTo(Screen.Create) })
-                            Screen.KePu -> KePuScreen(onBack = { currentScreen = Screen.Home })
-                            Screen.Challenge -> ChallengeScreen(onBack = { currentScreen = Screen.Home })
-                            Screen.EditProfile -> EditProfileScreen (onBack = {currentScreen = Screen.Profile})
-                            Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, { currentScreen = Screen.Culture }) }
-                            Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, { currentScreen = Screen.Culture }) }
+                            Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
+                            Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
+                            Screen.KePu -> KePuScreen(onBack = ::navigateBack)
+                            Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
+                            Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
+                            Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
+                            Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, ::navigateBack) }
 
                             Screen.Settings -> SettingsScreen(
-                                onBack = { currentScreen = Screen.Profile },
+                                onBack = ::navigateBack,
                                 onLogout = {
                                     UserSession.logout()
                                     prefsHelper.clear()
                                     isAuthenticated = false
+                                    backStack.clear()
+                                    backStack.add(Screen.Home)
                                 },
                                 onNavigateToChangePassword = { navigateTo(Screen.ChangePassword) } // 【新增】传递跳转指令
                             )
 
                             Screen.ChangePassword -> ChangePasswordScreen(
-                                onBack = { navigateTo(Screen.Settings) } // 修改密码完后回到设置页
+                                onBack = ::navigateBack
                             )
                         }
                     }
@@ -213,7 +247,7 @@ fun AppSkeleton() {
 
             AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter), visible = showBottomBar,
                 enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
-                SteeringBottomBar(currentScreen, onSelect = ::navigateTo)
+                SteeringBottomBar(currentScreen, onSelect = ::navigateToPrimary)
             }
 
             AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-44).dp), visible = showBottomBar,

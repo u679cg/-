@@ -5,6 +5,7 @@ import android.graphics.ImageDecoder
 import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,14 @@ fun CreateRoute(
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
+
+    BackHandler {
+        if (currentSubRoute == CreateSubRoute.MAIN) {
+            onBack()
+        } else {
+            currentSubRoute = CreateSubRoute.MAIN
+        }
+    }
 
     DisposableEffect(lifecycleOwner, viewModel, shouldListenFoldSensor) {
         val observer = LifecycleEventObserver { _, event ->
