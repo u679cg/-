@@ -105,7 +105,7 @@ fun TrendsList(
             PostItemCard(
                 post = post,
                 modifier = Modifier.clickable { onNavigateToDetail(post) },
-                onLikeClick = { viewModel.toggleLike(post.id) }
+                onLikeClick = { viewModel.toggleLike(post) }
             )
         }
         item { Spacer(modifier = Modifier.height(100.dp)) }

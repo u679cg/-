@@ -54,7 +54,9 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     onNavigateToEdit: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateToDetail: (Post) -> Unit
+    onNavigateToDetail: (Post) -> Unit,
+    onToggleLike: (Post) -> Unit,
+    refreshKey: Int
 ) {
     val uiState = viewModel.uiState
     val scope = rememberCoroutineScope()
@@ -140,6 +142,10 @@ fun ProfileScreen(
         uri?.let { upload(it, "background") }
     }
 
+    LaunchedEffect(refreshKey) {
+        viewModel.refreshState()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -204,7 +210,8 @@ fun ProfileScreen(
         ) {
             ProfileContentSection(
                 viewModel = viewModel,
-                onNavigateToDetail = onNavigateToDetail
+                onNavigateToDetail = onNavigateToDetail,
+                onToggleLike = onToggleLike
             )
         }
 
@@ -307,7 +314,8 @@ fun ProfileHeaderSection(
 @Composable
 fun ProfileContentSection(
     viewModel: ProfileViewModel,
-    onNavigateToDetail: (Post) -> Unit
+    onNavigateToDetail: (Post) -> Unit,
+    onToggleLike: (Post) -> Unit
 ) {
     val uiState = viewModel.uiState
     val tabs = listOf("作品", "我的喜欢")
@@ -346,7 +354,8 @@ fun ProfileContentSection(
                     items(currentList) { post ->
                         PostItemCard(
                             post = post,
-                            modifier = Modifier.clickable { onNavigateToDetail(post) }
+                            modifier = Modifier.clickable { onNavigateToDetail(post) },
+                            onLikeClick = { onToggleLike(post) }
                         )
                     }
                 }

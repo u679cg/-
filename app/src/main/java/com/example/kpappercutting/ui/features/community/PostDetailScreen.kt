@@ -33,7 +33,7 @@ fun PostDetailScreen(
     onBack: () -> Unit
 ) {
     // 实时获取最新状态
-    val postFromState = viewModel.uiState.postList.find { it.id == post.id } ?: post
+    val postFromState = viewModel.resolvePost(post)
     var commentText by remember { mutableStateOf("") }
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
@@ -86,7 +86,7 @@ fun PostDetailScreen(
                 item {
                     PostItemCard(
                         post = postFromState,
-                        onLikeClick = { viewModel.toggleLike(postFromState.id) }
+                        onLikeClick = { viewModel.toggleLike(postFromState) }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(thickness = 1.dp, color = Color(0xFFEEEEEE))

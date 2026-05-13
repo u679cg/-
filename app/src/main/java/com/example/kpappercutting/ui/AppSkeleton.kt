@@ -198,7 +198,7 @@ fun AppSkeleton() {
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
                             )
 
-                            Screen.PublishPost -> PublishPostScreen(viewModel = viewModel(), onBack = ::navigateBack)
+                            Screen.PublishPost -> PublishPostScreen(viewModel = communityViewModel, onBack = ::navigateBack)
 
                             // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参
                             Screen.PostDetail -> selectedPost?.let { post ->
@@ -212,7 +212,9 @@ fun AppSkeleton() {
                             Screen.Profile -> ProfileScreen(
                                 onNavigateToEdit = { navigateTo(Screen.EditProfile) },
                                 onNavigateToSettings = { navigateTo(Screen.Settings) },
-                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) }
+                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onToggleLike = { post -> communityViewModel.toggleLike(post) },
+                                refreshKey = communityViewModel.dataVersion
                             )
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })

@@ -29,15 +29,37 @@ class CommunityViewModel : ViewModel() {
     var uiState by mutableStateOf(CommunityUiState())
         private set
 
+    var dataVersion by mutableIntStateOf(0)
+        private set
+
     // 【新增】：持久化滚动状态。它在 ViewModel 销毁前会一直保留滚动位置
     val listState = LazyListState()
 
     init { refreshPosts() }
 
     fun refreshPosts() {
+        if (uiState.isRefreshing) return
         viewModelScope.launch {
-            repository.fetchPosts()?.let { uiState = uiState.copy(postList = it) }
+            uiState = uiState.copy(isRefreshing = true)
+            try {
+                repository.fetchPosts()?.let { posts ->
+                    val refreshedPostIds = posts.map { it.id }.toSet()
+                    uiState = uiState.copy(
+                        postList = posts,
+                        postOverrides = uiState.postOverrides.filterKeys { it !in refreshedPostIds }
+                    )
+                    dataVersion++
+                }
+            } finally {
+                uiState = uiState.copy(isRefreshing = false)
+            }
         }
+    }
+
+    fun resolvePost(post: Post): Post {
+        return uiState.postOverrides[post.id]
+            ?: uiState.postList.find { it.id == post.id }
+            ?: post
     }
 
     // 发布动态逻辑
@@ -85,22 +107,28 @@ class CommunityViewModel : ViewModel() {
         }
     }
 
-    fun toggleLike(postId: Long) {
+    fun toggleLike(post: Post) {
         val userId = UserSession.currentUser?.id ?: return
+        val postId = post.id
         viewModelScope.launch {
             try {
                 val res = apiService.toggleLike(mapOf("userId" to userId, "postId" to postId))
                 if (res.isSuccessful) {
                     // 本地快速更新 UI 状态，不重新拉取全量数据，体验更好
+                    val isNowLiked = res.body()?.get("status") == "liked"
+                    val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: post.likeCount
+                    val updatedPost = resolvePost(post).copy(
+                        isLiked = isNowLiked,
+                        likeCount = newCount
+                    )
+
                     uiState = uiState.copy(
                         postList = uiState.postList.map { post ->
-                            if (post.id == postId) {
-                                val isNowLiked = res.body()?.get("status") == "liked"
-                                val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: post.likeCount
-                                post.copy(isLiked = isNowLiked, likeCount = newCount)
-                            } else post
-                        }
+                            if (post.id == postId) updatedPost else post
+                        },
+                        postOverrides = uiState.postOverrides + (postId to updatedPost)
                     )
+                    dataVersion++
                 }
             } catch (e: Exception) { e.printStackTrace() }
         }
@@ -181,5 +209,7 @@ class CommunityViewModel : ViewModel() {
 data class CommunityUiState(
     val selectedTabIndex: Int = 0,
     val tabs: List<String> = listOf("动态圈", "云市"),
-    val postList: List<Post> = emptyList()
+    val postList: List<Post> = emptyList(),
+    val postOverrides: Map<Long, Post> = emptyMap(),
+    val isRefreshing: Boolean = false
 )
