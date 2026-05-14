@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,17 +43,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.kpappercutting.data.PrefsHelper
+import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
 import com.example.kpappercutting.ui.theme.KPappercuttingTheme
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -64,21 +71,30 @@ fun UserProfileScreen(
     resolvePost: (Post) -> Post = { it }
 ) {
     val apiService = remember { ApiService.create() }
+    val context = LocalContext.current
+    val prefsHelper = remember { PrefsHelper(context) }
+    val scope = rememberCoroutineScope()
+    val currentUserId = UserSession.currentUser?.id
     var displayUser by remember(user.id) { mutableStateOf(user) }
     var posts by remember(user.id) { mutableStateOf<List<Post>>(emptyList()) }
     var isLoading by remember(user.id) { mutableStateOf(true) }
+    var isFollowUpdating by remember(user.id) { mutableStateOf(false) }
     val resolvedPosts = remember(posts, postRefreshKey) {
         posts.map(resolvePost).filterPublished()
     }
 
-    LaunchedEffect(user.id) {
+    LaunchedEffect(user.id, currentUserId) {
         isLoading = true
         displayUser = user
         try {
+            val userResponse = apiService.getUserProfile(user.id, currentUserId)
+            if (userResponse.isSuccessful) {
+                userResponse.body()?.let { displayUser = it }
+            }
+
             val response = apiService.getUserPosts(user.id)
             if (response.isSuccessful) {
                 posts = response.body()?.filterPublished()?.map(resolvePost) ?: emptyList()
-                posts.firstOrNull()?.author?.let { displayUser = it }
             }
         } catch (e: Exception) {
             e.printStackTrace()
@@ -94,7 +110,43 @@ fun UserProfileScreen(
         onBack = onBack,
         onNavigateToDetail = onNavigateToDetail,
         onAuthorClick = onAuthorClick,
-        onToggleLike = onToggleLike
+        onToggleLike = onToggleLike,
+        currentUserId = currentUserId,
+        isFollowUpdating = isFollowUpdating,
+        onToggleFollow = {
+            val followerId = currentUserId
+            val followingId = displayUser.id
+            if (followerId != null && followerId != followingId && !isFollowUpdating) {
+                scope.launch {
+                    isFollowUpdating = true
+                    try {
+                        val response = apiService.toggleFollow(
+                            mapOf("followerId" to followerId, "followingId" to followingId)
+                        )
+                        if (response.isSuccessful) {
+                            response.body()?.let { followResponse ->
+                                displayUser = displayUser.copy(
+                                    isFollowing = followResponse.isFollowing,
+                                    followerCount = followResponse.followerCount
+                                )
+
+                                UserSession.currentUser?.let { currentUser ->
+                                    val updatedCurrentUser = currentUser.copy(
+                                        followingCount = followResponse.currentUserFollowingCount
+                                    )
+                                    UserSession.currentUser = updatedCurrentUser
+                                    prefsHelper.saveUser(updatedCurrentUser)
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        isFollowUpdating = false
+                    }
+                }
+            }
+        }
     )
 }
 
@@ -106,7 +158,10 @@ private fun UserProfileContent(
     onBack: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onAuthorClick: (UserProfile) -> Unit,
-    onToggleLike: (Post) -> Unit
+    onToggleLike: (Post) -> Unit,
+    currentUserId: Long?,
+    isFollowUpdating: Boolean,
+    onToggleFollow: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -118,6 +173,9 @@ private fun UserProfileContent(
         item {
             UserProfileHeader(
                 user = displayUser,
+                currentUserId = currentUserId,
+                isFollowUpdating = isFollowUpdating,
+                onToggleFollow = onToggleFollow,
                 onBack = onBack
             )
         }
@@ -172,6 +230,9 @@ private fun UserProfileContent(
 @Composable
 private fun UserProfileHeader(
     user: UserProfile,
+    currentUserId: Long?,
+    isFollowUpdating: Boolean,
+    onToggleFollow: () -> Unit,
     onBack: () -> Unit
 ) {
     val avatarTopPadding = 70.dp
@@ -259,6 +320,26 @@ private fun UserProfileHeader(
                             color = Color.White.copy(alpha = 0.75f),
                             fontSize = 13.sp,
                             modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+                if (currentUserId != null && currentUserId != user.id) {
+                    Button(
+                        onClick = onToggleFollow,
+                        enabled = !isFollowUpdating,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (user.isFollowing) Color.White.copy(alpha = 0.22f) else Color(0xFFB02621),
+                            contentColor = Color.White,
+                            disabledContainerColor = Color.White.copy(alpha = 0.16f),
+                            disabledContentColor = Color.White.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier.height(34.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = if (user.isFollowing) "已关注" else "关注",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -377,7 +458,10 @@ private fun UserProfileScreenPreview() {
             onBack = {},
             onNavigateToDetail = {},
             onAuthorClick = {},
-            onToggleLike = {}
+            onToggleLike = {},
+            currentUserId = 1,
+            isFollowUpdating = false,
+            onToggleFollow = {}
         )
     }
 }

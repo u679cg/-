@@ -6,6 +6,7 @@ package com.example.kpappercutting.data.network
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -81,6 +82,18 @@ interface ApiService {
 
     @GET("api/posts/liked/{userId}")
     suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
+
+    @GET("api/users/{userId}")
+    suspend fun getUserProfile(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<UserProfile>
+
+    @POST("api/users/follow")
+    suspend fun followUser(@Body body: Map<String, Long>): Response<FollowResponse>
+
+    @POST("api/users/follow/toggle")
+    suspend fun toggleFollow(@Body body: Map<String, Long>): Response<FollowResponse>
 
     companion object {
         // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val

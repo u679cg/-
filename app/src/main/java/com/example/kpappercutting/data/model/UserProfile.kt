@@ -23,7 +23,8 @@ data class UserProfile(
     // --- 新增图片字段 ---
     // --- 同步改为 String? ---
     val avatarUrl: String? = null,
-    val backgroundUrl: String? = null
+    val backgroundUrl: String? = null,
+    val isFollowing: Boolean = false
 ){
     // 【新增下面这两个扩展属性】
     // 只要调用 user.fullAvatarUrl，它就会自动去 ApiService 拿最新的 IP 拼接好给你
@@ -33,3 +34,10 @@ data class UserProfile(
     val fullBackgroundUrl: String?
         get() = ApiService.getFullImageUrl(backgroundUrl)
 }
+
+data class FollowResponse(
+    val isFollowing: Boolean = false,
+    val followerCount: Int = 0,
+    val followingCount: Int = 0,
+    val currentUserFollowingCount: Int = 0
+)
