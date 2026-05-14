@@ -41,6 +41,8 @@ import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
 import com.example.kpappercutting.ui.features.profile.ChangePasswordScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
+import com.example.kpappercutting.ui.features.profile.FollowListScreen
+import com.example.kpappercutting.ui.features.profile.FollowListTab
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
@@ -53,7 +55,8 @@ enum class Screen {
     ChangePassword,
     PublishPost,
     PostDetail,
-    UserProfile
+    UserProfile,
+    FollowList
 }
 
 @Composable
@@ -103,6 +106,9 @@ fun AppSkeleton() {
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
         var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
+        var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
+        var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
+        var relationRefreshKey by remember { mutableIntStateOf(0) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -118,7 +124,8 @@ fun AppSkeleton() {
                 currentScreen != Screen.ChangePassword &&
                 currentScreen != Screen.PublishPost &&
                 currentScreen != Screen.PostDetail &&
-                currentScreen != Screen.UserProfile // 详情页不显示底部导航栏
+                currentScreen != Screen.UserProfile &&
+                currentScreen != Screen.FollowList // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
@@ -126,7 +133,8 @@ fun AppSkeleton() {
                 currentScreen == Screen.HistoryDetail ||
                 currentScreen == Screen.Settings ||
                 currentScreen == Screen.Profile ||
-                currentScreen == Screen.UserProfile
+                currentScreen == Screen.UserProfile ||
+                currentScreen == Screen.FollowList
 
         fun navigateBack() {
             if (backStack.size > 1) {
@@ -159,6 +167,12 @@ fun AppSkeleton() {
         fun navigateToUserProfile(user: UserProfile) {
             selectedUserProfile = user
             navigateTo(Screen.UserProfile)
+        }
+
+        fun navigateToFollowList(user: UserProfile, tab: FollowListTab) {
+            selectedFollowListUser = user
+            selectedFollowListTab = tab
+            navigateTo(Screen.FollowList)
         }
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -225,9 +239,14 @@ fun AppSkeleton() {
                             Screen.Profile -> ProfileScreen(
                                 onNavigateToEdit = { navigateTo(Screen.EditProfile) },
                                 onNavigateToSettings = { navigateTo(Screen.Settings) },
+                                onNavigateToFollowList = { tab ->
+                                    UserSession.currentUser?.let { currentUser ->
+                                        navigateToFollowList(currentUser, tab)
+                                    }
+                                },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
-                                refreshKey = communityViewModel.dataVersion
+                                refreshKey = communityViewModel.dataVersion + relationRefreshKey
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->
                                 UserProfileScreen(
@@ -235,9 +254,19 @@ fun AppSkeleton() {
                                     onBack = ::navigateBack,
                                     onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                     onAuthorClick = ::navigateToUserProfile,
+                                    onNavigateToFollowList = ::navigateToFollowList,
                                     onToggleLike = { post -> communityViewModel.toggleLike(post) },
-                                    postRefreshKey = communityViewModel.dataVersion,
+                                    postRefreshKey = communityViewModel.dataVersion + relationRefreshKey,
                                     resolvePost = communityViewModel::resolvePost
+                                )
+                            }
+                            Screen.FollowList -> selectedFollowListUser?.let { user ->
+                                FollowListScreen(
+                                    profileUser = user,
+                                    initialTab = selectedFollowListTab,
+                                    onBack = ::navigateBack,
+                                    onUserClick = ::navigateToUserProfile,
+                                    onRelationsChanged = { relationRefreshKey++ }
                                 )
                             }
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)

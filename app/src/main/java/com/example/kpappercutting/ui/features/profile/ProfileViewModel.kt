@@ -66,8 +66,29 @@ class ProfileViewModel : ViewModel() {
      */
     fun refreshState() {
         _refreshTrigger++
+        loadCurrentUserProfile()
         loadUserWorks()
         loadLikedPosts()
+    }
+
+    /**
+     * 获取当前登录用户的最新统计信息，保证个人主页获赞/关注/粉丝不是登录缓存里的旧值。
+     */
+    private fun loadCurrentUserProfile() {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            try {
+                val response = apiService.getUserProfile(userId, userId)
+                if (response.isSuccessful) {
+                    response.body()?.let { latestUser ->
+                        UserSession.currentUser = latestUser
+                        _refreshTrigger++
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
     }
 
     /**

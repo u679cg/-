@@ -58,6 +58,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = viewModel(),
     onNavigateToEdit: () -> Unit,
     onNavigateToSettings: () -> Unit,
+    onNavigateToFollowList: (FollowListTab) -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onToggleLike: (Post) -> Unit,
     refreshKey: Int
@@ -194,6 +195,7 @@ fun ProfileScreen(
             ProfileHeaderSection(
                 viewModel = viewModel,
                 onNavigateToEdit = onNavigateToEdit,
+                onNavigateToFollowList = onNavigateToFollowList,
                 onAvatarClick = { avatarLauncher.launch("image/*") },
                 onNavigateToSettings = onNavigateToSettings
             )
@@ -259,6 +261,7 @@ fun ProfileScreen(
 fun ProfileHeaderSection(
     viewModel: ProfileViewModel,
     onNavigateToEdit: () -> Unit,
+    onNavigateToFollowList: (FollowListTab) -> Unit,
     onAvatarClick: () -> Unit,
     onNavigateToSettings: () -> Unit
 ) {
@@ -296,9 +299,17 @@ fun ProfileHeaderSection(
         Spacer(modifier = Modifier.height(24.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row {
-                StatItem(uiState.followingCount.toString(), "关注")
+                StatItem(
+                    count = uiState.followingCount.toString(),
+                    label = "关注",
+                    onClick = { onNavigateToFollowList(FollowListTab.Following) }
+                )
                 Spacer(modifier = Modifier.width(20.dp))
-                StatItem(uiState.followerCount.toString(), "粉丝")
+                StatItem(
+                    count = uiState.followerCount.toString(),
+                    label = "粉丝",
+                    onClick = { onNavigateToFollowList(FollowListTab.Followers) }
+                )
                 Spacer(modifier = Modifier.width(20.dp))
                 StatItem(uiState.likedCount.toString(), "获赞")
             }
@@ -369,8 +380,11 @@ fun ProfileContentSection(
 }
 
 @Composable
-fun StatItem(count: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+fun StatItem(count: String, label: String, onClick: (() -> Unit)? = null) {
+    Column(
+        modifier = if (onClick != null) Modifier.clickable { onClick() } else Modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         Text(text = count, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(text = label, color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp)
     }

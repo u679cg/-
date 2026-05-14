@@ -89,6 +89,18 @@ interface ApiService {
         @Query("viewerId") viewerId: Long?
     ): Response<UserProfile>
 
+    @GET("api/users/{userId}/following")
+    suspend fun getFollowingUsers(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<UserProfile>>
+
+    @GET("api/users/{userId}/followers")
+    suspend fun getFollowerUsers(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<UserProfile>>
+
     @POST("api/users/follow")
     suspend fun followUser(@Body body: Map<String, Long>): Response<FollowResponse>
 

@@ -66,6 +66,7 @@ fun UserProfileScreen(
     onBack: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onAuthorClick: (UserProfile) -> Unit,
+    onNavigateToFollowList: (UserProfile, FollowListTab) -> Unit,
     onToggleLike: (Post) -> Unit,
     postRefreshKey: Int = 0,
     resolvePost: (Post) -> Post = { it }
@@ -83,7 +84,7 @@ fun UserProfileScreen(
         posts.map(resolvePost).filterPublished()
     }
 
-    LaunchedEffect(user.id, currentUserId) {
+    LaunchedEffect(user.id, currentUserId, postRefreshKey) {
         isLoading = true
         displayUser = user
         try {
@@ -110,6 +111,7 @@ fun UserProfileScreen(
         onBack = onBack,
         onNavigateToDetail = onNavigateToDetail,
         onAuthorClick = onAuthorClick,
+        onNavigateToFollowList = onNavigateToFollowList,
         onToggleLike = onToggleLike,
         currentUserId = currentUserId,
         isFollowUpdating = isFollowUpdating,
@@ -158,6 +160,7 @@ private fun UserProfileContent(
     onBack: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onAuthorClick: (UserProfile) -> Unit,
+    onNavigateToFollowList: (UserProfile, FollowListTab) -> Unit,
     onToggleLike: (Post) -> Unit,
     currentUserId: Long?,
     isFollowUpdating: Boolean,
@@ -176,6 +179,7 @@ private fun UserProfileContent(
                 currentUserId = currentUserId,
                 isFollowUpdating = isFollowUpdating,
                 onToggleFollow = onToggleFollow,
+                onNavigateToFollowList = onNavigateToFollowList,
                 onBack = onBack
             )
         }
@@ -233,6 +237,7 @@ private fun UserProfileHeader(
     currentUserId: Long?,
     isFollowUpdating: Boolean,
     onToggleFollow: () -> Unit,
+    onNavigateToFollowList: (UserProfile, FollowListTab) -> Unit,
     onBack: () -> Unit
 ) {
     val avatarTopPadding = 70.dp
@@ -359,8 +364,18 @@ private fun UserProfileHeader(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ReadOnlyStatItem(user.likedCount, "获赞", Modifier.weight(1f))
-                ReadOnlyStatItem(user.followingCount, "关注", Modifier.weight(1f))
-                ReadOnlyStatItem(user.followerCount, "粉丝", Modifier.weight(1f))
+                ReadOnlyStatItem(
+                    count = user.followingCount,
+                    label = "关注",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigateToFollowList(user, FollowListTab.Following) }
+                )
+                ReadOnlyStatItem(
+                    count = user.followerCount,
+                    label = "粉丝",
+                    modifier = Modifier.weight(1f),
+                    onClick = { onNavigateToFollowList(user, FollowListTab.Followers) }
+                )
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -377,10 +392,11 @@ private fun UserProfileHeader(
 private fun ReadOnlyStatItem(
     count: Int,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     Row(
-        modifier = modifier,
+        modifier = if (onClick != null) modifier.clickable { onClick() } else modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -458,6 +474,7 @@ private fun UserProfileScreenPreview() {
             onBack = {},
             onNavigateToDetail = {},
             onAuthorClick = {},
+            onNavigateToFollowList = { _, _ -> },
             onToggleLike = {},
             currentUserId = 1,
             isFollowUpdating = false,
