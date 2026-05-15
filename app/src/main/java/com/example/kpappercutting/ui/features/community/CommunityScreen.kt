@@ -127,6 +127,7 @@ fun TrendsList(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun PostItemCard(
     post: Post,
     modifier: Modifier = Modifier, // 【新增参数】：支持外部传递 Modifier 以便绑定点击事件
@@ -181,6 +182,33 @@ fun PostItemCard(
             }
             Spacer(modifier = Modifier.height(12.dp))
             Text(text = post.content, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFF333333))
+            val categories = post.category.orEmpty()
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            if (categories.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { category ->
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFFFF1EE)
+                        ) {
+                            Text(
+                                text = category,
+                                color = Color(0xFFB02621),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
             if (!post.imageUrl.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 AsyncImage(

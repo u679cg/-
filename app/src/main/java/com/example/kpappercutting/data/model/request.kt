@@ -4,5 +4,6 @@ package com.example.kpappercutting.data.model
 data class CreatePostRequest(
     val userId: Long?,
     val content: String,
+    val category: String,
     val imageUrl: String?
 )

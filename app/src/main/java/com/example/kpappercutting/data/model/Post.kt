@@ -6,6 +6,7 @@ data class Post(
     val id: Long,
     val author: UserProfile,
     val content: String,
+    val category: String? = null,
     val imageUrl: String?,
     val likeCount: Int,
     val commentCount: Int,

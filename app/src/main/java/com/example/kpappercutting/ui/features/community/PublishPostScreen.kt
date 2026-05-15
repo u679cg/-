@@ -23,13 +23,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val PostCategoryOptions = listOf(
+    "窗花",
+    "团花",
+    "生肖",
+    "人物",
+    "动物",
+    "植物",
+    "节日",
+    "传统纹样",
+    "AI剪纸",
+    "自由创作"
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PublishPostScreen(
     viewModel: CommunityViewModel,
     onBack: () -> Unit
 ) {
     var content by remember { mutableStateOf("") }
+    var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var isPublishing by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -53,7 +67,7 @@ fun PublishPostScreen(
                                 return@Button
                             }
                             isPublishing = true
-                            viewModel.publishPost(context, content, selectedImageUri,
+                            viewModel.publishPost(context, content, selectedCategories.toList(), selectedImageUri,
                                 onSuccess = {
                                     Toast.makeText(context, "发布成功，审核通过后将在动态圈展示！", Toast.LENGTH_SHORT).show()
                                     onBack()
@@ -107,6 +121,36 @@ fun PublishPostScreen(
 
             Spacer(Modifier.height(24.dp))
 
+            Text(
+                text = "作品分类",
+                color = Color(0xFF5D4037),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PostCategoryOptions.forEach { category ->
+                    val selected = category in selectedCategories
+                    CategoryChip(
+                        text = category,
+                        selected = selected,
+                        onClick = {
+                            selectedCategories = if (selected) {
+                                selectedCategories - category
+                            } else {
+                                selectedCategories + category
+                            }
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(24.dp))
+
             // 图片选择预览区域
             if (selectedImageUri != null) {
                 Box(modifier = Modifier.size(150.dp)) {
@@ -148,5 +192,30 @@ fun PublishPostScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CategoryChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.clickable { onClick() },
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) Color(0xFFB02621) else Color(0xFFFFF1EE),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) Color(0xFFB02621) else Color(0xFFFFD2CB)
+        )
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else Color(0xFFB02621),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+        )
     }
 }

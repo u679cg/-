@@ -71,6 +71,7 @@ class CommunityViewModel : ViewModel() {
     fun publishPost(
         context: Context,
         content: String,
+        categories: List<String>,
         imageUri: Uri?,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
@@ -94,6 +95,7 @@ class CommunityViewModel : ViewModel() {
                 val request = CreatePostRequest(
                     userId = UserSession.currentUser?.id,
                     content = content,
+                    category = categories.joinToString(","),
                     imageUrl = finalImageUrl
                 )
 
