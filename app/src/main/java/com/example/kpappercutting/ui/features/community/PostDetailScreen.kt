@@ -1,19 +1,28 @@
 package com.example.kpappercutting.ui.features.community
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material.icons.outlined.ThumbUpOffAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,8 +31,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -48,6 +63,11 @@ fun PostDetailScreen(
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val density = LocalDensity.current
+    val isKeyboardVisible = WindowInsets.ime.getBottom(density) > 0
+    val isEditing = isKeyboardVisible || commentText.isNotBlank()
     var previewImages by remember { mutableStateOf<List<String>?>(null) }
     var previewStartIndex by remember { mutableIntStateOf(0) }
 
@@ -121,6 +141,8 @@ fun PostDetailScreen(
                             previewImages = urls
                             previewStartIndex = index
                         },
+                        showCommentAction = false,
+                        showLikeAction = false,
                         onLikeClick = { viewModel.toggleLike(postFromState) }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -157,48 +179,120 @@ fun PostDetailScreen(
             }
         }
 
-        // 悬浮在底部的输入框，处于 BoxScope 中，align 才能生效
         Surface(
             modifier = Modifier
-                .align(Alignment.BottomCenter) // 必须在 Box 内部
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .imePadding(),
             shadowElevation = 16.dp,
             color = Color.White
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .navigationBarsPadding(),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .navigationBarsPadding()
             ) {
-                TextField(
-                    value = commentText,
-                    onValueChange = { commentText = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("发表你的评论...", fontSize = 14.sp) },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFF5F5F5),
-                        unfocusedContainerColor = Color(0xFFF5F5F5),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    maxLines = 3
+                val actionGroupWidth = 128.dp
+                val sendButtonWidth = 58.dp
+                val gap = 8.dp
+                val animationSpec = tween<androidx.compose.ui.unit.Dp>(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(
-                    onClick = {
-                        if (commentText.isNotBlank()) {
-                            viewModel.addComment(postFromState.id, commentText) {
-                                commentText = ""
-                                keyboardController?.hide()
+                val inputWidth by animateDpAsState(
+                    targetValue = if (isEditing) maxWidth - sendButtonWidth - gap else maxWidth - actionGroupWidth,
+                    animationSpec = animationSpec,
+                    label = "commentInputWidth"
+                )
+                val sendOffset by animateDpAsState(
+                    targetValue = if (isEditing) inputWidth + gap else maxWidth,
+                    animationSpec = animationSpec,
+                    label = "sendButtonOffset"
+                )
+                val actionOffset by animateDpAsState(
+                    targetValue = if (isEditing) maxWidth + 24.dp else maxWidth - actionGroupWidth,
+                    animationSpec = animationSpec,
+                    label = "detailActionOffset"
+                )
+
+                Box(modifier = Modifier.fillMaxWidth().height(40.dp)) {
+                    BasicTextField(
+                        value = commentText,
+                        onValueChange = { commentText = it },
+                        modifier = Modifier
+                            .width(inputWidth)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(Color(0xFFF5F5F5))
+                            .focusRequester(focusRequester),
+                        textStyle = TextStyle(
+                            color = Color(0xFF333333),
+                            fontSize = 14.sp
+                        ),
+                        singleLine = true,
+                        decorationBox = { innerTextField ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                if (commentText.isBlank()) {
+                                    Text("发表你的评论...", color = Color.Gray, fontSize = 14.sp)
+                                }
+                                innerTextField()
                             }
                         }
-                    },
-                    enabled = commentText.isNotBlank()
-                ) {
-                    Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
+                    )
+
+                    TextButton(
+                        onClick = {
+                            if (commentText.isNotBlank()) {
+                                viewModel.addComment(postFromState.id, commentText) {
+                                    commentText = ""
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                }
+                            }
+                        },
+                        enabled = commentText.isNotBlank(),
+                        modifier = Modifier
+                            .offset(x = sendOffset)
+                            .width(sendButtonWidth)
+                            .height(40.dp)
+                            .graphicsLayer { alpha = if (isEditing) 1f else 0f },
+                        contentPadding = PaddingValues(horizontal = 0.dp)
+                    ) {
+                        Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .offset(x = actionOffset)
+                            .width(actionGroupWidth)
+                            .height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DetailActionButton(
+                            icon = if (postFromState.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
+                            count = postFromState.likeCount.toString(),
+                            tint = if (postFromState.isLiked) Color(0xFFB02621) else Color(0xFF777777),
+                            onClick = { viewModel.toggleLike(postFromState) }
+                        )
+                        DetailActionButton(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            count = postFromState.commentCount.toString(),
+                            onClick = {
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            }
+                        )
+                        DetailActionButton(
+                            icon = Icons.Outlined.Share,
+                            count = "0",
+                            onClick = {}
+                        )
+                    }
                 }
             }
         }
@@ -210,6 +304,30 @@ fun PostDetailScreen(
                 onDismiss = { previewImages = null }
             )
         }
+    }
+}
+
+@Composable
+private fun DetailActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    count: String,
+    tint: Color = Color(0xFF777777),
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .padding(start = 8.dp)
+            .clickable { onClick() },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(3.dp))
+        Text(text = count, color = tint, fontSize = 12.sp)
     }
 }
 
@@ -300,7 +418,6 @@ fun CommentItem(
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -308,6 +425,13 @@ fun CommentItem(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF555555)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = comment.createTime.replace("T", " ").substring(0, 16),
+                    fontSize = 11.sp,
+                    color = Color.Gray,
+                    modifier = Modifier.weight(1f)
                 )
 
                 if (isMine) {
@@ -330,12 +454,6 @@ fun CommentItem(
                 lineHeight = 20.sp
             )
 
-            Text(
-                text = comment.createTime.replace("T", " ").substring(0, 16),
-                fontSize = 11.sp,
-                color = Color.Gray,
-                modifier = Modifier.padding(top = 8.dp)
-            )
         }
     }
 }
