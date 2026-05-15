@@ -111,7 +111,7 @@ class ProfileViewModel : ViewModel() {
         val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
             try {
-                val response = apiService.getUserPosts(userId)
+                val response = apiService.getUserPosts(userId, userId)
                 if (response.isSuccessful) {
                     userPosts = response.body() ?: emptyList()
                 }
@@ -128,7 +128,7 @@ class ProfileViewModel : ViewModel() {
         val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
             try {
-                val response = apiService.getLikedPosts(userId)
+                val response = apiService.getLikedPosts(userId, userId)
                 if (response.isSuccessful) {
                     likedPosts = response.body() ?: emptyList()
                 }

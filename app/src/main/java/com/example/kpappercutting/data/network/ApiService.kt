@@ -71,17 +71,23 @@ interface ApiService {
     suspend fun deletePost(@Path("postId") postId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
 
     @GET("api/posts/all")
-    suspend fun getAllPosts(): Response<List<Post>>
+    suspend fun getAllPosts(@Query("viewerId") viewerId: Long?): Response<List<Post>>
 
     // 【新增】获取个人作品
     @GET("api/posts/user/{userId}")
-    suspend fun getUserPosts(@Path("userId") userId: Long): Response<List<Post>>
+    suspend fun getUserPosts(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Post>>
 
     @POST("api/posts/like")
     suspend fun toggleLike(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
     @GET("api/posts/liked/{userId}")
-    suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
+    suspend fun getLikedPosts(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Post>>
 
     @GET("api/users/{userId}")
     suspend fun getUserProfile(

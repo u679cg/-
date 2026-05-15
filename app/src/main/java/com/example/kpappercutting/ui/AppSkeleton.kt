@@ -246,6 +246,7 @@ fun AppSkeleton() {
                                 },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
+                                resolvePost = communityViewModel::resolvePost,
                                 refreshKey = communityViewModel.dataVersion + relationRefreshKey
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->

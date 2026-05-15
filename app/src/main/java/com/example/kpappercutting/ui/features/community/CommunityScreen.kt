@@ -2,6 +2,7 @@ package com.example.kpappercutting.ui.features.community
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.ambientShadow
@@ -204,8 +207,10 @@ fun PostItemCard(
                 Text(text = formatPostTime(post.createTime), color = Color(0xFF9E9E9E), fontSize = 11.sp)
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(text = post.content, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFF333333))
+            if (post.content.isNotBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(text = post.content, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFF333333))
+            }
 
             val imageUrls = post.fullImageUrls
             if (imageUrls.isNotEmpty()) {
@@ -302,17 +307,23 @@ private fun PostImageGrid(
     onImageClick: ((List<String>, Int) -> Unit)?
 ) {
     val visibleImages = imageUrls.take(9)
+    if (visibleImages.size == 1) {
+        SinglePostImage(
+            imageUrl = visibleImages.first(),
+            imageUrls = visibleImages,
+            onImageClick = onImageClick
+        )
+        return
+    }
+
     val columns = when (visibleImages.size) {
-        1 -> 1
         2, 4 -> 2
         else -> 3
     }
     val itemSize = when (columns) {
-        1 -> 220.dp
         2 -> 112.dp
         else -> 92.dp
     }
-    val itemHeight = if (visibleImages.size == 1) 150.dp else itemSize
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         visibleImages.chunked(columns).forEachIndexed { rowIndex, rowImages ->
@@ -323,7 +334,7 @@ private fun PostImageGrid(
                         model = url,
                         contentDescription = null,
                         modifier = Modifier
-                            .size(width = itemSize, height = itemHeight)
+                            .size(itemSize)
                             .clip(RoundedCornerShape(4.dp))
                             .background(Color(0xFFF3F3F3))
                             .then(
@@ -338,6 +349,47 @@ private fun PostImageGrid(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SinglePostImage(
+    imageUrl: String,
+    imageUrls: List<String>,
+    onImageClick: ((List<String>, Int) -> Unit)?
+) {
+    BoxWithConstraints {
+        val painter = rememberAsyncImagePainter(model = imageUrl)
+        val successState = painter.state as? AsyncImagePainter.State.Success
+        val drawable = successState?.result?.drawable
+        val intrinsicWidth = drawable?.intrinsicWidth?.takeIf { it > 0 } ?: 1
+        val intrinsicHeight = drawable?.intrinsicHeight?.takeIf { it > 0 } ?: 1
+        val aspectRatio = intrinsicWidth.toFloat() / intrinsicHeight.toFloat()
+        val targetHeight = 112.dp * 2 + 4.dp
+        val targetWidth = targetHeight * aspectRatio
+        val displayWidth = targetWidth.coerceAtMost(maxWidth)
+        val displayHeight = if (targetWidth > maxWidth) {
+            maxWidth / aspectRatio
+        } else {
+            targetHeight
+        }
+
+        Image(
+            painter = painter,
+            contentDescription = null,
+            modifier = Modifier
+                .size(width = displayWidth, height = displayHeight)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFFF3F3F3))
+                .then(
+                    if (onImageClick != null) {
+                        Modifier.clickable { onImageClick(imageUrls, 0) }
+                    } else {
+                        Modifier
+                    }
+                ),
+            contentScale = ContentScale.Fit
+        )
     }
 }
 

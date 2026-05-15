@@ -26,6 +26,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 
 class CommunityViewModel : ViewModel() {
     private val apiService = ApiService.create()
@@ -47,7 +48,7 @@ class CommunityViewModel : ViewModel() {
         viewModelScope.launch {
             uiState = uiState.copy(isRefreshing = true)
             try {
-                repository.fetchPosts()?.let { posts ->
+                repository.fetchPosts(UserSession.currentUser?.id)?.let { posts ->
                     val refreshedPostIds = posts.map { it.id }.toSet()
                     uiState = uiState.copy(
                         postList = posts,
@@ -123,28 +124,48 @@ class CommunityViewModel : ViewModel() {
     fun toggleLike(post: Post) {
         val userId = UserSession.currentUser?.id ?: return
         val postId = post.id
+        val currentPost = resolvePost(post)
+        val optimisticPost = currentPost.copy(
+            isLiked = !currentPost.isLiked,
+            likeCount = if (currentPost.isLiked) {
+                (currentPost.likeCount - 1).coerceAtLeast(0)
+            } else {
+                currentPost.likeCount + 1
+            }
+        )
+        applyPostUpdate(postId, optimisticPost)
+
         viewModelScope.launch {
             try {
                 val res = apiService.toggleLike(mapOf("userId" to userId, "postId" to postId))
                 if (res.isSuccessful) {
                     // 本地快速更新 UI 状态，不重新拉取全量数据，体验更好
                     val isNowLiked = res.body()?.get("status") == "liked"
-                    val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: post.likeCount
-                    val updatedPost = resolvePost(post).copy(
+                    val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: optimisticPost.likeCount
+                    val updatedPost = optimisticPost.copy(
                         isLiked = isNowLiked,
                         likeCount = newCount
                     )
 
-                    uiState = uiState.copy(
-                        postList = uiState.postList.map { post ->
-                            if (post.id == postId) updatedPost else post
-                        },
-                        postOverrides = uiState.postOverrides + (postId to updatedPost)
-                    )
-                    dataVersion++
+                    applyPostUpdate(postId, updatedPost)
+                } else {
+                    applyPostUpdate(postId, currentPost)
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) {
+                applyPostUpdate(postId, currentPost)
+                e.printStackTrace()
+            }
         }
+    }
+
+    private fun applyPostUpdate(postId: Long, updatedPost: Post) {
+        uiState = uiState.copy(
+            postList = uiState.postList.map { post ->
+                if (post.id == postId) updatedPost else post
+            },
+            postOverrides = uiState.postOverrides + (postId to updatedPost)
+        )
+        dataVersion++
     }
 
 
@@ -220,7 +241,7 @@ class CommunityViewModel : ViewModel() {
 }
 
 private fun uriToPostImageFile(context: Context, uri: Uri): File {
-    val file = File(context.cacheDir, "temp_post_image_${System.currentTimeMillis()}.jpg")
+    val file = File(context.cacheDir, "temp_post_image_${UUID.randomUUID()}.jpg")
     context.contentResolver.openInputStream(uri)?.use { input ->
         val sourceBitmap = BitmapFactory.decodeStream(input) ?: return@use
         val whiteBackgroundBitmap = Bitmap.createBitmap(

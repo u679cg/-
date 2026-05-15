@@ -62,6 +62,7 @@ fun ProfileScreen(
     onNavigateToFollowList: (FollowListTab) -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onToggleLike: (Post) -> Unit,
+    resolvePost: (Post) -> Post = { it },
     refreshKey: Int
 ) {
     val uiState = viewModel.uiState
@@ -218,7 +219,8 @@ fun ProfileScreen(
             ProfileContentSection(
                 viewModel = viewModel,
                 onNavigateToDetail = onNavigateToDetail,
-                onToggleLike = onToggleLike
+                onToggleLike = onToggleLike,
+                resolvePost = resolvePost
             )
         }
 
@@ -336,7 +338,8 @@ fun ProfileHeaderSection(
 fun ProfileContentSection(
     viewModel: ProfileViewModel,
     onNavigateToDetail: (Post) -> Unit,
-    onToggleLike: (Post) -> Unit
+    onToggleLike: (Post) -> Unit,
+    resolvePost: (Post) -> Post = { it }
 ) {
     val uiState = viewModel.uiState
     val tabs = listOf("作品", "我的喜欢")
@@ -373,10 +376,11 @@ fun ProfileContentSection(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(currentList) { post ->
+                        val resolvedPost = resolvePost(post)
                         PostItemCard(
-                            post = post,
-                            modifier = Modifier.clickable { onNavigateToDetail(post) },
-                            onLikeClick = { onToggleLike(post) }
+                            post = resolvedPost,
+                            modifier = Modifier.clickable { onNavigateToDetail(resolvedPost) },
+                            onLikeClick = { onToggleLike(resolvedPost) }
                         )
                     }
                 }

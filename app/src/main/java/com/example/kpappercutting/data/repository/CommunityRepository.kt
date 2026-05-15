@@ -5,9 +5,9 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 
 class CommunityRepositoryImpl(private val apiService: ApiService) {
-    suspend fun fetchPosts(): List<Post>? {
+    suspend fun fetchPosts(viewerId: Long?): List<Post>? {
         return try {
-            val response = apiService.getAllPosts()
+            val response = apiService.getAllPosts(viewerId)
             if (response.isSuccessful) response.body() else null
         } catch (e: Exception) {
             null

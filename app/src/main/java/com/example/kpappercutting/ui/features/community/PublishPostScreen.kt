@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.example.kpappercutting.data.UserSession
 import java.util.Locale
 
 private val PostCategoryOptions = listOf(
@@ -63,9 +64,8 @@ fun PublishPostScreen(
     fun updateLocationFromDevice() {
         val resolvedLocation = resolveCurrentLocationName(context)
         if (resolvedLocation.isNullOrBlank()) {
-            showLocation = false
-            locationName = ""
-            Toast.makeText(context, "暂时无法获取当前位置", Toast.LENGTH_SHORT).show()
+            locationName = UserSession.currentUser?.region?.takeIf { it.isNotBlank() } ?: "当前位置"
+            Toast.makeText(context, "暂时无法精确定位，将显示当前位置", Toast.LENGTH_SHORT).show()
         } else {
             locationName = resolvedLocation
         }
@@ -85,7 +85,7 @@ fun PublishPostScreen(
         }
     }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val remaining = 9 - selectedImageUris.size
         if (remaining <= 0) {
             Toast.makeText(context, "最多上传9张图片", Toast.LENGTH_SHORT).show()
@@ -109,10 +109,6 @@ fun PublishPostScreen(
                 actions = {
                     Button(
                         onClick = {
-                            if (content.isBlank()) {
-                                Toast.makeText(context, "写点什么吧...", Toast.LENGTH_SHORT).show()
-                                return@Button
-                            }
                             isPublishing = true
                             viewModel.publishPost(
                                 context = context,
@@ -165,7 +161,7 @@ fun PublishPostScreen(
 
             ImagePickerGrid(
                 selectedImageUris = selectedImageUris,
-                onAddClick = { launcher.launch("image/*") },
+                onAddClick = { launcher.launch(arrayOf("image/*")) },
                 onRemove = { uri -> selectedImageUris = selectedImageUris - uri }
             )
 
