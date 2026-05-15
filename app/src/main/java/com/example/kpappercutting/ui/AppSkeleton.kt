@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -188,9 +191,71 @@ fun AppSkeleton() {
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
-                        val enter = if (targetState == Screen.Create) slideInVertically { it / 8 } + fadeIn() else fadeIn()
-                        val exit = if (initialState == Screen.Create) slideOutVertically { it / 8 } + fadeOut() else fadeOut()
-                        enter togetherWith exit
+                        val spaceAnimationSpec = tween<IntOffset>(
+                            durationMillis = 360,
+                            easing = FastOutSlowInEasing
+                        )
+                        val spaceFadeSpec = tween<Float>(
+                            durationMillis = 360,
+                            easing = FastOutSlowInEasing
+                        )
+                        val isCommunityForwardTransition =
+                            (initialState == Screen.Community && targetState == Screen.PostDetail) ||
+                                    (initialState == Screen.Community && targetState == Screen.UserProfile) ||
+                                    (initialState == Screen.PostDetail && targetState == Screen.UserProfile)
+                        val isCommunityBackTransition =
+                            (initialState == Screen.PostDetail && targetState == Screen.Community) ||
+                                    (initialState == Screen.UserProfile && targetState == Screen.Community) ||
+                                    (initialState == Screen.UserProfile && targetState == Screen.PostDetail)
+
+                        val enter = when {
+                            isCommunityForwardTransition -> {
+                                slideInHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    initialOffsetX = { it }
+                                )
+                            }
+                            isCommunityBackTransition -> {
+                                slideInHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    initialOffsetX = { -it / 10 }
+                                ) + scaleIn(
+                                    animationSpec = spaceFadeSpec,
+                                    initialScale = 0.92f
+                                )
+                            }
+                            targetState == Screen.Create -> slideInVertically { it / 8 } + fadeIn()
+                            else -> fadeIn()
+                        }
+                        val exit = when {
+                            isCommunityForwardTransition -> {
+                                slideOutHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    targetOffsetX = { -it / 10 }
+                                ) + scaleOut(
+                                    animationSpec = spaceFadeSpec,
+                                    targetScale = 0.92f
+                                ) + fadeOut(
+                                    animationSpec = spaceFadeSpec,
+                                    targetAlpha = 0.65f
+                                )
+                            }
+                            isCommunityBackTransition -> {
+                                slideOutHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    targetOffsetX = { it }
+                                )
+                            }
+                            initialState == Screen.Create -> slideOutVertically { it / 8 } + fadeOut()
+                            else -> fadeOut()
+                        }
+                        (enter togetherWith exit).apply {
+                            targetContentZIndex = when {
+                                isCommunityForwardTransition -> 1f
+                                isCommunityBackTransition -> -1f
+                                else -> 0f
+                            }
+                        }
                     },
                     label = "screen_transition"
                 ) { screen ->
