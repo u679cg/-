@@ -5,5 +5,8 @@ data class CreatePostRequest(
     val userId: Long?,
     val content: String,
     val category: String,
-    val imageUrl: String?
+    val imageUrl: String?,
+    val imageUrls: String,
+    val showLocation: Boolean,
+    val locationName: String
 )

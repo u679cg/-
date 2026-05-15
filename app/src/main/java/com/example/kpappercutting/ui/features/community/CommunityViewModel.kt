@@ -72,31 +72,37 @@ class CommunityViewModel : ViewModel() {
         context: Context,
         content: String,
         categories: List<String>,
-        imageUri: Uri?,
+        imageUris: List<Uri>,
+        showLocation: Boolean,
+        locationName: String,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
         viewModelScope.launch {
             try {
-                var finalImageUrl: String? = null
+                val uploadedImageUrls = mutableListOf<String>()
 
-                // 1. 如果有图片，先上传图片
-                imageUri?.let {
-                    val file = uriToPostImageFile(context, it)
+                // 1. 如果有图片，逐张上传图片
+                imageUris.take(9).forEach { uri ->
+                    val file = uriToPostImageFile(context, uri)
                     val requestFile = file.asRequestBody("image/*".toMediaTypeOrNull())
                     val body = MultipartBody.Part.createFormData("image", file.name, requestFile)
                     val uploadRes = apiService.uploadPostImage(body)
                     if (uploadRes.isSuccessful) {
-                        finalImageUrl = uploadRes.body()?.get("url")
+                        uploadRes.body()?.get("url")?.let { uploadedImageUrls.add(it) }
                     }
                 }
+                val imageUrls = uploadedImageUrls.joinToString(",")
 
                 // 2. 提交动态数据
                 val request = CreatePostRequest(
                     userId = UserSession.currentUser?.id,
                     content = content,
                     category = categories.joinToString(","),
-                    imageUrl = finalImageUrl
+                    imageUrl = uploadedImageUrls.firstOrNull(),
+                    imageUrls = imageUrls,
+                    showLocation = showLocation && locationName.isNotBlank(),
+                    locationName = if (showLocation) locationName else ""
                 )
 
                 val res = apiService.createPost(request)

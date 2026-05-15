@@ -5,10 +5,13 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
@@ -23,6 +26,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
@@ -43,6 +48,8 @@ fun PostDetailScreen(
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
     val keyboardController = LocalSoftwareKeyboardController.current
+    var previewImages by remember { mutableStateOf<List<String>?>(null) }
+    var previewStartIndex by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(post.id) {
         viewModel.loadComments(post.id)
@@ -110,6 +117,10 @@ fun PostDetailScreen(
                     PostItemCard(
                         post = postFromState,
                         onAuthorClick = onAuthorClick,
+                        onImageClick = { urls, index ->
+                            previewImages = urls
+                            previewStartIndex = index
+                        },
                         onLikeClick = { viewModel.toggleLike(postFromState) }
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -190,6 +201,74 @@ fun PostDetailScreen(
                     Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
                 }
             }
+        }
+
+        previewImages?.let { images ->
+            ImagePreviewDialog(
+                imageUrls = images,
+                initialPage = previewStartIndex,
+                onDismiss = { previewImages = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ImagePreviewDialog(
+    imageUrls: List<String>,
+    initialPage: Int,
+    onDismiss: () -> Unit
+) {
+    val pagerState = rememberPagerState(
+        initialPage = initialPage.coerceIn(0, imageUrls.lastIndex),
+        pageCount = { imageUrls.size }
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                AsyncImage(
+                    model = imageUrls[page],
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp),
+                    contentScale = ContentScale.Fit
+                )
+            }
+
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(12.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.White)
+            }
+
+            Text(
+                text = "${pagerState.currentPage + 1}/${imageUrls.size}",
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 20.dp)
+                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
         }
     }
 }
