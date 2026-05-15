@@ -36,6 +36,7 @@ import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDet
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
+import com.example.kpappercutting.ui.features.home.kepu.KePuViewModel
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
@@ -112,6 +113,7 @@ fun AppSkeleton() {
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
+        val kePuViewModel: KePuViewModel = viewModel() // 初始化
 
         StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile && currentScreen != Screen.UserProfile)
 
@@ -272,7 +274,10 @@ fun AppSkeleton() {
                             }
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
-                            Screen.KePu -> KePuScreen(onBack = ::navigateBack)
+                            Screen.KePu -> KePuScreen(
+                                onBack = ::navigateBack,
+                                viewModel = kePuViewModel // 注入 ViewModel
+                            )
                             Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
