@@ -145,6 +145,8 @@ fun PostItemCard(
     modifier: Modifier = Modifier, // 【新增参数】：支持外部传递 Modifier 以便绑定点击事件
     onAuthorClick: (UserProfile) -> Unit = {},
     onImageClick: ((List<String>, Int) -> Unit)? = null,
+    showCommentAction: Boolean = true,
+    showLikeAction: Boolean = true,
     onLikeClick: () -> Unit = {}
 ) {
     Card(
@@ -262,17 +264,21 @@ fun PostItemCard(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    InteractionButton(
-                        icon = Icons.Outlined.ChatBubbleOutline,
-                        count = post.commentCount.toString()
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    InteractionButton(
-                        icon = if (post.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
-                        count = post.likeCount.toString(),
-                        textColor = if (post.isLiked) Color(0xFFB02621) else Color(0xFF9E9E9E),
-                        onClick = onLikeClick
-                    )
+                    if (showCommentAction) {
+                        InteractionButton(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            count = post.commentCount.toString()
+                        )
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    if (showLikeAction) {
+                        InteractionButton(
+                            icon = if (post.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
+                            count = post.likeCount.toString(),
+                            textColor = if (post.isLiked) Color(0xFFB02621) else Color(0xFF9E9E9E),
+                            onClick = onLikeClick
+                        )
+                    }
                 }
             }
         }
@@ -365,14 +371,16 @@ private fun SinglePostImage(
         val intrinsicWidth = drawable?.intrinsicWidth?.takeIf { it > 0 } ?: 1
         val intrinsicHeight = drawable?.intrinsicHeight?.takeIf { it > 0 } ?: 1
         val aspectRatio = intrinsicWidth.toFloat() / intrinsicHeight.toFloat()
+        val isLongImage = intrinsicHeight.toFloat() / intrinsicWidth.toFloat() > 2.2f
         val targetHeight = 112.dp * 2 + 4.dp
-        val targetWidth = targetHeight * aspectRatio
-        val displayWidth = targetWidth.coerceAtMost(maxWidth)
-        val displayHeight = if (targetWidth > maxWidth) {
-            maxWidth / aspectRatio
+        val screenPreviewRatio = 9f / 16f
+        val targetWidth = if (isLongImage) {
+            targetHeight * screenPreviewRatio
         } else {
-            targetHeight
+            targetHeight * aspectRatio
         }
+        val displayWidth = targetWidth.coerceAtMost(maxWidth)
+        val displayHeight = if (!isLongImage && targetWidth > maxWidth) maxWidth / aspectRatio else targetHeight
 
         Image(
             painter = painter,
@@ -388,7 +396,7 @@ private fun SinglePostImage(
                         Modifier
                     }
                 ),
-            contentScale = ContentScale.Fit
+            contentScale = if (isLongImage) ContentScale.Crop else ContentScale.Fit
         )
     }
 }
