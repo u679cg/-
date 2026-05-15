@@ -35,6 +35,7 @@ import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailSc
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
+import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuViewModel
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
@@ -49,7 +50,7 @@ import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 
 enum class Screen {
-    Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
+    Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
     HistoryDetail, PatternDetail,
     EditProfile,
     Settings,
@@ -113,13 +114,13 @@ fun AppSkeleton() {
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
-        val kePuViewModel: KePuViewModel = viewModel() // 初始化
+        val kePuViewModel: KePuViewModel = viewModel()
 
         StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile && currentScreen != Screen.UserProfile)
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
-                currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
+                currentScreen != Screen.KePu && currentScreen != Screen.KePuCollection && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
                 currentScreen != Screen.EditProfile &&
                 currentScreen != Screen.Settings &&
@@ -248,7 +249,6 @@ fun AppSkeleton() {
                                 },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
-                                resolvePost = communityViewModel::resolvePost,
                                 refreshKey = communityViewModel.dataVersion + relationRefreshKey
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->
@@ -275,8 +275,19 @@ fun AppSkeleton() {
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(
+                                knowledgeList = kePuViewModel.knowledgeList,
+                                isLoading = kePuViewModel.uiState.isLoadingKnowledge,
                                 onBack = ::navigateBack,
-                                viewModel = kePuViewModel // 注入 ViewModel
+                                onNavigateToCollection = {
+                                    kePuViewModel.refreshCollections()
+                                    navigateTo(Screen.KePuCollection)
+                                },
+                                onKnowledgeClick = kePuViewModel::markReadAndCollect
+                            )
+                            Screen.KePuCollection -> KePuCollectionScreen(
+                                knowledgeList = kePuViewModel.knowledgeList,
+                                isLoading = kePuViewModel.uiState.isLoadingCollections,
+                                onBack = ::navigateBack
                             )
                             Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)

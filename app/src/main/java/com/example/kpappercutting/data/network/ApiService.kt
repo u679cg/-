@@ -7,7 +7,7 @@ import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.FollowResponse
-import com.example.kpappercutting.data.model.KnowledgeResponse
+import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -43,13 +43,6 @@ interface ApiService {
     //前端网络层 —— 增加请求定义
     @POST("api/auth/change-password")
     suspend fun changePassword(@Body request: Map<String, String>): Response<Map<String, String>>
-
-
-    @GET("api/knowledge/all")
-    suspend fun getKnowledgeList(@Query("userId") userId: Long): Response<List<KnowledgeResponse>>
-
-    @POST("api/knowledge/read")
-    suspend fun markKnowledgeRead(@Body body: Map<String, Long>): Response<Any>
 
     // 动态图片上传
     @Multipart
@@ -96,6 +89,15 @@ interface ApiService {
         @Path("userId") userId: Long,
         @Query("viewerId") viewerId: Long?
     ): Response<List<Post>>
+
+    @POST("api/knowledge/collections")
+    suspend fun collectKnowledge(@Body body: Map<String, Long>): Response<Map<String, Any>>
+
+    @GET("api/knowledge/collections/{userId}")
+    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<Int>>
+
+    @GET("api/knowledge/items")
+    suspend fun getKnowledgeItems(): Response<List<KnowledgeItem>>
 
     @GET("api/users/{userId}")
     suspend fun getUserProfile(

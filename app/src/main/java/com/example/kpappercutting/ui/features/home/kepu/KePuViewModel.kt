@@ -6,45 +6,91 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.kpappercutting.data.model.KnowledgeResponse
-import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.KnowledgeItem
+import com.example.kpappercutting.data.repository.KnowledgeRepository
 import kotlinx.coroutines.launch
 
-class KePuViewModel : ViewModel() {
-    private val api = ApiService.create()
+data class KePuUiState(
+    val isLoadingKnowledge: Boolean = false,
+    val isLoadingCollections: Boolean = false,
+    val collectError: String? = null
+)
 
-    // 统一使用 KnowledgeResponse，确保与 Screen.kt 对应
-    var knowledgeList = mutableStateListOf<KnowledgeResponse>()
-    var isLoading by mutableStateOf(false)
+class KePuViewModel(
+    private val repository: KnowledgeRepository = KnowledgeRepository()
+) : ViewModel() {
+    val knowledgeList = mutableStateListOf<KnowledgeItem>()
 
-    fun fetchKnowledge(userId: Long) {
+    var uiState by mutableStateOf(KePuUiState())
+        private set
+
+    init {
+        refreshKnowledge()
+    }
+
+    fun refreshKnowledge() {
+        val userId = UserSession.currentUser?.id
         viewModelScope.launch {
-            isLoading = true
-            try {
-                val res = api.getKnowledgeList(userId)
-                if (res.isSuccessful) {
-                    knowledgeList.clear()
-                    knowledgeList.addAll(res.body() ?: emptyList())
+            uiState = uiState.copy(
+                isLoadingKnowledge = true,
+                isLoadingCollections = userId != null,
+                collectError = null
+            )
+
+            val items = repository.fetchKnowledgeItems()
+            val collectedIds = userId?.let { repository.fetchCollectedIds(it) }
+            if (items != null) {
+                val collectedIdSet = collectedIds?.toSet().orEmpty()
+                knowledgeList.clear()
+                knowledgeList.addAll(items.map { it.copy(isRead = it.id in collectedIdSet) })
+                if (userId != null && collectedIds == null) {
+                    uiState = uiState.copy(collectError = "收集列表加载失败")
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                isLoading = false
+            } else {
+                uiState = uiState.copy(collectError = "科普内容加载失败")
+            }
+
+            uiState = uiState.copy(
+                isLoadingKnowledge = false,
+                isLoadingCollections = false
+            )
+        }
+    }
+
+    fun refreshCollections() {
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoadingCollections = true, collectError = null)
+            val collectedIds = repository.fetchCollectedIds(userId)
+            if (collectedIds != null) {
+                applyCollectedIds(collectedIds.toSet())
+            } else {
+                uiState = uiState.copy(collectError = "收集列表加载失败")
+            }
+            uiState = uiState.copy(isLoadingCollections = false)
+        }
+    }
+
+    fun markReadAndCollect(item: KnowledgeItem) {
+        val index = knowledgeList.indexOfFirst { it.id == item.id }
+        if (index >= 0 && !knowledgeList[index].isRead) {
+            knowledgeList[index] = knowledgeList[index].copy(isRead = true)
+        }
+
+        val userId = UserSession.currentUser?.id ?: return
+        viewModelScope.launch {
+            val success = repository.collect(userId, item.id)
+            if (!success) {
+                uiState = uiState.copy(collectError = "收集同步失败")
             }
         }
     }
 
-    fun markRead(userId: Long, kId: Long, index: Int) {
-        viewModelScope.launch {
-            try {
-                // 确保 index 在范围内
-                if (index in knowledgeList.indices) {
-                    knowledgeList[index] = knowledgeList[index].copy(isRead = true)
-                    api.markKnowledgeRead(mapOf("userId" to userId, "knowledgeId" to kId))
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+    private fun applyCollectedIds(collectedIds: Set<Int>) {
+        knowledgeList.indices.forEach { index ->
+            val item = knowledgeList[index]
+            knowledgeList[index] = item.copy(isRead = item.id in collectedIds)
         }
     }
 }
