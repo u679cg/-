@@ -70,6 +70,7 @@ class CommunityViewModel : ViewModel() {
     // 发布动态逻辑
     fun publishPost(
         context: Context,
+        title: String,
         content: String,
         imageUri: Uri?,
         onSuccess: () -> Unit,
@@ -93,6 +94,7 @@ class CommunityViewModel : ViewModel() {
                 // 2. 提交动态数据
                 val request = CreatePostRequest(
                     userId = UserSession.currentUser?.id,
+                    title = title.trim(),
                     content = content,
                     imageUrl = finalImageUrl
                 )

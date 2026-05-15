@@ -29,6 +29,7 @@ fun PublishPostScreen(
     viewModel: CommunityViewModel,
     onBack: () -> Unit
 ) {
+    var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var isPublishing by remember { mutableStateOf(false) }
@@ -48,12 +49,16 @@ fun PublishPostScreen(
                 actions = {
                     Button(
                         onClick = {
+                            if (title.isBlank()) {
+                                Toast.makeText(context, "给作品起个标题吧...", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                             if (content.isBlank()) {
                                 Toast.makeText(context, "写点什么吧...", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
                             isPublishing = true
-                            viewModel.publishPost(context, content, selectedImageUri,
+                            viewModel.publishPost(context, title, content, selectedImageUri,
                                 onSuccess = {
                                     Toast.makeText(context, "发布成功，审核通过后将在动态圈展示！", Toast.LENGTH_SHORT).show()
                                     onBack()
@@ -88,6 +93,23 @@ fun PublishPostScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            OutlinedTextField(
+                value = title,
+                onValueChange = { if (it.length <= 80) title = it },
+                placeholder = { Text("作品标题") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color(0xFFB02621),
+                    unfocusedBorderColor = Color(0xFFEEEEEE),
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Spacer(Modifier.height(12.dp))
+
             // 【修正 2】Material 3 使用 OutlinedTextFieldDefaults.colors
             OutlinedTextField(
                 value = content,

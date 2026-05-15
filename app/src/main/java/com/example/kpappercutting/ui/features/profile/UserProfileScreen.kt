@@ -445,6 +445,7 @@ private fun UserProfileScreenPreview() {
         Post(
             id = 101,
             author = previewUser,
+            title = "莲花云纹窗花",
             content = "新做的一幅窗花，尝试把莲花纹样和云纹组合在一起。",
             imageUrl = null,
             likeCount = 1380,
@@ -456,6 +457,7 @@ private fun UserProfileScreenPreview() {
         Post(
             id = 102,
             author = previewUser,
+            title = "对称折剪练习",
             content = "今天练习了对称折剪，边缘处理比上次顺手很多。",
             imageUrl = null,
             likeCount = 860,

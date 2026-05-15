@@ -180,6 +180,14 @@ fun PostItemCard(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = post.title.ifBlank { post.content.take(18) },
+                fontSize = 17.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF222222)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
             Text(text = post.content, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFF333333))
             if (!post.imageUrl.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
