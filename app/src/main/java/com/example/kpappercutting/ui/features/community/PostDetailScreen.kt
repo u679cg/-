@@ -1,6 +1,8 @@
 package com.example.kpappercutting.ui.features.community
 
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -9,8 +11,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -20,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.outlined.ThumbUpOffAlt
@@ -31,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
@@ -47,6 +53,8 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
+import com.example.kpappercutting.ui.theme.BackgroundCream
+import com.example.kpappercutting.ui.theme.PaperRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,12 +69,14 @@ fun PostDetailScreen(
     var commentText by remember { mutableStateOf("") }
     val comments = viewModel.currentComments
     val currentUserId = UserSession.currentUser?.id
+    val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val isEditing = commentText.isNotBlank()
     var previewImages by remember { mutableStateOf<List<String>?>(null) }
     var previewStartIndex by remember { mutableIntStateOf(0) }
+    var showReportSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(post.id) {
         viewModel.loadComments(post.id)
@@ -102,16 +112,58 @@ fun PostDetailScreen(
                         }
                     },
                     actions = {
-                        if (postFromState.author.id == currentUserId) {
-                            var showMenu by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, "更多") }
-                                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                        var showMenu by remember { mutableStateOf(false) }
+                        val isOwnPost = postFromState.author.id == currentUserId
+                        Box {
+                            IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, "更多") }
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                                containerColor = Color(0xFFFFFBF7),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 8.dp,
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                if (isOwnPost) {
                                     DropdownMenuItem(
-                                        text = { Text("删除动态", color = Color.Red) },
+                                        text = {
+                                            Text(
+                                                "删除动态",
+                                                color = Color(0xFF9D2520),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = null,
+                                                tint = Color(0xFF9D2520)
+                                            )
+                                        },
                                         onClick = {
                                             showMenu = false
                                             viewModel.deletePost(postFromState.id) { onBack() }
+                                        }
+                                    )
+                                } else {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                "举报动态",
+                                                color = Color(0xFF5D4E44),
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Outlined.Flag,
+                                                contentDescription = null,
+                                                tint = PaperRed
+                                            )
+                                        },
+                                        onClick = {
+                                            showMenu = false
+                                            showReportSheet = true
                                         }
                                     )
                                 }
@@ -300,6 +352,178 @@ fun PostDetailScreen(
                 initialPage = previewStartIndex,
                 onDismiss = { previewImages = null }
             )
+        }
+
+        if (showReportSheet) {
+            ReportPostSheet(
+                post = postFromState,
+                onDismissRequest = { showReportSheet = false },
+                onSubmit = { reason, description ->
+                    viewModel.reportPost(
+                        postId = postFromState.id,
+                        reason = reason,
+                        description = description,
+                        onSuccess = {
+                            showReportSheet = false
+                            Toast.makeText(context, "举报已提交，我们会尽快复审", Toast.LENGTH_SHORT).show()
+                        },
+                        onError = { message ->
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ReportPostSheet(
+    post: Post,
+    onDismissRequest: () -> Unit,
+    onSubmit: (reason: String, description: String) -> Unit
+) {
+    val reasons = listOf("垃圾广告", "违法违规", "侵权抄袭", "恶意攻击", "虚假内容", "其他")
+    var selectedReason by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = Color(0xFFFFFBF7),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(42.dp)
+                    .height(5.dp)
+                    .background(Color(0xFFD7D0C9), CircleShape)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = "举报动态",
+                color = Color(0xFF2A211D),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "请选择最符合的原因，平台会结合动态内容进行复审。",
+                color = Color(0xFF7D6E66),
+                fontSize = 13.sp
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = BackgroundCream,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, Color(0xFFE8D9CC))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = post.author.nickname,
+                        color = Color(0xFF5D4E44),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = post.content.ifBlank { "该动态暂无文字内容" },
+                        color = Color(0xFF4D4038),
+                        fontSize = 13.sp,
+                        maxLines = 3
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Text("举报原因", color = Color(0xFF2A211D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                reasons.forEach { reason ->
+                    FilterChip(
+                        selected = selectedReason == reason,
+                        onClick = { selectedReason = reason },
+                        label = { Text(reason) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PaperRed.copy(alpha = 0.12f),
+                            selectedLabelColor = PaperRed,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF5D4E44)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedReason == reason,
+                            borderColor = Color(0xFFE8D9CC),
+                            selectedBorderColor = PaperRed
+                        )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it.take(500) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4,
+                maxLines = 6,
+                placeholder = { Text("补充说明（选填）", color = Color(0xFF9D9188)) },
+                supportingText = { Text("${description.length}/500") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PaperRed,
+                    unfocusedBorderColor = Color(0xFFE1D3C6),
+                    focusedTextColor = Color(0xFF2A211D),
+                    unfocusedTextColor = Color(0xFF2A211D),
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismissRequest,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF5D4E44)),
+                    border = BorderStroke(1.dp, Color(0xFFE1D3C6))
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = { onSubmit(selectedReason, description) },
+                    enabled = selectedReason.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFFE1D3C6),
+                        disabledContentColor = Color(0xFF9D9188)
+                    )
+                ) {
+                    Text("提交举报")
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

@@ -6,6 +6,7 @@ package com.example.kpappercutting.data.network
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.Post
@@ -70,6 +71,9 @@ interface ApiService {
     // 删除动态
     @DELETE("api/posts/{postId}")
     suspend fun deletePost(@Path("postId") postId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
+
+    @POST("api/reports/posts")
+    suspend fun reportPost(@Body request: CreatePostReportRequest): Response<Map<String, Any>>
 
     @GET("api/posts/all")
     suspend fun getAllPosts(@Query("viewerId") viewerId: Long?): Response<List<Post>>
