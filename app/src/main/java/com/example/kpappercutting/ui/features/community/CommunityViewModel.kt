@@ -17,6 +17,7 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.data.repository.CommunityRepositoryImpl
@@ -222,6 +223,39 @@ class CommunityViewModel : ViewModel() {
             if (res.isSuccessful) {
                 refreshPosts()
                 onSuccess()
+            }
+        }
+    }
+
+    fun reportPost(
+        postId: Long,
+        reason: String,
+        description: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val userId = UserSession.currentUser?.id ?: run {
+            onError("请先登录后再举报")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val request = CreatePostReportRequest(
+                    postId = postId,
+                    reporterId = userId,
+                    reason = reason,
+                    description = description
+                )
+                val res = apiService.reportPost(request)
+                if (res.isSuccessful) {
+                    onSuccess()
+                } else {
+                    onError("举报提交失败: ${res.code()}")
+                }
+            } catch (e: Exception) {
+                onError("连接服务器失败，请稍后再试")
+                e.printStackTrace()
             }
         }
     }
