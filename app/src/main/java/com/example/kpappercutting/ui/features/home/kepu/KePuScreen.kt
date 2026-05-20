@@ -89,7 +89,7 @@ fun KePuScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "已点亮${readCount}个剪纸小知识",
+                text = "已收集${readCount}个剪纸小知识",
                 fontSize = 14.sp,
                 color = Color(0xFF777777),
                 modifier = Modifier.padding(bottom = 8.dp)
