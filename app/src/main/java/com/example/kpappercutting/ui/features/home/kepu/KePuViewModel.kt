@@ -14,13 +14,17 @@ import kotlinx.coroutines.launch
 data class KePuUiState(
     val isLoadingKnowledge: Boolean = false,
     val isLoadingCollections: Boolean = false,
+    val totalCount: Int = 0, // 【新增】总知识数
+    val readCount: Int = 0,  // 【新增】已收集数
     val collectError: String? = null
 )
 
 class KePuViewModel(
     private val repository: KnowledgeRepository = KnowledgeRepository()
 ) : ViewModel() {
+    // 【修改点】分离两个列表
     val knowledgeList = mutableStateListOf<KnowledgeItem>()
+    val collectionList = mutableStateListOf<KnowledgeItem>()
 
     var uiState by mutableStateOf(KePuUiState())
         private set
@@ -30,31 +34,23 @@ class KePuViewModel(
     }
 
     fun refreshKnowledge() {
-        val userId = UserSession.currentUser?.id
+        val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
-            uiState = uiState.copy(
-                isLoadingKnowledge = true,
-                isLoadingCollections = userId != null,
-                collectError = null
-            )
+            uiState = uiState.copy(isLoadingKnowledge = true, collectError = null)
 
-            val items = repository.fetchKnowledgeItems()
-            val collectedIds = userId?.let { repository.fetchCollectedIds(it) }
-            if (items != null) {
-                val collectedIdSet = collectedIds?.toSet().orEmpty()
+            val response = repository.fetchHomeKnowledge(userId)
+            if (response != null) {
                 knowledgeList.clear()
-                knowledgeList.addAll(items.map { it.copy(isRead = it.id in collectedIdSet) })
-                if (userId != null && collectedIds == null) {
-                    uiState = uiState.copy(collectError = "收集列表加载失败")
-                }
+                knowledgeList.addAll(response.items)
+                uiState = uiState.copy(
+                    totalCount = response.totalCount,
+                    readCount = response.readCount
+                )
             } else {
                 uiState = uiState.copy(collectError = "科普内容加载失败")
             }
 
-            uiState = uiState.copy(
-                isLoadingKnowledge = false,
-                isLoadingCollections = false
-            )
+            uiState = uiState.copy(isLoadingKnowledge = false)
         }
     }
 
@@ -62,9 +58,10 @@ class KePuViewModel(
         val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
             uiState = uiState.copy(isLoadingCollections = true, collectError = null)
-            val collectedIds = repository.fetchCollectedIds(userId)
-            if (collectedIds != null) {
-                applyCollectedIds(collectedIds.toSet())
+            val items = repository.fetchCollections(userId)
+            if (items != null) {
+                collectionList.clear()
+                collectionList.addAll(items)
             } else {
                 uiState = uiState.copy(collectError = "收集列表加载失败")
             }
@@ -75,7 +72,9 @@ class KePuViewModel(
     fun markReadAndCollect(item: KnowledgeItem) {
         val index = knowledgeList.indexOfFirst { it.id == item.id }
         if (index >= 0 && !knowledgeList[index].isRead) {
+            // 本地立马变灰，并让进度条数字+1
             knowledgeList[index] = knowledgeList[index].copy(isRead = true)
+            uiState = uiState.copy(readCount = uiState.readCount + 1)
         }
 
         val userId = UserSession.currentUser?.id ?: return
@@ -84,13 +83,6 @@ class KePuViewModel(
             if (!success) {
                 uiState = uiState.copy(collectError = "收集同步失败")
             }
-        }
-    }
-
-    private fun applyCollectedIds(collectedIds: Set<Int>) {
-        knowledgeList.indices.forEach { index ->
-            val item = knowledgeList[index]
-            knowledgeList[index] = item.copy(isRead = item.id in collectedIds)
         }
     }
 }

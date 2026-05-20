@@ -34,16 +34,18 @@ import com.example.kpappercutting.ui.noRippleClickable
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KePuScreen(
+    uiState: KePuUiState, // 【新增参数】
     knowledgeList: List<KnowledgeItem>,
     isLoading: Boolean,
     onBack: () -> Unit,
     onNavigateToCollection: () -> Unit,
     onKnowledgeClick: (KnowledgeItem) -> Unit
 ) {
-    var selectedItemId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedItemId by rememberSaveable { mutableStateOf<Long?>(null) } // 改为 Long?
 
-    val readCount = knowledgeList.count { it.isRead }
-    val totalCount = knowledgeList.size
+    // 【修改点】不再本地计算，直接用后端发来的 uiState 数据
+    val readCount = uiState.readCount
+    val totalCount = uiState.totalCount
 
     Scaffold(
         topBar = {
@@ -161,11 +163,12 @@ fun KePuScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KePuCollectionScreen(
-    knowledgeList: List<KnowledgeItem>,
+    collectionList: List<KnowledgeItem>, // 【修改点】参数名变了
     isLoading: Boolean,
     onBack: () -> Unit
 ) {
-    val collectedItems = knowledgeList.filter { it.isRead }
+    // 【修改点】删掉下面这行代码！后端已经把正确的列表发过来了
+    // val collectedItems = knowledgeList.filter { it.isRead }
 
     Scaffold(
         topBar = {
@@ -191,20 +194,12 @@ fun KePuCollectionScreen(
         },
         containerColor = Color(0xFFFCF9F2)
     ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             when {
                 isLoading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = Color(0xFFB02621)
-                    )
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color(0xFFB02621))
                 }
-
-                collectedItems.isEmpty() -> {
+                collectionList.isEmpty() -> { // 【修改点】使用 collectionList
                     Text(
                         text = "还没有收集的小卡",
                         color = Color(0xFF8A7A68),
@@ -212,14 +207,13 @@ fun KePuCollectionScreen(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-
                 else -> {
                     LazyColumn(
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(collectedItems, key = { it.id }) { item ->
+                        items(collectionList, key = { it.id }) { item -> // 【修改点】使用 collectionList
                             KnowledgeCollectionCard(item = item)
                         }
                     }

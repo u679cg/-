@@ -340,20 +340,22 @@ fun AppSkeleton() {
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(
+                                uiState = kePuViewModel.uiState, // 【新增传参】
                                 knowledgeList = kePuViewModel.knowledgeList,
                                 isLoading = kePuViewModel.uiState.isLoadingKnowledge,
                                 onBack = ::navigateBack,
                                 onNavigateToCollection = {
-                                    kePuViewModel.refreshCollections()
+                                    kePuViewModel.refreshCollections() // 跳转前请求收集列表
                                     navigateTo(Screen.KePuCollection)
                                 },
                                 onKnowledgeClick = kePuViewModel::markReadAndCollect
                             )
                             Screen.KePuCollection -> KePuCollectionScreen(
-                                knowledgeList = kePuViewModel.knowledgeList,
+                                collectionList = kePuViewModel.collectionList, // 【修改点】传入独立的收集列表
                                 isLoading = kePuViewModel.uiState.isLoadingCollections,
                                 onBack = ::navigateBack
                             )
+
                             Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }

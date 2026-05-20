@@ -7,6 +7,7 @@ import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.FollowResponse
+import com.example.kpappercutting.data.model.HomeKnowledgeResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
@@ -90,14 +91,19 @@ interface ApiService {
         @Query("viewerId") viewerId: Long?
     ): Response<List<Post>>
 
-    @POST("api/knowledge/collections")
+
+//    科普页相关接口
+    @GET("api/knowledge/home")
+    suspend fun getHomeKnowledge(@Query("userId") userId: Long): Response<HomeKnowledgeResponse>
+
+    @POST("api/knowledge/collect")
     suspend fun collectKnowledge(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
+    // 注意这里返回类型变成了实体列表 Response<List<KnowledgeItem>>
     @GET("api/knowledge/collections/{userId}")
-    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<Int>>
+    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<KnowledgeItem>>
 
-    @GET("api/knowledge/items")
-    suspend fun getKnowledgeItems(): Response<List<KnowledgeItem>>
+
 
     @GET("api/users/{userId}")
     suspend fun getUserProfile(
