@@ -34,23 +34,11 @@ import coil.compose.AsyncImage
 import com.example.kpappercutting.data.UserSession
 import java.util.Locale
 
-private val PostCategoryOptions = listOf(
-    "窗花",
-    "团花",
-    "生肖",
-    "人物",
-    "动物",
-    "植物",
-    "节日",
-    "传统纹样",
-    "AI剪纸",
-    "自由创作"
-)
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PublishPostScreen(
     viewModel: CommunityViewModel,
+    initialChallengeTag: String? = null,
     onBack: () -> Unit
 ) {
     var content by remember { mutableStateOf("") }
@@ -60,6 +48,16 @@ fun PublishPostScreen(
     var locationName by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val categoryOptions = remember(viewModel.uiState.categoryOptions, initialChallengeTag) {
+        (viewModel.uiState.categoryOptions + listOfNotNull(initialChallengeTag?.takeIf { it.isNotBlank() }))
+            .distinct()
+    }
+
+    LaunchedEffect(initialChallengeTag) {
+        val tag = initialChallengeTag?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        selectedCategories = selectedCategories + tag
+        viewModel.refreshPostCategories()
+    }
 
     fun updateLocationFromDevice() {
         val resolvedLocation = resolveCurrentLocationName(context)
@@ -198,7 +196,7 @@ fun PublishPostScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PostCategoryOptions.forEach { category ->
+                categoryOptions.forEach { category ->
                     val selected = category in selectedCategories
                     CategoryChip(
                         text = category,

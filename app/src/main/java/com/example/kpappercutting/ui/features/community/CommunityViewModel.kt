@@ -42,7 +42,26 @@ class CommunityViewModel : ViewModel() {
     // 【新增】：持久化滚动状态。它在 ViewModel 销毁前会一直保留滚动位置
     val listState = LazyListState()
 
-    init { refreshPosts() }
+    init {
+        refreshPostCategories()
+        refreshPosts()
+    }
+
+    fun refreshPostCategories() {
+        viewModelScope.launch {
+            try {
+                val res = apiService.getPostCategories()
+                if (res.isSuccessful) {
+                    val categories = res.body().orEmpty().filter { it.isNotBlank() }
+                    if (categories.isNotEmpty()) {
+                        uiState = uiState.copy(categoryOptions = categories)
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
 
     fun refreshPosts() {
         if (uiState.isRefreshing) return
@@ -301,5 +320,19 @@ data class CommunityUiState(
     val tabs: List<String> = listOf("动态圈", "云市"),
     val postList: List<Post> = emptyList(),
     val postOverrides: Map<Long, Post> = emptyMap(),
+    val categoryOptions: List<String> = DefaultPostCategoryOptions,
     val isRefreshing: Boolean = false
+)
+
+val DefaultPostCategoryOptions = listOf(
+    "窗花",
+    "团花",
+    "生肖",
+    "人物",
+    "动物",
+    "植物",
+    "节日",
+    "传统纹样",
+    "AI剪纸",
+    "自由创作"
 )

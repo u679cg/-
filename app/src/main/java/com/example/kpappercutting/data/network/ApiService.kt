@@ -7,6 +7,7 @@ import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
+import com.example.kpappercutting.data.model.CurrentChallengeResponse
 import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.HomeKnowledgeResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
@@ -94,6 +95,18 @@ interface ApiService {
         @Path("userId") userId: Long,
         @Query("viewerId") viewerId: Long?
     ): Response<List<Post>>
+
+    @GET("api/challenges/current")
+    suspend fun getCurrentChallenge(@Query("userId") userId: Long?): Response<CurrentChallengeResponse>
+
+    @POST("api/challenges/{challengeId}/attempt")
+    suspend fun attemptChallenge(
+        @Path("challengeId") challengeId: Long,
+        @Body body: Map<String, Long>
+    ): Response<CurrentChallengeResponse>
+
+    @GET("api/challenges/post-categories")
+    suspend fun getPostCategories(): Response<List<String>>
 
 
 //    科普页相关接口

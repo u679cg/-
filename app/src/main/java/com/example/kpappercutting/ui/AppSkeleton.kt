@@ -114,6 +114,7 @@ fun AppSkeleton() {
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
+        var pendingChallengeTag by remember { mutableStateOf<String?>(null) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -292,7 +293,14 @@ fun AppSkeleton() {
                                 onAuthorClick = ::navigateToUserProfile
                             )
 
-                            Screen.PublishPost -> PublishPostScreen(viewModel = communityViewModel, onBack = ::navigateBack)
+                            Screen.PublishPost -> PublishPostScreen(
+                                viewModel = communityViewModel,
+                                initialChallengeTag = pendingChallengeTag,
+                                onBack = {
+                                    pendingChallengeTag = null
+                                    navigateBack()
+                                }
+                            )
 
                             // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参
                             Screen.PostDetail -> selectedPost?.let { post ->
@@ -356,7 +364,14 @@ fun AppSkeleton() {
                                 onBack = ::navigateBack
                             )
 
-                            Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
+                            Screen.Challenge -> ChallengeScreen(
+                                onBack = ::navigateBack,
+                                onNavigateToPublish = { challengeTag ->
+                                    pendingChallengeTag = challengeTag
+                                    communityViewModel.refreshPostCategories()
+                                    navigateTo(Screen.PublishPost)
+                                }
+                            )
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, ::navigateBack) }
