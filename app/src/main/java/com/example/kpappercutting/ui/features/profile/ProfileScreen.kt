@@ -75,7 +75,7 @@ fun ProfileScreen(
     // --- 核心尺寸参数 ---
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val toolbarHeight = 56.dp
-    val maxHeaderHeight = 280.dp + statusBarHeight // Header 完全展开的总高度
+    val maxHeaderHeight = 240.dp + statusBarHeight // Header 完全展开的总高度
     val minHeaderHeight = toolbarHeight + statusBarHeight // Header 折叠后的吸顶高度
 
     val maxHeaderHeightPx = with(density) { maxHeaderHeight.toPx() }
