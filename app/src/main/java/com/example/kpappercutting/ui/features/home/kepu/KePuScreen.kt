@@ -2,11 +2,12 @@ package com.example.kpappercutting.ui.features.home.kepu
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,7 +16,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,65 +26,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.noRippleClickable
 
-// 知识卡片的数据模型
-data class KnowledgeItem(
-    val id: Int,
-    val title: String,
-    val content: String,
-    val isRead: Boolean = false // 是否被点击过
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KePuScreen(onBack: () -> Unit) {
-    val initialKnowledgeList = remember {
-        listOf(
-            KnowledgeItem(1, "剪纸指路", "陕北、山西一带，过去窑洞门上贴不同剪纸，外人一看就知道：这家是新婚、生子、祝寿，还是办丧事，相当于古代的“家庭状态公告牌”。", false),
-            KnowledgeItem(2, "生肖信仰", "剪纸中最常见的题材之一是十二生肖。古人相信把生肖剪出来贴在窗户上，能祈求风调雨顺、辟邪消灾。", false),
-            KnowledgeItem(3, "水传剪纸", "有一种罕见的“水传剪纸”，是将剪好的图案放在水面上，利用水的张力让它展开，极具观赏性。", false),
-            KnowledgeItem(4, "非遗传承", "中国剪纸在2009年被联合国教科文组织列入《人类非物质文化遗产代表作名录》。", false),
-            KnowledgeItem(5, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(6, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(7, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(8, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(9, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(10, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(11, "占位知识", "这是科普内容的详细描述...", false),
-            KnowledgeItem(12, "占位知识", "这是科普内容的详细描述...", false)
-        )
-    }
+fun KePuScreen(
+    uiState: KePuUiState, // 【新增参数】
+    knowledgeList: List<KnowledgeItem>,
+    isLoading: Boolean,
+    onBack: () -> Unit,
+    onNavigateToCollection: () -> Unit,
+    onKnowledgeClick: (KnowledgeItem) -> Unit
+) {
+    var selectedItemId by rememberSaveable { mutableStateOf<Long?>(null) } // 改为 Long?
 
-    // 模拟数据：生成 12 个小知识，前几个有真实数据，后面的作为占位
-    // 使用 mutableStateListOf 以便点击时能够触发 UI 更新
-    val knowledgeList = rememberSaveable(
-        saver = listSaver(
-            save = { state -> state.map(KnowledgeItem::isRead) },
-            restore = { readStates ->
-                mutableStateListOf<KnowledgeItem>().apply {
-                    initialKnowledgeList.forEachIndexed { index, item ->
-                        add(item.copy(isRead = readStates.getOrNull(index) as? Boolean ?: false))
-                    }
-                }
-            }
-        )
-    ) {
-        mutableStateListOf<KnowledgeItem>().apply {
-            addAll(initialKnowledgeList)
-        }
-    }
-
-    // 状态：当前正在展示弹窗的知识项（为 null 时不显示弹窗）
-    var selectedItemId by rememberSaveable { mutableStateOf<Int?>(null) }
-    // 状态：是否显示“我的阅览”提示（简易实现）
-    var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
-
-    // 计算已点亮的数量
-    val readCount = knowledgeList.count { it.isRead }
-    val totalCount = knowledgeList.size
+    // 【修改点】不再本地计算，直接用后端发来的 uiState 数据
+    val readCount = uiState.readCount
+    val totalCount = uiState.totalCount
 
     Scaffold(
         topBar = {
@@ -105,15 +66,19 @@ fun KePuScreen(onBack: () -> Unit) {
                     }
                 },
                 actions = {
-                    // 右上角的收藏星星
-                    NoRippleIconButton(onClick = { showHistoryDialog = true }) {
-                        Icon(Icons.Filled.Star, contentDescription = "我的阅览", tint = Color(0xFFFFD54F), modifier = Modifier.size(28.dp))
+                    NoRippleIconButton(onClick = onNavigateToCollection) {
+                        Icon(
+                            Icons.Filled.Star,
+                            contentDescription = "我的收集",
+                            tint = Color(0xFFFFD54F),
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
             )
         },
-        containerColor = Color(0xFFFCF9F2) // 奶油底色
+        containerColor = Color(0xFFFCF9F2)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -123,55 +88,69 @@ fun KePuScreen(onBack: () -> Unit) {
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            // 1. 进度条区域
             Text(
-                text = "已点亮${readCount}个剪纸小知识",
+                text = "已收集${readCount}个剪纸小知识",
                 fontSize = 14.sp,
                 color = Color(0xFF777777),
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            // 自定义圆角双色进度条
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF3E9DD)) // 进度条底色
+                    .background(Color(0xFFF3E9DD))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(if (totalCount > 0) readCount.toFloat() / totalCount else 0f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(Color(0xFFB02621)) // 进度条激活颜色
+                        .background(Color(0xFFB02621))
                 )
             }
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // 2. 小卡网格区域
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                itemsIndexed(knowledgeList) { index, item ->
-                    KnowledgeCard(
-                        item = item,
-                        onClick = {
-                            // 标记为已读，并保存回列表
-                            knowledgeList[index] = item.copy(isRead = true)
-                            // 触发弹窗
-                            selectedItemId = knowledgeList[index].id
+            when {
+                isLoading -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Color(0xFFB02621))
+                    }
+                }
+
+                knowledgeList.isEmpty() -> {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "暂无科普内容",
+                            color = Color(0xFF8A7A68),
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        itemsIndexed(knowledgeList) { _, item ->
+                            KnowledgeCard(
+                                item = item,
+                                onClick = {
+                                    onKnowledgeClick(item)
+                                    selectedItemId = item.id
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
     }
 
-    // 3. 点击小卡的详情弹窗 (利用 Compose 的 Dialog 组件)
     val selectedItem = knowledgeList.firstOrNull { it.id == selectedItemId }
     if (selectedItem != null) {
         KnowledgeDetailDialog(
@@ -179,37 +158,83 @@ fun KePuScreen(onBack: () -> Unit) {
             onDismiss = { selectedItemId = null }
         )
     }
+}
 
-    // 4. 点击星星的“我的阅览”简易弹窗
-    if (showHistoryDialog) {
-        AlertDialog(
-            onDismissRequest = { showHistoryDialog = false },
-            title = { Text("我的阅览") },
-            text = { Text("您今天一共点亮了 ${readCount} 个小知识！\n(第二天将重新刷新)") },
-            confirmButton = {
-                TextButton(onClick = { showHistoryDialog = false }) {
-                    Text("知道了", color = Color(0xFFB02621))
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KePuCollectionScreen(
+    collectionList: List<KnowledgeItem>, // 【修改点】参数名变了
+    isLoading: Boolean,
+    onBack: () -> Unit
+) {
+    // 【修改点】删掉下面这行代码！后端已经把正确的列表发过来了
+    // val collectedItems = knowledgeList.filter { it.isRead }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            "我的收集",
+                            color = Color(0xFFB02621),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
+                        )
+                    }
+                },
+                navigationIcon = {
+                    NoRippleIconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
+                    }
+                },
+                actions = { Spacer(modifier = Modifier.width(48.dp)) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+            )
+        },
+        containerColor = Color(0xFFFCF9F2)
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            when {
+                isLoading -> {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color(0xFFB02621))
                 }
-            },
-            containerColor = Color(0xFFFCF9F2)
-        )
+                collectionList.isEmpty() -> { // 【修改点】使用 collectionList
+                    Text(
+                        text = "还没有收集的小卡",
+                        color = Color(0xFF8A7A68),
+                        fontSize = 16.sp,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+                else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(collectionList, key = { it.id }) { item -> // 【修改点】使用 collectionList
+                            KnowledgeCollectionCard(item = item)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
-// 网格里的小卡组件
 @Composable
 fun KnowledgeCard(
     item: KnowledgeItem,
     onClick: () -> Unit
 ) {
-    // 根据状态决定颜色
     val bgColor = if (item.isRead) Color(0xFFF0EBE1) else Color(0xFFFCF4E6)
-    val borderColor = if (item.isRead) Color.Transparent else Color(0xFFFFE0A3) // 未读有黄边
-    val textColor = if (item.isRead) Color(0xFFAAAAAA) else Color(0xFF8B5A2B) // 未读字深，已读字浅
+    val borderColor = if (item.isRead) Color.Transparent else Color(0xFFFFE0A3)
+    val textColor = if (item.isRead) Color(0xFFAAAAAA) else Color(0xFF8B5A2B)
 
     Surface(
         modifier = Modifier
-            .aspectRatio(0.75f) // 卡片比例
+            .aspectRatio(0.75f)
             .noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         color = bgColor,
@@ -220,12 +245,10 @@ fun KnowledgeCard(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(8.dp)
         ) {
-            // 如果是未读状态，且有标题，展示图案和文字
-            if (!item.isRead && item.title != "占位知识") {
-                // 模拟红色中国结图案
+            if (item.title != "占位知识") {
                 Text(
-                    text = "❀",
-                    color = Color(0xFFB02621),
+                    text = "福",
+                    color = if (item.isRead) Color(0xFFD6C8B8) else Color(0xFFB02621),
                     fontSize = 36.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -233,42 +256,76 @@ fun KnowledgeCard(
                     text = item.title,
                     fontSize = 14.sp,
                     color = textColor,
-                    fontWeight = FontWeight.Medium
-                )
-            } else if (item.isRead && item.title != "占位知识") {
-                // 已读状态，图案和文字变灰暗
-                Text(
-                    text = "❀",
-                    color = Color(0xFFD6C8B8),
-                    fontSize = 36.sp,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Text(
-                    text = item.title,
-                    fontSize = 14.sp,
-                    color = textColor
+                    fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 )
             }
         }
     }
 }
 
-// 科普详情弹窗 (完全还原图2效果：上方是卡片，下方是独立的X按钮)
+@Composable
+private fun KnowledgeCollectionCard(item: KnowledgeItem) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFFFF7EA),
+        border = BorderStroke(1.dp, Color(0xFFFFE0A3)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFF4E6D2),
+                modifier = Modifier.size(56.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "福",
+                        color = Color(0xFFB02621),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    color = Color(0xFF8B2F2B),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = item.content,
+                    color = Color(0xFF5F5144),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    maxLines = 3
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun KnowledgeDetailDialog(
     item: KnowledgeItem,
     onDismiss: () -> Unit
 ) {
-    // Dialog 自动处理背景变暗和拦截点击事件
     Dialog(onDismissRequest = onDismiss) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // 弹窗主内容区
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFFF9F5EC), // 偏黄的温馨底色
+                color = Color(0xFFF9F5EC),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
@@ -279,7 +336,7 @@ fun KnowledgeDetailDialog(
                 ) {
                     Text(
                         text = item.title,
-                        color = Color(0xFFB02621), // 剪纸红
+                        color = Color(0xFFB02621),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(bottom = 24.dp)
@@ -296,7 +353,6 @@ fun KnowledgeDetailDialog(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // 独立的关闭 X 按钮
             Surface(
                 shape = CircleShape,
                 color = Color.White,

@@ -93,7 +93,7 @@ fun UserProfileScreen(
                 userResponse.body()?.let { displayUser = it }
             }
 
-            val response = apiService.getUserPosts(user.id)
+            val response = apiService.getUserPosts(user.id, currentUserId)
             if (response.isSuccessful) {
                 posts = response.body()?.filterPublished()?.map(resolvePost) ?: emptyList()
             }

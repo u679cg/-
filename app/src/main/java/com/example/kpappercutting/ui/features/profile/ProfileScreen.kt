@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -61,6 +62,7 @@ fun ProfileScreen(
     onNavigateToFollowList: (FollowListTab) -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onToggleLike: (Post) -> Unit,
+    resolvePost: (Post) -> Post = { it },
     refreshKey: Int
 ) {
     val uiState = viewModel.uiState
@@ -73,7 +75,7 @@ fun ProfileScreen(
     // --- 核心尺寸参数 ---
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val toolbarHeight = 56.dp
-    val maxHeaderHeight = 280.dp + statusBarHeight // Header 完全展开的总高度
+    val maxHeaderHeight = 240.dp + statusBarHeight // Header 完全展开的总高度
     val minHeaderHeight = toolbarHeight + statusBarHeight // Header 折叠后的吸顶高度
 
     val maxHeaderHeightPx = with(density) { maxHeaderHeight.toPx() }
@@ -217,7 +219,8 @@ fun ProfileScreen(
             ProfileContentSection(
                 viewModel = viewModel,
                 onNavigateToDetail = onNavigateToDetail,
-                onToggleLike = onToggleLike
+                onToggleLike = onToggleLike,
+                resolvePost = resolvePost
             )
         }
 
@@ -282,7 +285,12 @@ fun ProfileHeaderSection(
                 if (uiState.avatarUrl.isNotEmpty()) {
                     AsyncImage(model = uiState.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
-                    Text("🏠", fontSize = 40.sp)
+                    Icon(
+                        imageVector = Icons.Default.Home,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(40.dp)
+                    )
                 }
             }
             Spacer(modifier = Modifier.width(16.dp))
@@ -330,7 +338,8 @@ fun ProfileHeaderSection(
 fun ProfileContentSection(
     viewModel: ProfileViewModel,
     onNavigateToDetail: (Post) -> Unit,
-    onToggleLike: (Post) -> Unit
+    onToggleLike: (Post) -> Unit,
+    resolvePost: (Post) -> Post = { it }
 ) {
     val uiState = viewModel.uiState
     val tabs = listOf("作品", "我的喜欢")
@@ -367,10 +376,11 @@ fun ProfileContentSection(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     items(currentList) { post ->
+                        val resolvedPost = resolvePost(post)
                         PostItemCard(
-                            post = post,
-                            modifier = Modifier.clickable { onNavigateToDetail(post) },
-                            onLikeClick = { onToggleLike(post) }
+                            post = resolvedPost,
+                            modifier = Modifier.clickable { onNavigateToDetail(resolvedPost) },
+                            onLikeClick = { onToggleLike(resolvedPost) }
                         )
                     }
                 }

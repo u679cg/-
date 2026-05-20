@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,7 +38,9 @@ import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailSc
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
+import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
+import com.example.kpappercutting.ui.features.home.kepu.KePuViewModel
 import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
@@ -48,7 +53,7 @@ import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 
 enum class Screen {
-    Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, Challenge,
+    Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
     HistoryDetail, PatternDetail,
     EditProfile,
     Settings,
@@ -112,12 +117,13 @@ fun AppSkeleton() {
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
+        val kePuViewModel: KePuViewModel = viewModel()
 
         StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile && currentScreen != Screen.UserProfile)
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
-                currentScreen != Screen.KePu && currentScreen != Screen.Challenge &&
+                currentScreen != Screen.KePu && currentScreen != Screen.KePuCollection && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
                 currentScreen != Screen.EditProfile &&
                 currentScreen != Screen.Settings &&
@@ -185,9 +191,71 @@ fun AppSkeleton() {
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
-                        val enter = if (targetState == Screen.Create) slideInVertically { it / 8 } + fadeIn() else fadeIn()
-                        val exit = if (initialState == Screen.Create) slideOutVertically { it / 8 } + fadeOut() else fadeOut()
-                        enter togetherWith exit
+                        val spaceAnimationSpec = tween<IntOffset>(
+                            durationMillis = 360,
+                            easing = FastOutSlowInEasing
+                        )
+                        val spaceFadeSpec = tween<Float>(
+                            durationMillis = 360,
+                            easing = FastOutSlowInEasing
+                        )
+                        val isCommunityForwardTransition =
+                            (initialState == Screen.Community && targetState == Screen.PostDetail) ||
+                                    (initialState == Screen.Community && targetState == Screen.UserProfile) ||
+                                    (initialState == Screen.PostDetail && targetState == Screen.UserProfile)
+                        val isCommunityBackTransition =
+                            (initialState == Screen.PostDetail && targetState == Screen.Community) ||
+                                    (initialState == Screen.UserProfile && targetState == Screen.Community) ||
+                                    (initialState == Screen.UserProfile && targetState == Screen.PostDetail)
+
+                        val enter = when {
+                            isCommunityForwardTransition -> {
+                                slideInHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    initialOffsetX = { it }
+                                )
+                            }
+                            isCommunityBackTransition -> {
+                                slideInHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    initialOffsetX = { -it / 10 }
+                                ) + scaleIn(
+                                    animationSpec = spaceFadeSpec,
+                                    initialScale = 0.92f
+                                )
+                            }
+                            targetState == Screen.Create -> slideInVertically { it / 8 } + fadeIn()
+                            else -> fadeIn()
+                        }
+                        val exit = when {
+                            isCommunityForwardTransition -> {
+                                slideOutHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    targetOffsetX = { -it / 10 }
+                                ) + scaleOut(
+                                    animationSpec = spaceFadeSpec,
+                                    targetScale = 0.92f
+                                ) + fadeOut(
+                                    animationSpec = spaceFadeSpec,
+                                    targetAlpha = 0.65f
+                                )
+                            }
+                            isCommunityBackTransition -> {
+                                slideOutHorizontally(
+                                    animationSpec = spaceAnimationSpec,
+                                    targetOffsetX = { it }
+                                )
+                            }
+                            initialState == Screen.Create -> slideOutVertically { it / 8 } + fadeOut()
+                            else -> fadeOut()
+                        }
+                        (enter togetherWith exit).apply {
+                            targetContentZIndex = when {
+                                isCommunityForwardTransition -> 1f
+                                isCommunityBackTransition -> -1f
+                                else -> 0f
+                            }
+                        }
                     },
                     label = "screen_transition"
                 ) { screen ->
@@ -271,7 +339,23 @@ fun AppSkeleton() {
                             }
                             Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
-                            Screen.KePu -> KePuScreen(onBack = ::navigateBack)
+                            Screen.KePu -> KePuScreen(
+                                uiState = kePuViewModel.uiState, // 【新增传参】
+                                knowledgeList = kePuViewModel.knowledgeList,
+                                isLoading = kePuViewModel.uiState.isLoadingKnowledge,
+                                onBack = ::navigateBack,
+                                onNavigateToCollection = {
+                                    kePuViewModel.refreshCollections() // 跳转前请求收集列表
+                                    navigateTo(Screen.KePuCollection)
+                                },
+                                onKnowledgeClick = kePuViewModel::markReadAndCollect
+                            )
+                            Screen.KePuCollection -> KePuCollectionScreen(
+                                collectionList = kePuViewModel.collectionList, // 【修改点】传入独立的收集列表
+                                isLoading = kePuViewModel.uiState.isLoadingCollections,
+                                onBack = ::navigateBack
+                            )
+
                             Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }

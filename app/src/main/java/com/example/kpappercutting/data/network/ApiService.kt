@@ -6,7 +6,10 @@ package com.example.kpappercutting.data.network
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.FollowResponse
+import com.example.kpappercutting.data.model.HomeKnowledgeResponse
+import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -70,18 +73,41 @@ interface ApiService {
     @DELETE("api/posts/{postId}")
     suspend fun deletePost(@Path("postId") postId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
 
+    @POST("api/reports/posts")
+    suspend fun reportPost(@Body request: CreatePostReportRequest): Response<Map<String, Any>>
+
     @GET("api/posts/all")
-    suspend fun getAllPosts(): Response<List<Post>>
+    suspend fun getAllPosts(@Query("viewerId") viewerId: Long?): Response<List<Post>>
 
     // 【新增】获取个人作品
     @GET("api/posts/user/{userId}")
-    suspend fun getUserPosts(@Path("userId") userId: Long): Response<List<Post>>
+    suspend fun getUserPosts(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Post>>
 
     @POST("api/posts/like")
     suspend fun toggleLike(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
     @GET("api/posts/liked/{userId}")
-    suspend fun getLikedPosts(@Path("userId") userId: Long): Response<List<Post>>
+    suspend fun getLikedPosts(
+        @Path("userId") userId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Post>>
+
+
+//    科普页相关接口
+    @GET("api/knowledge/home")
+    suspend fun getHomeKnowledge(@Query("userId") userId: Long): Response<HomeKnowledgeResponse>
+
+    @POST("api/knowledge/collect")
+    suspend fun collectKnowledge(@Body body: Map<String, Long>): Response<Map<String, Any>>
+
+    // 注意这里返回类型变成了实体列表 Response<List<KnowledgeItem>>
+    @GET("api/knowledge/collections/{userId}")
+    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<KnowledgeItem>>
+
+
 
     @GET("api/users/{userId}")
     suspend fun getUserProfile(
