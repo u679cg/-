@@ -62,7 +62,8 @@ fun PostDetailScreen(
     post: Post,
     viewModel: CommunityViewModel,
     onBack: () -> Unit,
-    onAuthorClick: (UserProfile) -> Unit
+    onAuthorClick: (UserProfile) -> Unit,
+    onOpenDraft: (Post) -> Unit = {}
 ) {
     // 实时获取最新状态
     val postFromState = viewModel.resolvePost(post)
@@ -194,6 +195,19 @@ fun PostDetailScreen(
                         showLikeAction = false,
                         onLikeClick = { viewModel.toggleLike(postFromState) }
                     )
+                    if (postFromState.isDraftShare) {
+                        Button(
+                            onClick = { onOpenDraft(postFromState) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("进入创作继续剪刻", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(thickness = 1.dp, color = Color(0xFFEEEEEE))
                     Text(

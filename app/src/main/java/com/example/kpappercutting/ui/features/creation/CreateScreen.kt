@@ -108,7 +108,7 @@ fun CreateScreen(
                 selectedMode = uiState.creationMode,
                 onModeSelected = { onAction(CreateUiAction.SelectCreationMode(it)) },
                 onBack = onBack,
-                onShareClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) }
+                onShareClick = { onMenuAction(CreationMenuAction.PUBLISH_TO_COMMUNITY) }
             )
             TopToolbar(
                 activeTool = uiState.selectedTool,

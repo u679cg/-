@@ -1,11 +1,25 @@
 // 该文件用于承载创作页的状态与业务逻辑，负责处理画布编辑、撤销重做和工具切换。
 package com.example.kpappercutting.ui.features.creation
 
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.CreatePostRequest
+import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
+import com.google.gson.Gson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 private data class ManualCreaseStep(
     val crease: FoldCrease,
@@ -14,6 +28,8 @@ private data class ManualCreaseStep(
 
 class CreateViewModel : ViewModel() {
     val engine = PaperCutEngine()
+    private val apiService = ApiService.create()
+    private val gson = Gson()
     private val creaseToolController = FoldCreaseToolController()
     private val paperGeometryEngine = PaperGeometryEngine()
 
@@ -29,6 +45,7 @@ class CreateViewModel : ViewModel() {
     private var foldInteractionState: FoldInteractionState = FoldInteractionState.Idle
     private var creaseFoldSequence: List<ManualCreaseStep> = emptyList()
     private var appliedCreaseFoldSteps: Int = 0
+    private var activeLocalDraftId: String? = null
 
     var uiState by mutableStateOf(CreateUiState())
         private set
@@ -112,6 +129,7 @@ class CreateViewModel : ViewModel() {
 
     fun resetCanvas() {
         engine.resetAll()
+        activeLocalDraftId = null
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
         crease = null
@@ -144,6 +162,181 @@ class CreateViewModel : ViewModel() {
             customPatterns = customPatterns,
             activePattern = activePattern
         )
+    }
+
+    suspend fun saveLocalDraft(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val draft = engine.exportPersistentDraft()
+                ?: error("当前画布还没有可保存的内容")
+            val previewBase64 = engine.renderSharePreviewBitmap().toPngBase64()
+            val savedDraft = CreationDraftStore.saveDraft(
+                context = context,
+                draft = draft,
+                previewImageBase64 = previewBase64,
+                existingDraftId = activeLocalDraftId
+            )
+            activeLocalDraftId = savedDraft.id
+            Unit
+        }
+    }
+
+    suspend fun loadLocalDraftIfAvailable(context: Context): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (CreateSessionMemoryStore.engineSessionState != null) return@runCatching false
+            val draftId = CreationDraftStore.latestDraftId(context) ?: return@runCatching false
+            val savedDraft = CreationDraftStore.readDraft(context, draftId) ?: return@runCatching false
+            engine.restorePersistentDraft(savedDraft.draft)
+            activeLocalDraftId = savedDraft.id
+            syncSelectionStateAfterDraftRestore()
+            CreateSessionMemoryStore.engineSessionState = null
+            CreateSessionMemoryStore.uiSessionState = null
+            true
+        }
+    }.also {
+        if (it.getOrDefault(false)) {
+            syncUiState()
+            persistSession()
+        }
+    }
+
+    suspend fun loadLocalDraft(context: Context, draftId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val savedDraft = CreationDraftStore.readDraft(context, draftId)
+                ?: error("草稿不存在或已被删除")
+            engine.restorePersistentDraft(savedDraft.draft)
+            activeLocalDraftId = savedDraft.id
+            syncSelectionStateAfterDraftRestore()
+        }
+    }.also {
+        if (it.isSuccess) {
+            CreateSessionMemoryStore.engineSessionState = null
+            CreateSessionMemoryStore.uiSessionState = null
+            syncUiState()
+            persistSession()
+        }
+    }
+
+    suspend fun loadSharedDraft(context: Context, draftUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val resolvedUrl = ApiService.getFullImageUrl(draftUrl) ?: draftUrl
+            val response = apiService.downloadFile(resolvedUrl)
+            if (!response.isSuccessful) {
+                error("草稿下载失败：${response.code()}")
+            }
+            val body = response.body()?.string().orEmpty()
+            val draft = gson.fromJson(body, PersistentCreationDraft::class.java)
+            engine.restorePersistentDraft(draft)
+            val savedDraft = CreationDraftStore.saveDraft(
+                context = context,
+                draft = draft,
+                previewImageBase64 = engine.renderSharePreviewBitmap().toPngBase64(),
+                existingDraftId = null
+            )
+            activeLocalDraftId = savedDraft.id
+            syncSelectionStateAfterDraftRestore()
+            Unit
+        }
+    }.also {
+        if (it.isSuccess) {
+            CreateSessionMemoryStore.engineSessionState = null
+            CreateSessionMemoryStore.uiSessionState = null
+            syncUiState()
+            persistSession()
+        }
+    }
+
+    suspend fun shareResultToCommunity(
+        context: Context,
+        content: String,
+        category: String
+    ): Result<Unit> = shareToCommunity(
+        context = context,
+        content = content,
+        category = category,
+        includeDraft = false
+    )
+
+    suspend fun shareDraftToCommunity(
+        context: Context,
+        content: String,
+        category: String
+    ): Result<Unit> = shareToCommunity(
+        context = context,
+        content = content,
+        category = category,
+        includeDraft = true
+    )
+
+    private suspend fun shareToCommunity(
+        context: Context,
+        content: String,
+        category: String,
+        includeDraft: Boolean
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val userId = UserSession.currentUser?.id ?: error("请先登录后再发布")
+            val previewBitmap = engine.renderSharePreviewBitmap()
+                ?: error("当前没有可分享的剪纸内容")
+            val previewFile = bitmapToTempJpeg(context, previewBitmap)
+            val previewPart = MultipartBody.Part.createFormData(
+                "image",
+                previewFile.name,
+                previewFile.asRequestBody("image/jpeg".toMediaTypeOrNull())
+            )
+            val uploadImageResponse = apiService.uploadPostImage(previewPart)
+            if (!uploadImageResponse.isSuccessful) {
+                error("封面上传失败：${uploadImageResponse.code()}")
+            }
+            val imageUrl = uploadImageResponse.body()?.get("url")
+                ?: error("封面上传失败：服务器没有返回图片地址")
+
+            val draftUrl = if (includeDraft) {
+                val draft = engine.exportPersistentDraft()
+                    ?: error("当前画布还没有可分享的草稿内容")
+                val savedDraft = CreationDraftStore.saveDraft(
+                    context = context,
+                    draft = draft,
+                    previewImageBase64 = previewBitmap.toPngBase64(),
+                    existingDraftId = activeLocalDraftId
+                )
+                activeLocalDraftId = savedDraft.id
+                val draftFile = File(context.cacheDir, "creation_draft_${UUID.randomUUID()}.json").apply {
+                    writeText(gson.toJson(draft))
+                }
+                val draftPart = MultipartBody.Part.createFormData(
+                    "draft",
+                    draftFile.name,
+                    draftFile.asRequestBody("application/json".toMediaTypeOrNull())
+                )
+                val uploadDraftResponse = apiService.uploadPostDraft(draftPart)
+                if (!uploadDraftResponse.isSuccessful) {
+                    error("草稿上传失败：${uploadDraftResponse.code()}")
+                }
+                uploadDraftResponse.body()?.get("url")
+                    ?: error("草稿上传失败：服务器没有返回草稿地址")
+            } else {
+                null
+            }
+
+            val createResponse = apiService.createPost(
+                CreatePostRequest(
+                    userId = userId,
+                    content = content.ifBlank {
+                        if (includeDraft) "分享了一个可继续剪刻的剪纸草稿" else "分享了剪纸作品"
+                    },
+                    category = category,
+                    imageUrl = imageUrl,
+                    imageUrls = imageUrl,
+                    showLocation = false,
+                    locationName = "",
+                    shareType = if (includeDraft) "DRAFT" else "RESULT",
+                    draftUrl = draftUrl
+                )
+            )
+            if (!createResponse.isSuccessful) {
+                error("发布失败：${createResponse.code()}")
+            }
+        }
     }
 
     private fun selectTraditionalFoldTechnique(technique: FoldTechniqueOption) {
@@ -526,5 +719,28 @@ class CreateViewModel : ViewModel() {
     private fun clearCreaseFoldSequence() {
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
+    }
+
+    private fun syncSelectionStateAfterDraftRestore() {
+        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
+        traditionalCanvasModeSelections = emptyMap()
+        activePattern = null
+        crease = null
+        foldInteractionState = if (engine.isManualCreaseFolded()) {
+            FoldInteractionState.Folded
+        } else {
+            FoldInteractionState.Idle
+        }
+        creaseFoldSequence = emptyList()
+        appliedCreaseFoldSteps = 0
+    }
+
+    private fun bitmapToTempJpeg(context: Context, bitmap: Bitmap): File {
+        val file = File(context.cacheDir, "creation_share_${UUID.randomUUID()}.jpg")
+        FileOutputStream(file).use { output ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
+        }
+        return file
     }
 }

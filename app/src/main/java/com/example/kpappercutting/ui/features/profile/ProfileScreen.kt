@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -44,6 +45,8 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
+import com.example.kpappercutting.ui.features.creation.SavedCreationDraftSummary
+import com.example.kpappercutting.ui.features.creation.toBitmapOrNull
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -52,6 +55,9 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,6 +67,7 @@ fun ProfileScreen(
     onNavigateToSettings: () -> Unit,
     onNavigateToFollowList: (FollowListTab) -> Unit,
     onNavigateToDetail: (Post) -> Unit,
+    onOpenLocalDraft: (String) -> Unit,
     onToggleLike: (Post) -> Unit,
     resolvePost: (Post) -> Post = { it },
     refreshKey: Int
@@ -151,6 +158,11 @@ fun ProfileScreen(
 
     LaunchedEffect(refreshKey) {
         viewModel.refreshState()
+        viewModel.refreshDrafts(context)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshDrafts(context)
     }
 
     Box(
@@ -219,6 +231,8 @@ fun ProfileScreen(
             ProfileContentSection(
                 viewModel = viewModel,
                 onNavigateToDetail = onNavigateToDetail,
+                onOpenLocalDraft = onOpenLocalDraft,
+                onDeleteDraft = { draftId -> viewModel.deleteDraft(context, draftId) },
                 onToggleLike = onToggleLike,
                 resolvePost = resolvePost
             )
@@ -338,11 +352,13 @@ fun ProfileHeaderSection(
 fun ProfileContentSection(
     viewModel: ProfileViewModel,
     onNavigateToDetail: (Post) -> Unit,
+    onOpenLocalDraft: (String) -> Unit,
+    onDeleteDraft: (String) -> Unit,
     onToggleLike: (Post) -> Unit,
     resolvePost: (Post) -> Post = { it }
 ) {
     val uiState = viewModel.uiState
-    val tabs = listOf("作品", "我的喜欢")
+    val tabs = listOf("草稿", "作品", "我的喜欢")
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(
             selectedTabIndex = uiState.selectedTabIndex,
@@ -365,28 +381,138 @@ fun ProfileContentSection(
             }
         }
         Box(modifier = Modifier.fillMaxSize()) {
-            val currentList = if (uiState.selectedTabIndex == 0) viewModel.userPosts else viewModel.likedPosts
-            if (currentList.isEmpty()) {
-                Text("暂无数据", modifier = Modifier.align(Alignment.Center).padding(top = 100.dp), color = Color.Gray)
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    // 底部内边距留出底部导航栏的空间
-                    contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp, top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    items(currentList) { post ->
-                        val resolvedPost = resolvePost(post)
-                        PostItemCard(
-                            post = resolvedPost,
-                            modifier = Modifier.clickable { onNavigateToDetail(resolvedPost) },
-                            onLikeClick = { onToggleLike(resolvedPost) }
-                        )
+            when (uiState.selectedTabIndex) {
+                0 -> DraftList(
+                    drafts = viewModel.drafts,
+                    onOpenLocalDraft = onOpenLocalDraft,
+                    onDeleteDraft = onDeleteDraft
+                )
+                else -> {
+                    val currentList = if (uiState.selectedTabIndex == 1) viewModel.userPosts else viewModel.likedPosts
+                    if (currentList.isEmpty()) {
+                        Text("暂无数据", modifier = Modifier.align(Alignment.Center).padding(top = 100.dp), color = Color.Gray)
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            // 底部内边距留出底部导航栏的空间
+                            contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp, top = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            items(currentList) { post ->
+                                val resolvedPost = resolvePost(post)
+                                PostItemCard(
+                                    post = resolvedPost,
+                                    modifier = Modifier.clickable { onNavigateToDetail(resolvedPost) },
+                                    onLikeClick = { onToggleLike(resolvedPost) }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DraftList(
+    drafts: List<SavedCreationDraftSummary>,
+    onOpenLocalDraft: (String) -> Unit,
+    onDeleteDraft: (String) -> Unit
+) {
+    if (drafts.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("暂无草稿", color = Color.Gray)
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        items(drafts, key = { it.id }) { draft ->
+            DraftItemCard(
+                draft = draft,
+                onOpen = { onOpenLocalDraft(draft.id) },
+                onDelete = { onDeleteDraft(draft.id) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun DraftItemCard(
+    draft: SavedCreationDraftSummary,
+    onOpen: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val previewBitmap = remember(draft.previewImageBase64) {
+        draft.previewImageBase64.toBitmapOrNull()
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(14.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpen() }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFF4ECE4)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (previewBitmap != null) {
+                    AsyncImage(
+                        model = previewBitmap,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text("草稿", color = Color(0xFFB02621), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = draft.title,
+                    color = Color(0xFF3E3028),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "更新于 ${formatDraftTime(draft.updatedAtMillis)}",
+                    color = Color(0xFF8F8178),
+                    fontSize = 12.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "继续剪刻",
+                    color = Color(0xFFB02621),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = "删除草稿", tint = Color(0xFF9D2520))
+            }
+        }
+    }
+}
+
+private fun formatDraftTime(timestamp: Long): String {
+    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
 }
 
 @Composable

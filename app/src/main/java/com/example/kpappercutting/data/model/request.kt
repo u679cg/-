@@ -8,5 +8,7 @@ data class CreatePostRequest(
     val imageUrl: String?,
     val imageUrls: String,
     val showLocation: Boolean,
-    val locationName: String
+    val locationName: String,
+    val shareType: String = "RESULT",
+    val draftUrl: String? = null
 )

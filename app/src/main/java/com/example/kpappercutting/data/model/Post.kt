@@ -16,7 +16,9 @@ data class Post(
     val createTime: String,
     val isLiked: Boolean = false,
     // --- 新增字段，对应后端的 status ---
-    val status: Int = 0
+    val status: Int = 0,
+    val shareType: String = "RESULT",
+    val draftUrl: String? = null
 ){
     // 【新增这一个扩展属性】
     val fullImageUrl: String?
@@ -33,4 +35,10 @@ data class Post(
 
             return paths.mapNotNull { ApiService.getFullImageUrl(it) }
         }
+
+    val fullDraftUrl: String?
+        get() = ApiService.getFullImageUrl(draftUrl)
+
+    val isDraftShare: Boolean
+        get() = shareType.equals("DRAFT", ignoreCase = true) && !draftUrl.isNullOrBlank()
 }

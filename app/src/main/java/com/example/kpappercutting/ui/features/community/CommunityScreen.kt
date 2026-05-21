@@ -1,5 +1,6 @@
 package com.example.kpappercutting.ui.features.community
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
@@ -46,6 +47,7 @@ fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
     onNavigateToPublish: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
+    onOpenDraft: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit
 ) {
     val uiState = viewModel.uiState
@@ -90,6 +92,7 @@ fun CommunityScreen(
                             posts = uiState.postList,
                             viewModel = viewModel,
                             onNavigateToDetail = onNavigateToDetail,
+                            onOpenDraft = onOpenDraft,
                             onAuthorClick = onAuthorClick,
                             scrollState = viewModel.listState // 传递状态，滚动状态保留
                         )
@@ -116,6 +119,7 @@ fun TrendsList(
     posts: List<Post>,
     viewModel: CommunityViewModel,
     onNavigateToDetail: (Post) -> Unit, // 【新增参数】
+    onOpenDraft: (Post) -> Unit,
     onAuthorClick: (UserProfile) -> Unit,
     scrollState: LazyListState // 【新增参数】滚动状态保留
 ) {
@@ -129,7 +133,13 @@ fun TrendsList(
             // 【修改点】：为卡片绑定点击跳转逻辑，传递 Modifier.clickable,
             PostItemCard(
                 post = post,
-                modifier = Modifier.clickable { onNavigateToDetail(post) },
+                modifier = Modifier.clickable {
+                    if (post.isDraftShare) {
+                        onOpenDraft(post)
+                    } else {
+                        onNavigateToDetail(post)
+                    }
+                },
                 onAuthorClick = onAuthorClick,
                 onLikeClick = { viewModel.toggleLike(post) }
             )
@@ -212,6 +222,23 @@ fun PostItemCard(
             if (post.content.isNotBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(text = post.content, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFF333333))
+            }
+
+            if (post.isDraftShare) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = Color(0xFFFFF1EE),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, Color(0xFFFFD2CB))
+                ) {
+                    Text(
+                        text = "可剪刻草稿 · 点击进入创作",
+                        color = Color(0xFFB02621),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
             }
 
             val imageUrls = post.fullImageUrls

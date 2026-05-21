@@ -1,11 +1,14 @@
 package com.example.kpappercutting.ui.features.profile
 
+import android.content.Context
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.ui.features.creation.CreationDraftStore
+import com.example.kpappercutting.ui.features.creation.SavedCreationDraftSummary
 import kotlinx.coroutines.launch
 
 class ProfileViewModel : ViewModel() {
@@ -21,7 +24,10 @@ class ProfileViewModel : ViewModel() {
     var likedPosts by mutableStateOf<List<Post>>(emptyList())
         private set
 
-    // 3. 当前选中的 Tab 索引 (0: 作品, 1: 我的喜欢)
+    var drafts by mutableStateOf<List<SavedCreationDraftSummary>>(emptyList())
+        private set
+
+    // 3. 当前选中的 Tab 索引 (0: 草稿, 1: 作品, 2: 我的喜欢)
     var selectedTabIndex by mutableStateOf(0)
         private set
 
@@ -71,6 +77,10 @@ class ProfileViewModel : ViewModel() {
         loadLikedPosts()
     }
 
+    fun refreshDrafts(context: Context) {
+        drafts = CreationDraftStore.listDrafts(context)
+    }
+
     /**
      * 获取当前登录用户的最新统计信息，保证个人主页获赞/关注/粉丝不是登录缓存里的旧值。
      */
@@ -97,10 +107,16 @@ class ProfileViewModel : ViewModel() {
     fun selectTab(index: Int) {
         selectedTabIndex = index
         // 切换时按需重新加载，保证数据的实时性
-        if (index == 0) {
+        if (index == 1) {
             loadUserWorks()
-        } else if (index == 1) {
+        } else if (index == 2) {
             loadLikedPosts()
+        }
+    }
+
+    fun deleteDraft(context: Context, draftId: String) {
+        if (CreationDraftStore.deleteDraft(context, draftId)) {
+            refreshDrafts(context)
         }
     }
 

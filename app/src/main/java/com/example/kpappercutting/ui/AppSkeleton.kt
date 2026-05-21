@@ -115,6 +115,8 @@ fun AppSkeleton() {
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var pendingChallengeTag by remember { mutableStateOf<String?>(null) }
+        var pendingSharedDraftUrl by remember { mutableStateOf<String?>(null) }
+        var pendingLocalDraftId by remember { mutableStateOf<String?>(null) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -283,13 +285,24 @@ fun AppSkeleton() {
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
                                 onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
                             )
-                            Screen.Create -> CreateRoute(onBack = ::navigateBack)
+                            Screen.Create -> CreateRoute(
+                                onBack = ::navigateBack,
+                                initialDraftUrl = pendingSharedDraftUrl,
+                                initialLocalDraftId = pendingLocalDraftId,
+                                onSharedDraftConsumed = { pendingSharedDraftUrl = null },
+                                onLocalDraftConsumed = { pendingLocalDraftId = null },
+                                onCommunityPostCreated = { communityViewModel.refreshPosts() }
+                            )
 
                             // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
                             Screen.Community -> CommunityScreen(
                                 viewModel = communityViewModel,// 这里保证了使用的是同一个存有 scrollState 的实例
                                 onNavigateToPublish = { navigateTo(Screen.PublishPost) },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onOpenDraft = { post ->
+                                    pendingSharedDraftUrl = post.draftUrl
+                                    navigateTo(Screen.Create)
+                                },
                                 onAuthorClick = ::navigateToUserProfile
                             )
 
@@ -308,7 +321,11 @@ fun AppSkeleton() {
                                     post = post,
                                     viewModel = communityViewModel,
                                     onBack = ::navigateBack,
-                                    onAuthorClick = ::navigateToUserProfile
+                                    onAuthorClick = ::navigateToUserProfile,
+                                    onOpenDraft = { draftPost ->
+                                        pendingSharedDraftUrl = draftPost.draftUrl
+                                        navigateTo(Screen.Create)
+                                    }
                                 )
                             }
 
@@ -321,6 +338,10 @@ fun AppSkeleton() {
                                     }
                                 },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onOpenLocalDraft = { draftId ->
+                                    pendingLocalDraftId = draftId
+                                    navigateTo(Screen.Create)
+                                },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
                                 refreshKey = communityViewModel.dataVersion + relationRefreshKey
                             )

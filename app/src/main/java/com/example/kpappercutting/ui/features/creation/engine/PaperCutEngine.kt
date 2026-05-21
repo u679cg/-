@@ -28,8 +28,14 @@ import com.example.kpappercutting.ui.features.creation.FoldDirection
 import com.example.kpappercutting.ui.features.creation.FoldMode
 import com.example.kpappercutting.ui.features.creation.FoldType
 import com.example.kpappercutting.ui.features.creation.PaperCanvasSnapshot
+import com.example.kpappercutting.ui.features.creation.PersistentCreationDraft
+import com.example.kpappercutting.ui.features.creation.PersistentFoldCrease
+import com.example.kpappercutting.ui.features.creation.PersistentManualCreaseFoldRecord
+import com.example.kpappercutting.ui.features.creation.PersistentPath
 import com.example.kpappercutting.ui.features.creation.PreviewBoundsStrategy
 import com.example.kpappercutting.ui.features.creation.spec
+import com.example.kpappercutting.ui.features.creation.toBitmapOrNull
+import com.example.kpappercutting.ui.features.creation.toPngBase64
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -637,6 +643,111 @@ class PaperCutEngine {
         val outputCanvas = Canvas(output)
         render(outputCanvas)
         return output
+    }
+
+    fun renderSharePreviewBitmap(): Bitmap? {
+        return getExpandedBitmap() ?: getBitmap() ?: getDisplayBitmap()
+    }
+
+    fun exportPersistentDraft(): PersistentCreationDraft? {
+        if (canvasWidth <= 0 || canvasHeight <= 0 || mainPath.isEmpty) return null
+        return PersistentCreationDraft(
+            canvasWidth = canvasWidth,
+            canvasHeight = canvasHeight,
+            selectedShape = selectedShape,
+            selectedTool = selectedTool,
+            selectedEraserSize = selectedEraserSize,
+            selectedPaperColor = selectedPaperColor,
+            foldMode = foldMode,
+            selectedCanvasMode = currentCanvasSpec.canvasMode,
+            isFolded = isFolded,
+            mainPath = PersistentPath.from(mainPath) ?: PersistentPath(),
+            sketchBitmapPngBase64 = sketchBitmap.toPngBase64(),
+            preFoldPaperPath = PersistentPath.from(preFoldPaperPath),
+            preFoldSketchBitmapPngBase64 = preFoldSketchBitmap.toPngBase64(),
+            foldedBasePath = PersistentPath.from(foldedBasePath),
+            foldedBaseSketchBitmapPngBase64 = foldedBaseSketchBitmap.toPngBase64(),
+            manualFoldedPath = PersistentPath.from(manualFoldedPath),
+            manualUnfoldedPath = PersistentPath.from(manualUnfoldedPath),
+            manualUnfoldedSketchBitmapPngBase64 = manualUnfoldedSketchBitmap.toPngBase64(),
+            manualCrease = manualCrease?.let(PersistentFoldCrease::from),
+            manualFoldedCompositeBitmapPngBase64 = manualFoldedCompositeBitmap.toPngBase64(),
+            manualFoldStack = manualFoldStack.map { record ->
+                PersistentManualCreaseFoldRecord(
+                    foldedPath = PersistentPath.from(record.foldedPath) ?: PersistentPath(),
+                    unfoldedPath = PersistentPath.from(record.unfoldedPath) ?: PersistentPath(),
+                    unfoldedSketchBitmapPngBase64 = record.unfoldedSketchBitmap.toPngBase64(),
+                    crease = PersistentFoldCrease.from(record.crease),
+                    direction = record.direction,
+                    foldedCompositeBitmapPngBase64 = record.foldedCompositeBitmap.toPngBase64()
+                )
+            },
+            manualFoldActiveCount = manualFoldActiveCount
+        )
+    }
+
+    fun restorePersistentDraft(draft: PersistentCreationDraft) {
+        canvasWidth = draft.canvasWidth
+        canvasHeight = draft.canvasHeight
+        if (canvasWidth <= 0 || canvasHeight <= 0) return
+
+        centerX = canvasWidth / 2f
+        centerY = canvasHeight / 2f
+        radius = minOf(canvasWidth, canvasHeight) / 2f * 0.85f
+        paperBounds.set(centerX - radius, centerY - radius, centerX + radius, centerY + radius)
+        paperRegion = Region(0, 0, canvasWidth, canvasHeight)
+
+        selectedShape = draft.selectedShape
+        selectedTool = draft.selectedTool
+        selectedEraserSize = draft.selectedEraserSize
+        selectedPaperColor = draft.selectedPaperColor
+        foldMode = draft.foldMode
+        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+            foldMode = draft.foldMode,
+            canvasMode = draft.selectedCanvasMode
+        )
+        isFolded = draft.isFolded
+        applyPaperColor(selectedPaperColor)
+        eraserPaint.strokeWidth = selectedEraserSize.strokeWidth
+        eraserPreviewPaint.strokeWidth = selectedEraserSize.previewWidth
+
+        mainPath = draft.mainPath.toPath()
+        sketchBitmap = draft.sketchBitmapPngBase64.toBitmapOrNull()
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        sketchCanvas = Canvas(sketchBitmap!!)
+        preFoldPaperPath = draft.preFoldPaperPath?.toPath()
+        preFoldSketchBitmap = draft.preFoldSketchBitmapPngBase64.toBitmapOrNull()
+        foldedBasePath = draft.foldedBasePath?.toPath()
+        foldedBaseSketchBitmap = draft.foldedBaseSketchBitmapPngBase64.toBitmapOrNull()
+        manualFoldedPath = draft.manualFoldedPath?.toPath()
+        manualUnfoldedPath = draft.manualUnfoldedPath?.toPath()
+        manualUnfoldedSketchBitmap = draft.manualUnfoldedSketchBitmapPngBase64.toBitmapOrNull()
+        manualCrease = draft.manualCrease?.toFoldCrease()
+        manualFoldedCompositeBitmap = draft.manualFoldedCompositeBitmapPngBase64.toBitmapOrNull()
+        manualFoldStack = draft.manualFoldStack.map { record ->
+            ManualCreaseFoldRecord(
+                foldedPath = record.foldedPath.toPath(),
+                unfoldedPath = record.unfoldedPath.toPath(),
+                unfoldedSketchBitmap = record.unfoldedSketchBitmapPngBase64.toBitmapOrNull(),
+                crease = record.crease.toFoldCrease(),
+                direction = record.direction,
+                foldedCompositeBitmap = record.foldedCompositeBitmapPngBase64.toBitmapOrNull()
+            )
+        }.toMutableList()
+        manualFoldActiveCount = draft.manualFoldActiveCount.coerceIn(0, manualFoldStack.size)
+        syncManualFoldTopFields()
+
+        drawingPath.reset()
+        strokeActive = false
+        strokePendingEntry = false
+        resetTransform()
+        updatePaperRegion()
+        clipSketchToPaper()
+        undoStack.clear()
+        redoStack.clear()
+        saveSnapshot()
+        invalidateDisplayMatrices(baseMatrixChanged = true)
+        bumpRenderVersion()
     }
 
     fun selectFoldMode(mode: FoldMode) {

@@ -6,6 +6,26 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +37,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -32,10 +56,24 @@ private enum class CreateSubRoute {
     AI_PORTRAIT
 }
 
+private enum class CreatePublishType(
+    val title: String,
+    val successMessage: String
+) {
+    RESULT(title = "分享结果图", successMessage = "结果图已提交，审核通过后将在动态圈展示"),
+    DRAFT(title = "分享草稿", successMessage = "草稿已提交，审核通过后其他人可继续剪刻")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateRoute(
     onBack: () -> Unit = {},
     onMenuAction: (CreationMenuAction) -> Unit = {},
+    initialDraftUrl: String? = null,
+    initialLocalDraftId: String? = null,
+    onSharedDraftConsumed: () -> Unit = {},
+    onLocalDraftConsumed: () -> Unit = {},
+    onCommunityPostCreated: () -> Unit = {},
     viewModel: CreateViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -60,6 +98,9 @@ fun CreateRoute(
     }
     var portraitStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var isPortraitProcessing by rememberSaveable { mutableStateOf(false) }
+    var isShareSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var publishType by rememberSaveable { mutableStateOf<CreatePublishType?>(null) }
+    var isPublishing by rememberSaveable { mutableStateOf(false) }
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
@@ -117,6 +158,54 @@ fun CreateRoute(
             }
     }
 
+    LaunchedEffect(context, initialDraftUrl, initialLocalDraftId) {
+        if (!initialDraftUrl.isNullOrBlank() || !initialLocalDraftId.isNullOrBlank()) {
+            return@LaunchedEffect
+        }
+        val loaded = viewModel.loadLocalDraftIfAvailable(context).getOrDefault(false)
+        if (loaded) {
+            Toast.makeText(context, "已恢复上次保存的草稿", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(initialLocalDraftId) {
+        val draftId = initialLocalDraftId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val result = viewModel.loadLocalDraft(context, draftId)
+        result.fold(
+            onSuccess = {
+                Toast.makeText(context, "草稿已载入，可以继续剪刻", Toast.LENGTH_SHORT).show()
+                onLocalDraftConsumed()
+            },
+            onFailure = { throwable ->
+                Toast.makeText(
+                    context,
+                    throwable.message ?: "草稿载入失败",
+                    Toast.LENGTH_SHORT
+                ).show()
+                onLocalDraftConsumed()
+            }
+        )
+    }
+
+    LaunchedEffect(initialDraftUrl) {
+        val url = initialDraftUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val result = viewModel.loadSharedDraft(context, url)
+        result.fold(
+            onSuccess = {
+                Toast.makeText(context, "草稿已载入，可以继续剪刻", Toast.LENGTH_SHORT).show()
+                onSharedDraftConsumed()
+            },
+            onFailure = { throwable ->
+                Toast.makeText(
+                    context,
+                    throwable.message ?: "草稿载入失败",
+                    Toast.LENGTH_SHORT
+                ).show()
+                onSharedDraftConsumed()
+            }
+        )
+    }
+
     DisposableEffect(
         currentSubRoute,
         isPatternSheetVisible,
@@ -157,6 +246,17 @@ fun CreateRoute(
                 onMenuAction = { action ->
                     if (action == CreationMenuAction.INITIALIZE_CANVAS) {
                         viewModel.resetCanvas()
+                    } else if (action == CreationMenuAction.SAVE_DRAFT) {
+                        coroutineScope.launch {
+                            val result = viewModel.saveLocalDraft(context)
+                            Toast.makeText(
+                                context,
+                                result.exceptionOrNull()?.message ?: "草稿已保存",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else if (action == CreationMenuAction.PUBLISH_TO_COMMUNITY) {
+                        isShareSheetVisible = true
                     } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
                         coroutineScope.launch {
                             val exportResult = withContext(Dispatchers.IO) {
@@ -283,6 +383,191 @@ fun CreateRoute(
                     }
                 }
             )
+        }
+    }
+
+    if (isShareSheetVisible) {
+        CreateShareSheet(
+            onDismissRequest = { isShareSheetVisible = false },
+            onSaveDraft = {
+                isShareSheetVisible = false
+                coroutineScope.launch {
+                    val result = viewModel.saveLocalDraft(context)
+                    Toast.makeText(
+                        context,
+                        result.exceptionOrNull()?.message ?: "草稿已保存",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onShareDraft = {
+                isShareSheetVisible = false
+                publishType = CreatePublishType.DRAFT
+            },
+            onShareResult = {
+                isShareSheetVisible = false
+                publishType = CreatePublishType.RESULT
+            },
+            onExportGallery = {
+                isShareSheetVisible = false
+                coroutineScope.launch {
+                    val exportResult = withContext(Dispatchers.IO) {
+                        val bitmap = viewModel.engine.getExpandedBitmap()
+                            ?: return@withContext Result.failure<String>(
+                                IllegalStateException("当前没有可导出的图形")
+                            )
+                        GalleryExporter.exportBitmapToGallery(
+                            context = context,
+                            bitmap = bitmap,
+                            displayNamePrefix = "kpappercutting"
+                        )
+                    }
+                    Toast.makeText(
+                        context,
+                        exportResult.exceptionOrNull()?.message ?: "已导出到相册：${exportResult.getOrNull()}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        )
+    }
+
+    publishType?.let { type ->
+        CreatePublishSheet(
+            type = type,
+            defaultCategory = if (viewModel.uiState.creationMode == CreationMode.TRADITIONAL) {
+                "传统纹样"
+            } else {
+                "自由创作"
+            },
+            isPublishing = isPublishing,
+            onDismissRequest = {
+                if (!isPublishing) {
+                    publishType = null
+                }
+            },
+            onPublish = { content, category ->
+                coroutineScope.launch {
+                    isPublishing = true
+                    val result = if (type == CreatePublishType.DRAFT) {
+                        viewModel.shareDraftToCommunity(context, content, category)
+                    } else {
+                        viewModel.shareResultToCommunity(context, content, category)
+                    }
+                    isPublishing = false
+                    result.fold(
+                        onSuccess = {
+                            publishType = null
+                            onCommunityPostCreated()
+                            Toast.makeText(context, type.successMessage, Toast.LENGTH_SHORT).show()
+                        },
+                        onFailure = { throwable ->
+                            Toast.makeText(
+                                context,
+                                throwable.message ?: "发布失败，请稍后重试",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreateShareSheet(
+    onDismissRequest: () -> Unit,
+    onSaveDraft: () -> Unit,
+    onShareDraft: () -> Unit,
+    onShareResult: () -> Unit,
+    onExportGallery: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color(0xFFFFFBF7),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
+            Text("创作分享", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(10.dp))
+            ListItem(headlineContent = { Text("保存草稿") }, supportingContent = { Text("保存当前状态，下次继续剪刻") }, modifier = Modifier.fillMaxWidth(), trailingContent = { TextButton(onClick = onSaveDraft) { Text("保存") } })
+            ListItem(headlineContent = { Text("分享草稿") }, supportingContent = { Text("其他人可从动态进入创作页继续剪刻") }, modifier = Modifier.fillMaxWidth(), trailingContent = { TextButton(onClick = onShareDraft) { Text("分享") } })
+            ListItem(headlineContent = { Text("分享结果图") }, supportingContent = { Text("发布当前展开后的作品图片") }, modifier = Modifier.fillMaxWidth(), trailingContent = { TextButton(onClick = onShareResult) { Text("分享") } })
+            ListItem(headlineContent = { Text("导出到相册") }, supportingContent = { Text("保存图片到本机相册") }, modifier = Modifier.fillMaxWidth(), trailingContent = { TextButton(onClick = onExportGallery) { Text("导出") } })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CreatePublishSheet(
+    type: CreatePublishType,
+    defaultCategory: String,
+    isPublishing: Boolean,
+    onDismissRequest: () -> Unit,
+    onPublish: (content: String, category: String) -> Unit
+) {
+    var content by rememberSaveable(type) { mutableStateOf("") }
+    var category by rememberSaveable(type, defaultCategory) { mutableStateOf(defaultCategory) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color(0xFFFFFBF7),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Text(type.title, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(14.dp))
+            OutlinedTextField(
+                value = content,
+                onValueChange = { content = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                placeholder = { Text("分享你的剪纸心得...") },
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("作品分类") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Button(
+                onClick = { onPublish(content, category.ifBlank { defaultCategory }) },
+                enabled = !isPublishing,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621))
+            ) {
+                if (isPublishing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(20.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("发布")
+                }
+            }
         }
     }
 }

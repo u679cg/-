@@ -15,6 +15,7 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
 import okhttp3.RequestBody // 确保引入这个
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -51,6 +52,13 @@ interface ApiService {
     @Multipart
     @POST("api/posts/upload")
     suspend fun uploadPostImage(@Part image: MultipartBody.Part): Response<Map<String, String>>
+
+    @Multipart
+    @POST("api/posts/upload-draft")
+    suspend fun uploadPostDraft(@Part draft: MultipartBody.Part): Response<Map<String, String>>
+
+    @GET
+    suspend fun downloadFile(@Url url: String): Response<ResponseBody>
 
     // 创建动态
     @POST("api/posts/create")
