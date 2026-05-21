@@ -260,7 +260,7 @@ fun CreateRoute(
                     } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
                         coroutineScope.launch {
                             val exportResult = withContext(Dispatchers.IO) {
-                                val bitmap = viewModel.engine.getExpandedBitmap()
+                                val bitmap = viewModel.engine.renderSquareShareBitmap()
                                     ?: return@withContext Result.failure<String>(
                                         IllegalStateException("当前没有可导出的图形")
                                     )
@@ -412,7 +412,7 @@ fun CreateRoute(
                 isShareSheetVisible = false
                 coroutineScope.launch {
                     val exportResult = withContext(Dispatchers.IO) {
-                        val bitmap = viewModel.engine.getExpandedBitmap()
+                        val bitmap = viewModel.engine.renderSquareShareBitmap()
                             ?: return@withContext Result.failure<String>(
                                 IllegalStateException("当前没有可导出的图形")
                             )

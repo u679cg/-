@@ -168,7 +168,7 @@ class CreateViewModel : ViewModel() {
         runCatching {
             val draft = engine.exportPersistentDraft()
                 ?: error("当前画布还没有可保存的内容")
-            val previewBase64 = engine.renderSharePreviewBitmap().toPngBase64()
+            val previewBase64 = engine.renderSquareShareBitmap().toPngBase64()
             val savedDraft = CreationDraftStore.saveDraft(
                 context = context,
                 draft = draft,
@@ -229,7 +229,7 @@ class CreateViewModel : ViewModel() {
             val savedDraft = CreationDraftStore.saveDraft(
                 context = context,
                 draft = draft,
-                previewImageBase64 = engine.renderSharePreviewBitmap().toPngBase64(),
+                previewImageBase64 = engine.renderSquareShareBitmap().toPngBase64(),
                 existingDraftId = null
             )
             activeLocalDraftId = savedDraft.id
@@ -275,7 +275,7 @@ class CreateViewModel : ViewModel() {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val userId = UserSession.currentUser?.id ?: error("请先登录后再发布")
-            val previewBitmap = engine.renderSharePreviewBitmap()
+            val previewBitmap = engine.renderSquareShareBitmap()
                 ?: error("当前没有可分享的剪纸内容")
             val previewFile = bitmapToTempJpeg(context, previewBitmap)
             val previewPart = MultipartBody.Part.createFormData(

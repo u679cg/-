@@ -646,7 +646,26 @@ class PaperCutEngine {
     }
 
     fun renderSharePreviewBitmap(): Bitmap? {
-        return getExpandedBitmap() ?: getBitmap() ?: getDisplayBitmap()
+        return renderSquareShareBitmap()
+    }
+
+    fun renderSquareShareBitmap(backgroundColor: Int = Color.WHITE): Bitmap? {
+        val source = getExpandedBitmap() ?: getBitmap() ?: getDisplayBitmap() ?: return null
+        val side = minOf(source.width, source.height)
+        if (side <= 0) return null
+        val left = (source.width - side) / 2
+        val top = (source.height - side) / 2
+        val output = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        Canvas(output).apply {
+            drawColor(backgroundColor)
+            drawBitmap(
+                source,
+                android.graphics.Rect(left, top, left + side, top + side),
+                android.graphics.Rect(0, 0, side, side),
+                null
+            )
+        }
+        return output
     }
 
     fun exportPersistentDraft(): PersistentCreationDraft? {
