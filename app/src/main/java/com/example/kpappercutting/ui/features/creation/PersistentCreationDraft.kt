@@ -3,6 +3,7 @@ package com.example.kpappercutting.ui.features.creation
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Path
+import android.graphics.PathMeasure
 import android.util.Base64
 import androidx.compose.ui.geometry.Offset
 import com.example.kpappercutting.data.model.PaperShape
@@ -17,7 +18,9 @@ data class PersistentCreationDraft(
     val selectedEraserSize: EraserSize = EraserSize.MEDIUM,
     val selectedPaperColor: Int = CreationPaperDefaults.DEFAULT_PAPER_COLOR,
     val foldMode: FoldMode = FoldMode.SIX_PART,
+    val foldType: FoldType? = null,
     val selectedCanvasMode: CanvasMode = CanvasMode.SECTOR,
+    val continuousFoldLayerCount: Int? = null,
     val isFolded: Boolean = false,
     val mainPath: PersistentPath = PersistentPath(),
     val sketchBitmapPngBase64: String? = null,
@@ -89,7 +92,29 @@ data class PersistentPath(
     companion object {
         fun from(path: Path?, acceptableError: Float = 0.5f): PersistentPath? {
             if (path == null || path.isEmpty) return null
-            val approximation = path.approximate(acceptableError)
+            val contours = mutableListOf<MutableList<PersistentPoint>>()
+
+            val measure = PathMeasure(path, false)
+            do {
+                if (measure.length <= 0f) continue
+                val contourPath = Path()
+                measure.getSegment(0f, measure.length, contourPath, true)
+                contours += contoursFromApproximation(contourPath.approximate(acceptableError))
+            } while (measure.nextContour())
+
+            if (contours.isEmpty()) {
+                contours += contoursFromApproximation(path.approximate(acceptableError))
+            }
+
+            return PersistentPath(
+                points = contours.firstOrNull().orEmpty(),
+                contours = contours
+            )
+        }
+
+        private fun contoursFromApproximation(
+            approximation: FloatArray
+        ): List<MutableList<PersistentPoint>> {
             val contours = mutableListOf<MutableList<PersistentPoint>>()
             var currentContour = mutableListOf<PersistentPoint>()
             var index = 0
@@ -97,15 +122,18 @@ data class PersistentPath(
             var previousFraction = -1f
             while (index <= approximation.lastIndex - 2) {
                 val fraction = approximation[index]
-                if (fraction < previousFraction && currentContour.isNotEmpty()) {
-                    contours += currentContour
-                    currentContour = mutableListOf()
-                    previous = null
-                }
                 val point = PersistentPoint(
                     x = approximation[index + 1],
                     y = approximation[index + 2]
                 )
+                val isNewContour = previous != null &&
+                    fraction <= previousFraction &&
+                    (previous.x != point.x || previous.y != point.y)
+                if (isNewContour && currentContour.isNotEmpty()) {
+                    contours += currentContour
+                    currentContour = mutableListOf()
+                    previous = null
+                }
                 if (previous == null || previous.x != point.x || previous.y != point.y) {
                     currentContour += point
                 }
@@ -116,10 +144,7 @@ data class PersistentPath(
             if (currentContour.isNotEmpty()) {
                 contours += currentContour
             }
-            return PersistentPath(
-                points = contours.firstOrNull().orEmpty(),
-                contours = contours
-            )
+            return contours
         }
     }
 }
@@ -141,5 +166,6 @@ fun String?.toBitmapOrNull(): Bitmap? {
     return runCatching {
         val bytes = Base64.decode(this, Base64.DEFAULT)
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?.copy(Bitmap.Config.ARGB_8888, true)
     }.getOrNull()
 }

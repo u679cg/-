@@ -29,4 +29,10 @@ object CreateSessionMemoryStore {
     var engineSessionState: PaperCutEngine.SessionState? = null
     var uiSessionState: CreateUiSessionState? = null
     var routeSessionState: CreateRouteSessionState? = null
+
+    fun clear() {
+        engineSessionState = null
+        uiSessionState = null
+        routeSessionState = null
+    }
 }

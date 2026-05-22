@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -101,16 +102,39 @@ fun CreateRoute(
     var isShareSheetVisible by rememberSaveable { mutableStateOf(false) }
     var publishType by rememberSaveable { mutableStateOf<CreatePublishType?>(null) }
     var isPublishing by rememberSaveable { mutableStateOf(false) }
+    var isExitConfirmVisible by rememberSaveable { mutableStateOf(false) }
+    var isSavingBeforeExit by rememberSaveable { mutableStateOf(false) }
+    var shouldPersistSession by remember { mutableStateOf(true) }
+    var didInitializeEntrySession by rememberSaveable { mutableStateOf(false) }
+    val currentShouldPersistSession = rememberUpdatedState(shouldPersistSession)
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
 
-    BackHandler {
-        if (currentSubRoute == CreateSubRoute.MAIN) {
-            onBack()
-        } else {
+    fun leaveCreateWithoutSaving() {
+        shouldPersistSession = false
+        viewModel.discardSession()
+        onBack()
+    }
+
+    fun leaveCreateAfterSaving() {
+        shouldPersistSession = false
+        viewModel.markCleanAndClearSession()
+        onBack()
+    }
+
+    fun requestExitCreate() {
+        if (currentSubRoute != CreateSubRoute.MAIN) {
             currentSubRoute = CreateSubRoute.MAIN
+        } else if (viewModel.hasPendingDraftWork()) {
+            isExitConfirmVisible = true
+        } else {
+            leaveCreateWithoutSaving()
         }
+    }
+
+    BackHandler {
+        requestExitCreate()
     }
 
     DisposableEffect(lifecycleOwner, viewModel, shouldListenFoldSensor) {
@@ -124,7 +148,9 @@ fun CreateRoute(
 
                 Lifecycle.Event.ON_STOP -> {
                     foldSensorController.stop()
-                    viewModel.persistSession()
+                    if (currentShouldPersistSession.value) {
+                        viewModel.persistSession()
+                    }
                 }
 
                 else -> Unit
@@ -139,7 +165,9 @@ fun CreateRoute(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             foldSensorController.stop()
-            viewModel.persistSession()
+            if (currentShouldPersistSession.value) {
+                viewModel.persistSession()
+            }
         }
     }
 
@@ -158,18 +186,16 @@ fun CreateRoute(
             }
     }
 
-    LaunchedEffect(context, initialDraftUrl, initialLocalDraftId) {
-        if (!initialDraftUrl.isNullOrBlank() || !initialLocalDraftId.isNullOrBlank()) {
-            return@LaunchedEffect
-        }
-        val loaded = viewModel.loadLocalDraftIfAvailable(context).getOrDefault(false)
-        if (loaded) {
-            Toast.makeText(context, "已恢复上次保存的草稿", Toast.LENGTH_SHORT).show()
+    LaunchedEffect(Unit) {
+        if (!didInitializeEntrySession && initialDraftUrl.isNullOrBlank() && initialLocalDraftId.isNullOrBlank()) {
+            didInitializeEntrySession = true
+            viewModel.startPlainCreationSession()
         }
     }
 
     LaunchedEffect(initialLocalDraftId) {
         val draftId = initialLocalDraftId?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        didInitializeEntrySession = true
         val result = viewModel.loadLocalDraft(context, draftId)
         result.fold(
             onSuccess = {
@@ -189,6 +215,7 @@ fun CreateRoute(
 
     LaunchedEffect(initialDraftUrl) {
         val url = initialDraftUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        didInitializeEntrySession = true
         val result = viewModel.loadSharedDraft(context, url)
         result.fold(
             onSuccess = {
@@ -230,6 +257,7 @@ fun CreateRoute(
                 isPatternSheetVisible = isPatternSheetVisible,
                 onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
                 onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
+                onCanvasSizeChanged = viewModel::attachCanvasSize,
                 onOpenAiGenerate = {
                     if (viewModel.uiState.isFolded ||
                         viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
@@ -259,16 +287,17 @@ fun CreateRoute(
                         isShareSheetVisible = true
                     } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
                         coroutineScope.launch {
-                            val exportResult = withContext(Dispatchers.IO) {
-                                val bitmap = viewModel.engine.renderSquareShareBitmap()
-                                    ?: return@withContext Result.failure<String>(
-                                        IllegalStateException("当前没有可导出的图形")
+                            val bitmap = viewModel.engine.renderSquareShareBitmap()
+                            val exportResult = if (bitmap == null) {
+                                Result.failure(IllegalStateException("当前没有可导出的图形"))
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    GalleryExporter.exportBitmapToGallery(
+                                        context = context,
+                                        bitmap = bitmap,
+                                        displayNamePrefix = "kpappercutting"
                                     )
-                                GalleryExporter.exportBitmapToGallery(
-                                    context = context,
-                                    bitmap = bitmap,
-                                    displayNamePrefix = "kpappercutting"
-                                )
+                                }
                             }
 
                             val message = exportResult.fold(
@@ -283,7 +312,7 @@ fun CreateRoute(
                         onMenuAction(action)
                     }
                 },
-                onBack = onBack
+                onBack = ::requestExitCreate
             )
         }
 
@@ -411,16 +440,17 @@ fun CreateRoute(
             onExportGallery = {
                 isShareSheetVisible = false
                 coroutineScope.launch {
-                    val exportResult = withContext(Dispatchers.IO) {
-                        val bitmap = viewModel.engine.renderSquareShareBitmap()
-                            ?: return@withContext Result.failure<String>(
-                                IllegalStateException("当前没有可导出的图形")
+                    val bitmap = viewModel.engine.renderSquareShareBitmap()
+                    val exportResult = if (bitmap == null) {
+                        Result.failure(IllegalStateException("当前没有可导出的图形"))
+                    } else {
+                        withContext(Dispatchers.IO) {
+                            GalleryExporter.exportBitmapToGallery(
+                                context = context,
+                                bitmap = bitmap,
+                                displayNamePrefix = "kpappercutting"
                             )
-                        GalleryExporter.exportBitmapToGallery(
-                            context = context,
-                            bitmap = bitmap,
-                            displayNamePrefix = "kpappercutting"
-                        )
+                        }
                     }
                     Toast.makeText(
                         context,
@@ -469,6 +499,63 @@ fun CreateRoute(
                             ).show()
                         }
                     )
+                }
+            }
+        )
+    }
+
+    if (isExitConfirmVisible) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSavingBeforeExit) {
+                    isExitConfirmVisible = false
+                }
+            },
+            title = { Text("保存当前草稿？") },
+            text = { Text("离开创作页前，可以把当前剪纸保存到我的页草稿箱。") },
+            confirmButton = {
+                TextButton(
+                    enabled = !isSavingBeforeExit,
+                    onClick = {
+                        coroutineScope.launch {
+                            isSavingBeforeExit = true
+                            val result = viewModel.saveLocalDraft(context)
+                            isSavingBeforeExit = false
+                            result.fold(
+                                onSuccess = {
+                                    isExitConfirmVisible = false
+                                    Toast.makeText(context, "草稿已保存", Toast.LENGTH_SHORT).show()
+                                    leaveCreateAfterSaving()
+                                },
+                                onFailure = { throwable ->
+                                    Toast.makeText(
+                                        context,
+                                        throwable.message ?: "草稿保存失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
+                        }
+                    }
+                ) {
+                    Text(if (isSavingBeforeExit) "保存中..." else "保存并退出")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !isSavingBeforeExit,
+                    onClick = {
+                        isExitConfirmVisible = false
+                        leaveCreateWithoutSaving()
+                    }
+                ) {
+                    Text("不保存退出")
+                }
+                TextButton(
+                    enabled = !isSavingBeforeExit,
+                    onClick = { isExitConfirmVisible = false }
+                ) {
+                    Text("继续创作")
                 }
             }
         )

@@ -46,12 +46,20 @@ class CreateViewModel : ViewModel() {
     private var creaseFoldSequence: List<ManualCreaseStep> = emptyList()
     private var appliedCreaseFoldSteps: Int = 0
     private var activeLocalDraftId: String? = null
+    private var hasLoadedDraftContent: Boolean = false
+    private var hasUserEdited: Boolean = false
+    private var sessionPersistenceEnabled: Boolean = true
+    private var lastCanvasWidth: Int = 0
+    private var lastCanvasHeight: Int = 0
 
     var uiState by mutableStateOf(CreateUiState())
         private set
 
     init {
-        CreateSessionMemoryStore.engineSessionState?.let(engine::restoreSessionState)
+        val restoredEngineSession = CreateSessionMemoryStore.engineSessionState?.let { session ->
+            engine.restoreSessionState(session)
+            true
+        } ?: false
         CreateSessionMemoryStore.uiSessionState?.let { session ->
             traditionalSelectedFoldTechnique = session.traditionalSelectedFoldTechnique
             traditionalSelectedCanvasMode = session.traditionalSelectedCanvasMode
@@ -63,7 +71,11 @@ class CreateViewModel : ViewModel() {
             traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
             traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
         }
-        applyTraditionalCanvasSpecToEngine()
+        if (restoredEngineSession) {
+            syncTraditionalSelectionFromEngine()
+        } else {
+            applyTraditionalCanvasSpecToEngine()
+        }
         syncUiState()
     }
 
@@ -124,17 +136,14 @@ class CreateViewModel : ViewModel() {
             CreateUiAction.Undo -> engine.undo()
             CreateUiAction.Redo -> engine.redo()
         }
+        if (action !is CreateUiAction.TransformCanvas) {
+            hasUserEdited = true
+        }
         syncUiState()
     }
 
     fun resetCanvas() {
-        engine.resetAll()
-        activeLocalDraftId = null
-        creaseFoldSequence = emptyList()
-        appliedCreaseFoldSteps = 0
-        crease = null
-        foldInteractionState = FoldInteractionState.Idle
-        creaseDirection = FoldDirection.POSITIVE_NORMAL
+        resetCanvasState()
         if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
             engine.selectFoldMode(
                 FoldTechniqueOption.CONTINUOUS.effectiveFoldMode(traditionalContinuousFoldLayerCount)
@@ -143,6 +152,7 @@ class CreateViewModel : ViewModel() {
             traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
         }
         applyCanvasSpecToEngineForMode(forceRebuild = true)
+        hasUserEdited = false
         persistSession()
         syncUiState()
     }
@@ -153,10 +163,11 @@ class CreateViewModel : ViewModel() {
     }
 
     fun persistSession() {
+        if (!sessionPersistenceEnabled) return
         CreateSessionMemoryStore.engineSessionState = engine.saveSessionState()
         CreateSessionMemoryStore.uiSessionState = CreateUiSessionState(
             traditionalSelectedFoldTechnique = traditionalSelectedFoldTechnique,
-            traditionalSelectedCanvasMode = traditionalSelectedCanvasMode,
+            traditionalSelectedCanvasMode = engine.selectedCanvasMode,
             traditionalCanvasModeSelections = traditionalCanvasModeSelections,
             traditionalContinuousFoldLayerCount = traditionalContinuousFoldLayerCount,
             customPatterns = customPatterns,
@@ -164,83 +175,112 @@ class CreateViewModel : ViewModel() {
         )
     }
 
-    suspend fun saveLocalDraft(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val draft = engine.exportPersistentDraft()
-                ?: error("当前画布还没有可保存的内容")
-            val previewBase64 = engine.renderSquareShareBitmap().toPngBase64()
-            val savedDraft = CreationDraftStore.saveDraft(
+    fun hasPendingDraftWork(): Boolean {
+        return hasLoadedDraftContent || hasUserEdited
+    }
+
+    fun startPlainCreationSession() {
+        resetCanvasState()
+        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
+        traditionalCanvasModeSelections = emptyMap()
+        customPatterns = emptyList()
+        activePattern = null
+        sessionPersistenceEnabled = true
+        applyTraditionalCanvasSpecToEngine()
+        syncUiState()
+        CreateSessionMemoryStore.clear()
+    }
+
+    fun attachCanvasSize(width: Int, height: Int) {
+        lastCanvasWidth = width
+        lastCanvasHeight = height
+        val previousVersion = engine.renderVersion
+        engine.attachSize(width, height)
+        if (engine.renderVersion != previousVersion) {
+            syncUiState()
+        }
+    }
+
+    fun discardSession() {
+        resetCanvasState()
+        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
+        traditionalCanvasModeSelections = emptyMap()
+        customPatterns = emptyList()
+        activePattern = null
+        sessionPersistenceEnabled = false
+        applyTraditionalCanvasSpecToEngine()
+        syncUiState()
+        hasUserEdited = false
+        CreateSessionMemoryStore.clear()
+    }
+
+    fun markCleanAndClearSession() {
+        hasUserEdited = false
+        hasLoadedDraftContent = false
+        sessionPersistenceEnabled = false
+        CreateSessionMemoryStore.clear()
+    }
+
+    suspend fun saveLocalDraft(context: Context): Result<Unit> = runCatching {
+        val draft = engine.exportPersistentDraft()
+            ?: error("当前画布还没有可保存的内容")
+        val previewBase64 = engine.renderSquareShareBitmap().toPngBase64()
+        val existingDraftId = activeLocalDraftId
+        val savedDraft = withContext(Dispatchers.IO) {
+            CreationDraftStore.saveDraft(
                 context = context,
                 draft = draft,
                 previewImageBase64 = previewBase64,
-                existingDraftId = activeLocalDraftId
+                existingDraftId = existingDraftId
             )
-            activeLocalDraftId = savedDraft.id
-            Unit
         }
+        activeLocalDraftId = savedDraft.id
+        hasLoadedDraftContent = true
+        hasUserEdited = false
+        sessionPersistenceEnabled = true
+        Unit
     }
 
-    suspend fun loadLocalDraftIfAvailable(context: Context): Result<Boolean> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (CreateSessionMemoryStore.engineSessionState != null) return@runCatching false
-            val draftId = CreationDraftStore.latestDraftId(context) ?: return@runCatching false
-            val savedDraft = CreationDraftStore.readDraft(context, draftId) ?: return@runCatching false
-            engine.restorePersistentDraft(savedDraft.draft)
-            activeLocalDraftId = savedDraft.id
-            syncSelectionStateAfterDraftRestore()
-            CreateSessionMemoryStore.engineSessionState = null
-            CreateSessionMemoryStore.uiSessionState = null
-            true
-        }
+    suspend fun loadLocalDraftIfAvailable(context: Context): Result<Boolean> = runCatching {
+        if (CreateSessionMemoryStore.engineSessionState != null) return@runCatching false
+        val savedDraft = withContext(Dispatchers.IO) {
+            val draftId = CreationDraftStore.latestDraftId(context) ?: return@withContext null
+            CreationDraftStore.readDraft(context, draftId)
+        } ?: return@runCatching false
+        restoreSavedDraft(savedDraft.draft, localDraftId = savedDraft.id)
+        true
     }.also {
         if (it.getOrDefault(false)) {
-            syncUiState()
             persistSession()
         }
     }
 
-    suspend fun loadLocalDraft(context: Context, draftId: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val savedDraft = CreationDraftStore.readDraft(context, draftId)
-                ?: error("草稿不存在或已被删除")
-            engine.restorePersistentDraft(savedDraft.draft)
-            activeLocalDraftId = savedDraft.id
-            syncSelectionStateAfterDraftRestore()
-        }
+    suspend fun loadLocalDraft(context: Context, draftId: String): Result<Unit> = runCatching {
+        val savedDraft = withContext(Dispatchers.IO) {
+            CreationDraftStore.readDraft(context, draftId)
+        } ?: error("草稿不存在或已被删除")
+        restoreSavedDraft(savedDraft.draft, localDraftId = savedDraft.id)
     }.also {
         if (it.isSuccess) {
-            CreateSessionMemoryStore.engineSessionState = null
-            CreateSessionMemoryStore.uiSessionState = null
-            syncUiState()
             persistSession()
         }
     }
 
-    suspend fun loadSharedDraft(context: Context, draftUrl: String): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
+    suspend fun loadSharedDraft(context: Context, draftUrl: String): Result<Unit> = runCatching {
+        val draft = withContext(Dispatchers.IO) {
             val resolvedUrl = ApiService.getFullImageUrl(draftUrl) ?: draftUrl
             val response = apiService.downloadFile(resolvedUrl)
             if (!response.isSuccessful) {
                 error("草稿下载失败：${response.code()}")
             }
             val body = response.body()?.string().orEmpty()
-            val draft = gson.fromJson(body, PersistentCreationDraft::class.java)
-            engine.restorePersistentDraft(draft)
-            val savedDraft = CreationDraftStore.saveDraft(
-                context = context,
-                draft = draft,
-                previewImageBase64 = engine.renderSquareShareBitmap().toPngBase64(),
-                existingDraftId = null
-            )
-            activeLocalDraftId = savedDraft.id
-            syncSelectionStateAfterDraftRestore()
-            Unit
+            gson.fromJson(body, PersistentCreationDraft::class.java)
         }
+        restoreSavedDraft(draft, localDraftId = null)
     }.also {
         if (it.isSuccess) {
-            CreateSessionMemoryStore.engineSessionState = null
-            CreateSessionMemoryStore.uiSessionState = null
-            syncUiState()
             persistSession()
         }
     }
@@ -272,11 +312,17 @@ class CreateViewModel : ViewModel() {
         content: String,
         category: String,
         includeDraft: Boolean
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val userId = UserSession.currentUser?.id ?: error("请先登录后再发布")
-            val previewBitmap = engine.renderSquareShareBitmap()
-                ?: error("当前没有可分享的剪纸内容")
+    ): Result<Unit> = runCatching {
+        val userId = UserSession.currentUser?.id ?: error("请先登录后再发布")
+        val previewBitmap = engine.renderSquareShareBitmap()
+            ?: error("当前没有可分享的剪纸内容")
+        val draft = if (includeDraft) {
+            engine.exportPersistentDraft(expandFoldedForSharing = true)
+                ?: error("当前画布还没有可分享的草稿内容")
+        } else {
+            null
+        }
+        withContext(Dispatchers.IO) {
             val previewFile = bitmapToTempJpeg(context, previewBitmap)
             val previewPart = MultipartBody.Part.createFormData(
                 "image",
@@ -291,17 +337,9 @@ class CreateViewModel : ViewModel() {
                 ?: error("封面上传失败：服务器没有返回图片地址")
 
             val draftUrl = if (includeDraft) {
-                val draft = engine.exportPersistentDraft()
-                    ?: error("当前画布还没有可分享的草稿内容")
-                val savedDraft = CreationDraftStore.saveDraft(
-                    context = context,
-                    draft = draft,
-                    previewImageBase64 = previewBitmap.toPngBase64(),
-                    existingDraftId = activeLocalDraftId
-                )
-                activeLocalDraftId = savedDraft.id
+                val draftToUpload = requireNotNull(draft)
                 val draftFile = File(context.cacheDir, "creation_draft_${UUID.randomUUID()}.json").apply {
-                    writeText(gson.toJson(draft))
+                    writeText(gson.toJson(draftToUpload))
                 }
                 val draftPart = MultipartBody.Part.createFormData(
                     "draft",
@@ -721,10 +759,34 @@ class CreateViewModel : ViewModel() {
         appliedCreaseFoldSteps = 0
     }
 
+    private fun restoreSavedDraft(draft: PersistentCreationDraft, localDraftId: String?) {
+        CreateSessionMemoryStore.clear()
+        engine.restorePersistentDraft(draft)
+        activeLocalDraftId = localDraftId
+        hasLoadedDraftContent = true
+        hasUserEdited = false
+        sessionPersistenceEnabled = true
+        syncSelectionStateAfterDraftRestore()
+        if (lastCanvasWidth > 0 && lastCanvasHeight > 0) {
+            engine.attachSize(lastCanvasWidth, lastCanvasHeight)
+        }
+        syncUiState()
+    }
+
+    private fun resetCanvasState() {
+        engine.resetAll()
+        activeLocalDraftId = null
+        hasLoadedDraftContent = false
+        hasUserEdited = false
+        creaseFoldSequence = emptyList()
+        appliedCreaseFoldSteps = 0
+        crease = null
+        foldInteractionState = FoldInteractionState.Idle
+        creaseDirection = FoldDirection.POSITIVE_NORMAL
+    }
+
     private fun syncSelectionStateAfterDraftRestore() {
-        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
-        traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
-        traditionalCanvasModeSelections = emptyMap()
+        syncTraditionalSelectionFromEngine()
         activePattern = null
         crease = null
         foldInteractionState = if (engine.isManualCreaseFolded()) {
@@ -734,6 +796,31 @@ class CreateViewModel : ViewModel() {
         }
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
+    }
+
+    private fun syncTraditionalSelectionFromEngine() {
+        traditionalSelectedFoldTechnique = if (engine.currentFoldType == FoldType.CONTINUOUS_HALF_FOLD) {
+            FoldTechniqueOption.CONTINUOUS
+        } else {
+            FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        }
+        traditionalSelectedCanvasMode = normalizeTraditionalCanvasMode(
+            technique = traditionalSelectedFoldTechnique,
+            canvasMode = engine.selectedCanvasMode
+        )
+        traditionalContinuousFoldLayerCount = if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
+            engine.currentContinuousLayerCount.coerceIn(
+                ContinuousFoldLayerOptions.first(),
+                ContinuousFoldLayerOptions.last()
+            ).takeIf { it in ContinuousFoldLayerOptions } ?: ContinuousFoldLayerOptions.first()
+        } else {
+            traditionalContinuousFoldLayerCount
+        }
+        traditionalCanvasModeSelections = if (supportsSpecialCanvasMode(traditionalSelectedFoldTechnique)) {
+            mapOf(traditionalSelectedFoldTechnique.foldType to traditionalSelectedCanvasMode)
+        } else {
+            emptyMap()
+        }
     }
 
     private fun bitmapToTempJpeg(context: Context, bitmap: Bitmap): File {

@@ -80,6 +80,7 @@ fun CreateScreen(
     onPatternSheetVisibilityChange: (Boolean) -> Unit,
     onOpenAddPattern: () -> Unit,
     onOpenAiGenerate: () -> Unit,
+    onCanvasSizeChanged: (width: Int, height: Int) -> Unit,
     onMenuAction: (CreationMenuAction) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
@@ -173,7 +174,8 @@ fun CreateScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(bottom = 112.dp),
-                    onAction = onAction
+                    onAction = onAction,
+                    onCanvasSizeChanged = onCanvasSizeChanged
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -1006,6 +1008,7 @@ fun CreateScreenPreview() {
             onPatternSheetVisibilityChange = {},
             onOpenAddPattern = {},
             onOpenAiGenerate = {},
+            onCanvasSizeChanged = { _, _ -> },
             onMenuAction = {}
         )
     }

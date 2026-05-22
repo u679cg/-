@@ -62,7 +62,8 @@ fun PaperCanvas(
     uiState: CreateUiState,
     engine: PaperCutEngine,
     modifier: Modifier = Modifier,
-    onAction: (CreateUiAction) -> Unit
+    onAction: (CreateUiAction) -> Unit,
+    onCanvasSizeChanged: (width: Int, height: Int) -> Unit
 ) {
     val renderVersion = uiState.renderVersion
     val selectedShape = uiState.selectedShape
@@ -82,10 +83,10 @@ fun PaperCanvas(
     val creaseCenterSnapDistancePx = with(density) { 22.dp.toPx() }
     val creaseHandleHitRadiusPx = with(density) { 28.dp.toPx() }
     var eraserPreviewCenter by remember { mutableStateOf<Offset?>(null) }
-    val paperSnapshot = remember(engine.renderVersion, uiState.selectedShape, uiState.selectedPaperColor) {
+    val paperSnapshot = remember(renderVersion, uiState.selectedShape, uiState.selectedPaperColor) {
         engine.paperCanvasSnapshot()
     }
-    val paperPolygon = remember(engine.renderVersion, uiState.selectedShape, uiState.selectedPaperColor) {
+    val paperPolygon = remember(renderVersion, uiState.selectedShape, uiState.selectedPaperColor) {
         engine.currentPaperPolygon()
     }
     val creaseGeometry = remember(crease, uiState.creaseDirection, paperSnapshot, paperPolygon) {
@@ -170,7 +171,7 @@ fun PaperCanvas(
                         )
                     )
                 }
-                engine.attachSize(size.width, size.height)
+                onCanvasSizeChanged(size.width, size.height)
             }
     ) {
         Canvas(
