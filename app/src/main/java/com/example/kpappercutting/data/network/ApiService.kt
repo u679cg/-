@@ -4,6 +4,7 @@
 package com.example.kpappercutting.data.network
 
 import com.example.kpappercutting.data.model.Comment
+import com.example.kpappercutting.data.model.AiImageGenerationResponse
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
@@ -153,6 +154,15 @@ interface ApiService {
     @POST("api/users/follow/toggle")
     suspend fun toggleFollow(@Body body: Map<String, Long>): Response<FollowResponse>
 
+    @Multipart
+    @POST("api/ai/images/generate")
+    suspend fun generateAiImages(
+        @Part("prompt") prompt: RequestBody,
+        @Part("mode") mode: RequestBody,
+        @Part("count") count: RequestBody,
+        @Part referenceImage: MultipartBody.Part?
+    ): Response<AiImageGenerationResponse>
+
     companion object {
         // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val
         //private const val BASE_URL = "http://10.21.170.92:8080/"
@@ -174,7 +184,7 @@ interface ApiService {
             // 配置超时时间
             val client = OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS) // 连接超时
-                .readTimeout(30, TimeUnit.SECONDS)    // 读取超时
+                .readTimeout(180, TimeUnit.SECONDS)    // 读取超时
                 .writeTimeout(60, TimeUnit.SECONDS)   // 写入超时（上传大文件关键）
                 .build()
 
