@@ -12,7 +12,13 @@ import com.example.kpappercutting.data.model.CurrentChallengeResponse
 import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.FortuneHomeResponse
 import com.example.kpappercutting.data.model.HomeKnowledgeResponse
+import com.example.kpappercutting.data.model.KnowledgeAnswerResponse
+import com.example.kpappercutting.data.model.KnowledgeAnswerSubmitRequest
+import com.example.kpappercutting.data.model.KnowledgeCollectionPageResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
+import com.example.kpappercutting.data.model.KnowledgeOpenResponse
+import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
+import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -121,12 +127,20 @@ interface ApiService {
     @GET("api/knowledge/home")
     suspend fun getHomeKnowledge(@Query("userId") userId: Long): Response<HomeKnowledgeResponse>
 
+    @POST("api/knowledge/open")
+    suspend fun openKnowledge(@Body body: Map<String, Long>): Response<KnowledgeOpenResponse>
+
+    @POST("api/knowledge/answer")
+    suspend fun answerKnowledge(@Body body: KnowledgeAnswerSubmitRequest): Response<KnowledgeAnswerResponse>
+
     @POST("api/knowledge/collect")
     suspend fun collectKnowledge(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
-    // 注意这里返回类型变成了实体列表 Response<List<KnowledgeItem>>
     @GET("api/knowledge/collections/{userId}")
-    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<KnowledgeItem>>
+    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<KnowledgeCollectionPageResponse>
+
+    @POST("api/knowledge/submissions")
+    suspend fun createKnowledgeSubmission(@Body request: KnowledgeSubmissionRequest): Response<KnowledgeSubmissionItem>
 
 
 
