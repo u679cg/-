@@ -9,6 +9,7 @@ import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.CurrentChallengeResponse
 import com.example.kpappercutting.data.model.FollowResponse
+import com.example.kpappercutting.data.model.FortuneHomeResponse
 import com.example.kpappercutting.data.model.HomeKnowledgeResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.Post
@@ -107,6 +108,12 @@ interface ApiService {
 
     @GET("api/challenges/post-categories")
     suspend fun getPostCategories(): Response<List<String>>
+
+    @GET("api/fortune/today")
+    suspend fun getTodayFortune(@Query("userId") userId: Long?): Response<FortuneHomeResponse>
+
+    @POST("api/fortune/collect")
+    suspend fun collectFortune(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
 
 //    科普页相关接口

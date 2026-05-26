@@ -32,12 +32,10 @@ import com.example.kpappercutting.ui.ambientShadow
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun ChallengeScreen(
     onBack: () -> Unit,
-    onNavigateToPublish: (String) -> Unit,
     viewModel: ChallengeViewModel = viewModel()
 ) {
     BackHandler(onBack = onBack)
@@ -45,8 +43,13 @@ fun ChallengeScreen(
     val uiState = viewModel.uiState
     val response = uiState.response
     val challenge = response?.challenge
+    val deadline = challenge?.deadlineDateTime()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.refresh(showLoading = response == null)
+    }
 
     LaunchedEffect(challenge?.id) {
         while (true) {
@@ -55,15 +58,30 @@ fun ChallengeScreen(
         }
     }
 
-    val isExpired = response?.isExpired == true || challenge?.deadlineDateTime()?.let { now.isAfter(it) } == true
+    LaunchedEffect(challenge?.id, response?.userStatus) {
+        if (challenge == null || response?.userStatus != "ATTEMPTED") return@LaunchedEffect
+        while (true) {
+            delay(15_000)
+            val currentDeadline = challenge.deadlineDateTime()
+            if (!LocalDateTime.now().isBefore(currentDeadline)) break
+            viewModel.refresh(showLoading = false)
+        }
+    }
+
+    val isExpired = response?.isExpired == true || deadline?.let { !now.isBefore(it) } == true
     val buttonText = when {
         challenge == null -> "挑战已截止"
-        response?.userStatus == "PARTICIPATED" -> "参与成功！"
+        response?.userStatus == "PARTICIPATED" -> "参与成功"
         isExpired -> "挑战已截止"
-        response?.userStatus == "ATTEMPTED" -> formatRemaining(challenge.deadlineDateTime(), now)
+        response?.userStatus == "ATTEMPTED" -> formatRemaining(deadline, now)
         else -> "参与挑战"
     }
-    val canAttempt = challenge != null && !isExpired && response?.userStatus != "PARTICIPATED"
+    val deadlineText = when {
+        challenge == null -> "暂无活动"
+        isExpired -> "挑战已截止"
+        else -> formatRemaining(deadline, now)
+    }
+    val canAttempt = challenge != null && !isExpired && response?.userStatus == "NONE"
 
     Scaffold(
         topBar = { },
@@ -95,14 +113,9 @@ fun ChallengeScreen(
                     ) {
                         Button(
                             onClick = {
-                                if (response?.userStatus == "ATTEMPTED") {
-                                    challenge?.challengeTag?.let(onNavigateToPublish)
-                                } else {
-                                    viewModel.attempt(
-                                        onSuccess = onNavigateToPublish,
-                                        onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-                                    )
-                                }
+                                viewModel.attempt(
+                                    onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                                )
                             },
                             enabled = canAttempt && !uiState.isAttempting,
                             colors = ButtonDefaults.buttonColors(
@@ -174,7 +187,7 @@ fun ChallengeScreen(
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
-                            text = challenge?.let { "截止 ${formatDeadline(it.deadline)}" } ?: "暂无活动",
+                            text = deadlineText,
                             color = Color(0xFFB02621),
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -369,14 +382,6 @@ private fun ChallengeDto.deadlineDateTime(): LocalDateTime {
         .getOrElse { LocalDateTime.now() }
 }
 
-private fun formatDeadline(raw: String): String {
-    return runCatching {
-        LocalDateTime.parse(raw.substringBefore(".")).format(DateTimeFormatter.ofPattern("MM-dd HH:mm"))
-    }.getOrElse {
-        raw.replace("T", " ").take(16)
-    }
-}
-
 private fun formatRemaining(deadline: LocalDateTime?, now: LocalDateTime): String {
     if (deadline == null) return "继续发布"
     val duration = Duration.between(now, deadline)
@@ -386,7 +391,7 @@ private fun formatRemaining(deadline: LocalDateTime?, now: LocalDateTime): Strin
     val minutes = duration.toMinutes() % 60
     val seconds = duration.seconds % 60
     return if (days > 0) {
-        "剩余${days}天${hours}小时"
+        "剩余${days}天%02d:%02d:%02d".format(hours, minutes, seconds)
     } else {
         "剩余%02d:%02d:%02d".format(hours, minutes, seconds)
     }

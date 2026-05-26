@@ -20,9 +20,12 @@ class ChallengeViewModel : ViewModel() {
         refresh()
     }
 
-    fun refresh() {
+    fun refresh(showLoading: Boolean = true) {
         viewModelScope.launch {
-            uiState = uiState.copy(isLoading = true, errorMessage = "")
+            uiState = uiState.copy(
+                isLoading = showLoading,
+                errorMessage = ""
+            )
             try {
                 val res = apiService.getCurrentChallenge(UserSession.currentUser?.id)
                 if (res.isSuccessful) {
@@ -37,7 +40,7 @@ class ChallengeViewModel : ViewModel() {
         }
     }
 
-    fun attempt(onSuccess: (String) -> Unit, onError: (String) -> Unit) {
+    fun attempt(onError: (String) -> Unit) {
         val challenge = uiState.response?.challenge ?: run {
             onError("当前没有可参与的挑战")
             return
@@ -57,7 +60,6 @@ class ChallengeViewModel : ViewModel() {
                 val res = apiService.attemptChallenge(challenge.id, mapOf("userId" to userId))
                 if (res.isSuccessful) {
                     uiState = uiState.copy(response = res.body(), isAttempting = false)
-                    onSuccess(challenge.challengeTag)
                 } else {
                     uiState = uiState.copy(isAttempting = false)
                     onError("参与失败: ${res.code()}")

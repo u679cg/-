@@ -1,5 +1,7 @@
 package com.example.kpappercutting.ui.features.home.jiefu
 
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
@@ -12,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,11 +26,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.FortuneCardDto
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 enum class CardState {
     FACE_DOWN,
@@ -38,12 +48,47 @@ enum class CardState {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JieFuScreen(onBack: () -> Unit) {
+fun JieFuScreen(
+    onBack: () -> Unit,
+    viewModel: JieFuViewModel = viewModel()
+) {
+    val uiState = viewModel.uiState
+    val response = uiState.response
+    val todayCard = response?.todayCard
+    val collectedCards = response?.collectedCards.orEmpty()
+    val context = LocalContext.current
+    val userId = UserSession.currentUser?.id ?: 0L
     var cardState by remember { mutableStateOf(CardState.FACE_DOWN) }
-    var collectedCount by remember { mutableStateOf(0) }
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
 
     val rotationAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        viewModel.refresh()
+    }
+
+    LaunchedEffect(todayCard?.id, todayCard?.displayDate, response?.isCollected) {
+        val revealed = todayCard?.let { isFortuneRevealed(context, userId, it.displayDate) } == true
+        cardState = when {
+            todayCard == null -> CardState.FACE_DOWN
+            response?.isCollected == true -> CardState.COLLECTED
+            revealed -> CardState.FACE_UP
+            else -> CardState.FACE_DOWN
+        }
+        rotationAnim.snapTo(if (cardState == CardState.FACE_DOWN) 0f else 900f)
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000)
+            val nextDate = LocalDate.now()
+            if (nextDate != currentDate) {
+                currentDate = nextDate
+                viewModel.refresh()
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -89,10 +134,11 @@ fun JieFuScreen(onBack: () -> Unit) {
                         cameraDistance = 12f * density
                     }
                     .clickable(
-                        enabled = cardState == CardState.FACE_DOWN
+                        enabled = cardState == CardState.FACE_DOWN && todayCard != null && !uiState.isLoading
                     ) {
                         cardState = CardState.FLIPPING
                         coroutineScope.launch {
+                            markFortuneRevealed(context, userId, todayCard?.displayDate.orEmpty())
                             rotationAnim.animateTo(
                                 targetValue = 900f,
                                 animationSpec = tween(1500, easing = FastOutSlowInEasing)
@@ -102,15 +148,21 @@ fun JieFuScreen(onBack: () -> Unit) {
                     },
                 contentAlignment = Alignment.Center
             ) {
-                if (cardState == CardState.FACE_DOWN) {
+                if (cardState == CardState.FACE_DOWN && todayCard != null) {
                     GlowingEffect()
                 }
                 val isFaceUp = (rotationAnim.value % 360) in 90f..270f
                 if (!isFaceUp) {
-                    CardFaceDown()
+                    CardFaceDown(
+                        text = when {
+                            uiState.isLoading -> "加载今日福运"
+                            todayCard == null -> "暂时没有今日信息"
+                            else -> "点击揭开今日福运"
+                        }
+                    )
                 } else {
                     Box(modifier = Modifier.graphicsLayer { rotationY = 180f }) {
-                        CardFaceUp()
+                        todayCard?.let { CardFaceUp(card = it) }
                     }
                 }
             }
@@ -118,7 +170,7 @@ fun JieFuScreen(onBack: () -> Unit) {
             // 3. 收集按钮区域 (负责动态撑开/收起，挤压下方的抽屉)
             // 注意：当状态变成 COLLECTED 时，这里会变成 false，触发 shrinkVertically 动画，抽屉就会被吸上来！
             AnimatedVisibility(
-                visible = cardState == CardState.FACE_UP,
+                visible = cardState == CardState.FACE_UP && todayCard != null && response?.isCollected != true,
                 enter = expandVertically(tween(500)) + fadeIn(tween(500)),
                 exit = shrinkVertically(tween(400)) + fadeOut(tween(200))
             ) {
@@ -127,15 +179,17 @@ fun JieFuScreen(onBack: () -> Unit) {
                     Spacer(modifier = Modifier.height(24.dp))
                     Button(
                         onClick = {
-                            cardState = CardState.COLLECTED
-                            collectedCount += 1
+                            viewModel.collect(
+                                onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                            )
                         },
+                        enabled = !uiState.isCollecting,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.height(44.dp) // 按钮也稍微精致一点
                     ) {
                         Text(
-                            "点击收集",
+                            if (uiState.isCollecting) "收集中..." else "点击收集",
                             fontSize = 15.sp,
                             modifier = Modifier.padding(horizontal = 28.dp)
                         )
@@ -177,7 +231,7 @@ fun JieFuScreen(onBack: () -> Unit) {
                             .padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 0.dp)
                     ) {
                         Text(
-                            text = "我的剪纸历（12）",
+                            text = "我的剪纸历（${collectedCards.size}）",
                             fontSize = 17.sp,
                             color = Color(0xFF333333),
                             modifier = Modifier.padding(bottom = 20.dp)
@@ -189,9 +243,8 @@ fun JieFuScreen(onBack: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(20.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(12) { index ->
-                                val isSlotFilled = index < collectedCount
-                                SlotItem(isSlotFilled)
+                            items(collectedCards, key = { it.id }) { card ->
+                                SlotItem(card)
                             }
                         }
                     }
@@ -236,7 +289,7 @@ fun GlowingEffect() {
 }
 
 @Composable
-fun CardFaceDown() {
+fun CardFaceDown(text: String) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(20.dp),
@@ -245,7 +298,7 @@ fun CardFaceDown() {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
-                text = "点击揭开今日福运".toList().joinToString("\n"),
+                text = text.toList().joinToString("\n"),
                 color = Color.White,
                 fontSize = 18.sp,
                 lineHeight = 28.sp,
@@ -257,7 +310,7 @@ fun CardFaceDown() {
 }
 
 @Composable
-fun CardFaceUp() {
+fun CardFaceUp(card: FortuneCardDto) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(20.dp),
@@ -275,16 +328,25 @@ fun CardFaceUp() {
                     .background(Color(0xFFB02621), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("图案", color = Color.White, fontSize = 12.sp)
+                if (card.fullPatternImageUrl != null) {
+                    AsyncImage(
+                        model = card.fullPatternImageUrl,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text("图案", color = Color.White, fontSize = 12.sp)
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
-            Text("庚子年 · 腊月初八", fontSize = 12.sp, color = Color.Gray)
+            Text(card.lunarDate, fontSize = 12.sp, color = Color.Gray)
             Spacer(modifier = Modifier.height(8.dp))
 
             // 解决换行问题：强行限制 1 行，并根据宽度自适应
             Text(
-                text = "【谷雨 · 喜鹊登梅】",
+                text = "【${card.solarTerm}】",
                 fontSize = 14.sp, // 字体稍微减小
                 maxLines = 1,     // 绝不换行
                 overflow = TextOverflow.Ellipsis,
@@ -293,22 +355,56 @@ fun CardFaceUp() {
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text("宜：祈福、纳财", fontSize = 12.sp, color = Color(0xFFB02621))
+            Text("宜：${card.suitableEvents}", fontSize = 12.sp, color = Color(0xFFB02621), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-fun SlotItem(isFilled: Boolean) {
+fun SlotItem(card: FortuneCardDto) {
     Box(
         modifier = Modifier
             .aspectRatio(0.72f)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isFilled) Color(0xFFB02621) else Color(0xFFF3E9DD)),
+            .background(Color(0xFFB02621)),
         contentAlignment = Alignment.Center
     ) {
-        if (isFilled) {
-            Text("已集", color = Color.White, fontSize = 12.sp)
+        if (card.fullPatternImageUrl != null) {
+            AsyncImage(
+                model = card.fullPatternImageUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+        Surface(
+            color = Color(0xCCB02621),
+            shape = RoundedCornerShape(999.dp)
+        ) {
+            Text(
+                text = card.solarTerm.ifBlank { "已集" },
+                color = Color.White,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
         }
     }
+}
+
+private fun fortunePrefs(context: Context) = context.getSharedPreferences("fortune_prefs", Context.MODE_PRIVATE)
+
+private fun fortuneRevealKey(userId: Long, displayDate: String): String {
+    return "revealed_${userId}_$displayDate"
+}
+
+private fun isFortuneRevealed(context: Context, userId: Long, displayDate: String): Boolean {
+    if (displayDate.isBlank()) return false
+    return fortunePrefs(context).getBoolean(fortuneRevealKey(userId, displayDate), false)
+}
+
+private fun markFortuneRevealed(context: Context, userId: Long, displayDate: String) {
+    if (displayDate.isBlank()) return
+    fortunePrefs(context).edit().putBoolean(fortuneRevealKey(userId, displayDate), true).apply()
 }
