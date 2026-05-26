@@ -16,10 +16,6 @@ class ChallengeViewModel : ViewModel() {
     var uiState by mutableStateOf(ChallengeUiState())
         private set
 
-    init {
-        refresh()
-    }
-
     fun refresh(showLoading: Boolean = true) {
         viewModelScope.launch {
             uiState = uiState.copy(

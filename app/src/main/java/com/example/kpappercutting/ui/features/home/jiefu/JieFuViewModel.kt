@@ -16,10 +16,6 @@ class JieFuViewModel : ViewModel() {
     var uiState by mutableStateOf(JieFuUiState())
         private set
 
-    init {
-        refresh()
-    }
-
     fun refresh(showLoading: Boolean = true) {
         viewModelScope.launch {
             uiState = uiState.copy(isLoading = showLoading, errorMessage = "")

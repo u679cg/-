@@ -50,6 +50,7 @@ enum class CardState {
 @Composable
 fun JieFuScreen(
     onBack: () -> Unit,
+    refreshKey: Int = 0,
     viewModel: JieFuViewModel = viewModel()
 ) {
     val uiState = viewModel.uiState
@@ -64,8 +65,8 @@ fun JieFuScreen(
     val rotationAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        viewModel.refresh()
+    LaunchedEffect(refreshKey) {
+        viewModel.refresh(showLoading = viewModel.uiState.response == null)
     }
 
     LaunchedEffect(todayCard?.id, todayCard?.displayDate, response?.isCollected) {

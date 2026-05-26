@@ -36,6 +36,7 @@ import java.time.LocalDateTime
 @Composable
 fun ChallengeScreen(
     onBack: () -> Unit,
+    refreshKey: Int = 0,
     viewModel: ChallengeViewModel = viewModel()
 ) {
     BackHandler(onBack = onBack)
@@ -47,8 +48,8 @@ fun ChallengeScreen(
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     val context = LocalContext.current
 
-    LaunchedEffect(Unit) {
-        viewModel.refresh(showLoading = response == null)
+    LaunchedEffect(refreshKey) {
+        viewModel.refresh(showLoading = viewModel.uiState.response == null)
     }
 
     LaunchedEffect(challenge?.id) {

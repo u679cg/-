@@ -114,6 +114,8 @@ fun AppSkeleton() {
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
+        var jieFuRefreshKey by remember { mutableIntStateOf(0) }
+        var challengeRefreshKey by remember { mutableIntStateOf(0) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -273,10 +275,19 @@ fun AppSkeleton() {
                     ) {
                         when (screen) {
                             Screen.Home -> HomeScreen(
-                                onNavigateToJieFu = { navigateTo(Screen.JieFu) },
+                                onNavigateToJieFu = {
+                                    jieFuRefreshKey++
+                                    navigateTo(Screen.JieFu)
+                                },
                                 onNavigateToMiaoXiang = { navigateTo(Screen.MiaoXiang) },
-                                onNavigateToKePu = { navigateTo(Screen.KePu) },
-                                onNavigateToChallenge = { navigateTo(Screen.Challenge) }
+                                onNavigateToKePu = {
+                                    kePuViewModel.refreshKnowledge()
+                                    navigateTo(Screen.KePu)
+                                },
+                                onNavigateToChallenge = {
+                                    challengeRefreshKey++
+                                    navigateTo(Screen.Challenge)
+                                }
                             )
                             Screen.Culture -> CultureScreen(
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
@@ -340,7 +351,10 @@ fun AppSkeleton() {
                                     onRelationsChanged = { relationRefreshKey++ }
                                 )
                             }
-                            Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
+                            Screen.JieFu -> JieFuScreen(
+                                onBack = ::navigateBack,
+                                refreshKey = jieFuRefreshKey
+                            )
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(
                                 uiState = kePuViewModel.uiState, // 【新增传参】
@@ -380,7 +394,8 @@ fun AppSkeleton() {
                             )
 
                             Screen.Challenge -> ChallengeScreen(
-                                onBack = ::navigateBack
+                                onBack = ::navigateBack,
+                                refreshKey = challengeRefreshKey
                             )
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
