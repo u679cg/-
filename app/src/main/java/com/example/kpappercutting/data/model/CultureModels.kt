@@ -22,7 +22,8 @@ data class PatternStep(
 
 data class CultureTechnique(
     val iconResId: Int,
-    val title: String
+    val title: String,
+    val videoUrl: String = ""
 )
 
 data class CulturePattern(

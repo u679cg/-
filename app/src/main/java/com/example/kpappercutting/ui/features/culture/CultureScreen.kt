@@ -26,8 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,7 +56,7 @@ import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.CultureTechnique
 import com.example.kpappercutting.ui.ambientShadow
-import com.example.kpappercutting.ui.features.home.HomeScreen
+import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -65,13 +67,17 @@ import kotlin.math.absoluteValue
 fun CultureScreen(
     viewModel: CultureViewModel = viewModel(),
     onNavigateToDetail: (CultureEra) -> Unit = {},
-    onNavigateToPatternDetail: (CulturePattern) -> Unit = {}
+    onNavigateToPatternDetail: (CulturePattern) -> Unit = {},
+    onNavigateToPatternList: () -> Unit = {},
+    onTechniqueVideoClick: (CultureTechnique) -> Unit = {}
 ) {
     CultureScreenContent(
         uiState = viewModel.uiState,
         onEraSettled = viewModel::selectEra,
         onNavigateToDetail = onNavigateToDetail,
-        onNavigateToPatternDetail = onNavigateToPatternDetail
+        onNavigateToPatternDetail = onNavigateToPatternDetail,
+        onNavigateToPatternList = onNavigateToPatternList,
+        onTechniqueVideoClick = onTechniqueVideoClick
     )
 }
 
@@ -80,7 +86,9 @@ private fun CultureScreenContent(
     uiState: CultureUiState,
     onEraSettled: (Int) -> Unit,
     onNavigateToDetail: (CultureEra) -> Unit,
-    onNavigateToPatternDetail: (CulturePattern) -> Unit
+    onNavigateToPatternDetail: (CulturePattern) -> Unit,
+    onNavigateToPatternList: () -> Unit,
+    onTechniqueVideoClick: (CultureTechnique) -> Unit
 ) {
     val selectedEra = uiState.selectedEra ?: return
     val headerHeight = 200.dp
@@ -126,18 +134,24 @@ private fun CultureScreenContent(
                     onNavigateToDetail = onNavigateToDetail
                 )
                 Spacer(modifier = Modifier.height(18.dp))
-                SectionTitle("剪纸技法")
-                Spacer(modifier = Modifier.height(14.dp))
-                TechniqueSection(uiState.techniques)
+                SectionTitleWithMore(
+                    title = "经典纹样",
+                    onMoreClick = onNavigateToPatternList
+                )
                 Spacer(modifier = Modifier.height(18.dp))
-
-                SectionTitle("经典纹样")
-                Spacer(modifier = Modifier.height(4.dp))
                 ClassicPatternsSection(
-                    items = uiState.patterns,
+                    items = uiState.patterns.take(3),
                     onPatternClick = onNavigateToPatternDetail
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(34.dp))
+
+                SectionTitle("剪纸技法")
+                Spacer(modifier = Modifier.height(24.dp))
+                TechniqueSection(
+                    items = uiState.techniques,
+                    onTechniqueClick = onTechniqueVideoClick
+                )
+                Spacer(modifier = Modifier.height(28.dp))
                 BottomEndMark()
                 Spacer(modifier = Modifier.height(24.dp))
             }
@@ -321,44 +335,117 @@ private fun leap(start: Float, stop: Float, fraction: Float): Float {
 
 @Composable
 private fun TechniqueSection(
-    items: List<CultureTechnique>
+    items: List<CultureTechnique>,
+    onTechniqueClick: (CultureTechnique) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(18.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .ambientShadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(18.dp)
+            ),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFFF8F1E6),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        items.forEach { item ->
-            Card(
-                modifier = Modifier
-                    .weight(1f)
-                    .ambientShadow(
-                        elevation = 8.dp,
-                        shape = RoundedCornerShape(20.dp)
-                    ),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp, vertical = 24.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Text(
+                    text = "中国民俗剪纸技法有哪些你知道吗？快来这里学习吧！",
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFF3E3E3E),
+                    fontSize = 18.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.White.copy(alpha = 0.62f),
+                    border = BorderStroke(1.dp, Color(0xFFEBCB9C))
                 ) {
-                    Image(
-                        painter = painterResource(id = item.iconResId),
-                        contentDescription = item.title,
-                        modifier = Modifier.size(60.dp),
-                        contentScale = ContentScale.Fit
-                    )
-//                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = item.title,
-                        fontSize = 15.sp,
-                        color = Color(0xFF5A5A5A)
+                        text = "Video",
+                        color = Color(0xFF8A5A2D),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            Text(
+                text = "从基础的阴刻阳刻，到复杂的套色、立体剪纸，不同技法各有韵味，快来pick你最喜欢的学习方向吧！",
+                color = Color(0xFF5F5144),
+                fontSize = 12.sp,
+                lineHeight = 20.sp
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                items.forEach { item ->
+                    TechniqueVideoRow(
+                        item = item,
+                        onClick = { onTechniqueClick(item) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TechniqueVideoRow(
+    item: CultureTechnique,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .ambientShadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .noRippleClickable(onClick = onClick),
+        shape = RoundedCornerShape(8.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFEBCB9C)),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(start = 18.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = item.title,
+                modifier = Modifier.weight(1f),
+                color = Color(0xFF7A4B23),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1
+            )
+            Icon(
+                imageVector = Icons.Default.ArrowForward,
+                contentDescription = null,
+                tint = Color(0xFF8A5A2D),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -371,7 +458,7 @@ private fun ClassicPatternsSection(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp,0.dp),
+            .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
@@ -430,6 +517,38 @@ private fun BottomEndMark() {
                 .height(1.dp)
                 .background(Color(0xFFE0DED7))
         )
+    }
+}
+
+@Composable
+private fun SectionTitleWithMore(
+    title: String,
+    onMoreClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionTitle(title)
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier
+                .noRippleClickable(onClick = onMoreClick)
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "更多",
+                color = Color(0xFF8E8E8E),
+                fontSize = 14.sp
+            )
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowRight,
+                contentDescription = null,
+                tint = Color(0xFF8E8E8E),
+                modifier = Modifier.size(22.dp)
+            )
+        }
     }
 }
 

@@ -3,6 +3,9 @@ package com.example.kpappercutting.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -23,6 +26,7 @@ import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
+import com.example.kpappercutting.data.model.CultureTechnique
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.features.login.LoginScreen
@@ -36,6 +40,7 @@ import com.example.kpappercutting.ui.features.creation.CreateRoute
 import com.example.kpappercutting.ui.features.culture.*
 import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailScreen
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
+import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternListScreen
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
@@ -54,7 +59,7 @@ import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
-    HistoryDetail, PatternDetail,
+    HistoryDetail, PatternDetail, PatternList,
     EditProfile,
     Settings,
     ChangePassword,
@@ -127,6 +132,7 @@ fun AppSkeleton() {
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
                 currentScreen != Screen.KePu && currentScreen != Screen.KePuCollection && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
+                currentScreen != Screen.PatternList &&
                 currentScreen != Screen.EditProfile &&
                 currentScreen != Screen.Settings &&
                 currentScreen != Screen.ChangePassword &&
@@ -139,6 +145,7 @@ fun AppSkeleton() {
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
                 currentScreen == Screen.Culture ||
                 currentScreen == Screen.HistoryDetail ||
+                currentScreen == Screen.PatternList ||
                 currentScreen == Screen.Settings ||
                 currentScreen == Screen.Profile ||
                 currentScreen == Screen.UserProfile ||
@@ -181,6 +188,20 @@ fun AppSkeleton() {
             selectedFollowListUser = user
             selectedFollowListTab = tab
             navigateTo(Screen.FollowList)
+        }
+
+        fun openTechniqueVideo(technique: CultureTechnique) {
+            if (technique.videoUrl.isBlank()) {
+                Toast.makeText(context, "视频地址待配置", Toast.LENGTH_SHORT).show()
+                return
+            }
+
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(technique.videoUrl))
+            runCatching {
+                context.startActivity(intent)
+            }.onFailure {
+                Toast.makeText(context, "无法打开视频链接", Toast.LENGTH_SHORT).show()
+            }
         }
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -264,7 +285,7 @@ fun AppSkeleton() {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             .then(
-                                if (screen == Screen.Culture || screen == Screen.Profile || screen == Screen.UserProfile) {
+                                if (screen == Screen.Culture || screen == Screen.PatternList || screen == Screen.Profile || screen == Screen.UserProfile) {
                                     Modifier
                                 } else {
                                     Modifier.statusBarsPadding()
@@ -291,7 +312,9 @@ fun AppSkeleton() {
                             )
                             Screen.Culture -> CultureScreen(
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
-                                onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) }
+                                onNavigateToPatternDetail = { pat -> selectedPatternData = pat; navigateTo(Screen.PatternDetail) },
+                                onNavigateToPatternList = { navigateTo(Screen.PatternList) },
+                                onTechniqueVideoClick = ::openTechniqueVideo
                             )
                             Screen.Create -> CreateRoute(onBack = ::navigateBack)
 
@@ -400,6 +423,13 @@ fun AppSkeleton() {
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, ::navigateBack) }
+                            Screen.PatternList -> PatternListScreen(
+                                onBack = ::navigateBack,
+                                onPatternClick = { pat ->
+                                    selectedPatternData = pat
+                                    navigateTo(Screen.PatternDetail)
+                                }
+                            )
 
                             Screen.Settings -> SettingsScreen(
                                 onBack = ::navigateBack,
