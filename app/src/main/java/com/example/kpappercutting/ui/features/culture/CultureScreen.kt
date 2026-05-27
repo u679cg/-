@@ -123,7 +123,7 @@ private fun CultureScreenContent(
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                     )
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(Color(0xFFFDFDFC))
+                    .background(Color(0xFFF8F1E7))
                     .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
                 PaperCutHistorySection(
@@ -363,7 +363,7 @@ private fun TechniqueSection(
                     text = "中国民俗剪纸技法有哪些你知道吗？快来这里学习吧！",
                     modifier = Modifier.weight(1f),
                     color = Color(0xFF3E3E3E),
-                    fontSize = 18.sp,
+                    fontSize = 16.sp,
                     lineHeight = 24.sp,
                     fontWeight = FontWeight.Medium
                 )
