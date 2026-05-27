@@ -11,7 +11,6 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
-import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -29,7 +28,7 @@ private data class ManualCreaseStep(
 class CreateViewModel : ViewModel() {
     val engine = PaperCutEngine()
     private val apiService = ApiService.create()
-    private val gson = Gson()
+    private val gson = CreationDraftJson.gson
     private val creaseToolController = FoldCreaseToolController()
     private val paperGeometryEngine = PaperGeometryEngine()
 
@@ -276,7 +275,10 @@ class CreateViewModel : ViewModel() {
                 error("草稿下载失败：${response.code()}")
             }
             val body = response.body()?.string().orEmpty()
-            gson.fromJson(body, PersistentCreationDraft::class.java)
+            when (val result = CreationDraftStore.importDraftJson(body)) {
+                is DraftLoadResult.Success -> result.draftFile.draft
+                is DraftLoadResult.Invalid -> error(result.reason)
+            }
         }
         restoreSavedDraft(draft, localDraftId = null)
     }.also {
@@ -317,7 +319,7 @@ class CreateViewModel : ViewModel() {
         val previewBitmap = engine.renderSquareShareBitmap()
             ?: error("当前没有可分享的剪纸内容")
         val draft = if (includeDraft) {
-            engine.exportPersistentDraft(expandFoldedForSharing = true)
+            engine.exportPersistentDraft()
                 ?: error("当前画布还没有可分享的草稿内容")
         } else {
             null
@@ -338,8 +340,13 @@ class CreateViewModel : ViewModel() {
 
             val draftUrl = if (includeDraft) {
                 val draftToUpload = requireNotNull(draft)
+                val draftFileToUpload = CreationDraftFile(
+                    draft = draftToUpload,
+                    previewImageBase64 = previewBitmap.toPngBase64(),
+                    source = DraftSource.SHARED
+                )
                 val draftFile = File(context.cacheDir, "creation_draft_${UUID.randomUUID()}.json").apply {
-                    writeText(gson.toJson(draftToUpload))
+                    writeText(gson.toJson(draftFileToUpload))
                 }
                 val draftPart = MultipartBody.Part.createFormData(
                     "draft",
