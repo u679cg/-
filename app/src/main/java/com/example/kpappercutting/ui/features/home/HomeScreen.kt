@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -30,11 +31,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.kpappercutting.R
+import com.example.kpappercutting.data.model.OfficialInfoCategories
+import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.ui.noRippleClickable
+import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.CreamYellow
 import com.example.kpappercutting.ui.theme.PanmenFontFamily
@@ -43,12 +50,16 @@ import kotlinx.coroutines.launch
 
 // 1. 修改 HomeScreen 签名，接收跳转函数
 @Composable
-fun HomeScreen(onNavigateToJieFu: () -> Unit = {},
-               onNavigateToMiaoXiang: () -> Unit = {}, // <-- 加上这个参数,首页图标绑定点击事件
-               onNavigateToKePu: () -> Unit = {}, // <-- 加上参数
-               onNavigateToChallenge: () -> Unit = {} // <-- 加上参数
+fun HomeScreen(
+    viewModel: HomeViewModel = viewModel(),
+    onNavigateToJieFu: () -> Unit = {},
+    onNavigateToMiaoXiang: () -> Unit = {}, // <-- 加上这个参数,首页图标绑定点击事件
+    onNavigateToKePu: () -> Unit = {}, // <-- 加上参数
+    onNavigateToChallenge: () -> Unit = {}, // <-- 加上参数
+    onNavigateToOfficialInfoDetail: (OfficialInfoItem) -> Unit = {}
 
-               ) {
+) {
+    val uiState = viewModel.uiState
     // <-- 修改这里
     // 使用 Column 并开启纵向滚动
     Column(
@@ -110,8 +121,159 @@ fun HomeScreen(onNavigateToJieFu: () -> Unit = {},
             )
         }
 
-        // 此处下方可以继续添加动态列表 (LazyColumn 处理)
-        Spacer(modifier = Modifier.height(100.dp)) // 留出底部栏空间
+        Spacer(modifier = Modifier.height(22.dp))
+        OfficialInfoSection(
+            uiState = uiState,
+            onCategorySelect = viewModel::selectOfficialInfoCategory,
+            onInfoClick = onNavigateToOfficialInfoDetail
+        )
+        Spacer(modifier = Modifier.height(86.dp)) // 留出底部栏空间
+    }
+}
+
+@Composable
+private fun OfficialInfoSection(
+    uiState: HomeUiState,
+    onCategorySelect: (String) -> Unit,
+    onInfoClick: (OfficialInfoItem) -> Unit
+) {
+    val selectedInfo = uiState.selectedOfficialInfo
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        OfficialInfoCategories.forEach { category ->
+            val selected = category.key == uiState.selectedOfficialInfoCategory
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(42.dp)
+                    .padding(horizontal = 4.dp)
+                    .noRippleClickable { onCategorySelect(category.key) },
+                shape = RoundedCornerShape(22.dp),
+                color = if (selected) Color(0xFFB82626) else Color(0xFFF8F1E8),
+                shadowElevation = 0.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = category.label,
+                        color = if (selected) Color.White else Color(0xFF4F4A45),
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(24.dp))
+
+    when {
+        uiState.isLoadingOfficialInfo -> {
+            OfficialInfoMessageCard("官方资讯加载中...")
+        }
+        selectedInfo != null -> {
+            OfficialInfoCard(
+                item = selectedInfo,
+                onClick = { onInfoClick(selectedInfo) }
+            )
+        }
+        else -> {
+            OfficialInfoMessageCard(uiState.officialInfoError ?: "暂无官方资讯")
+        }
+    }
+}
+
+@Composable
+private fun OfficialInfoMessageCard(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(140.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFFF8F1E8)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = text, color = Color(0xFF8A7A68), fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun OfficialInfoCard(
+    item: OfficialInfoItem,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .ambientShadow(elevation = 10.dp, shape = RoundedCornerShape(22.dp))
+            .noRippleClickable(onClick = onClick),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        shadowElevation = 0.dp
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(164.dp)
+                    .background(Color(0xFFEFE5D8)),
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = item.fullCoverImageUrl,
+                    contentDescription = item.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+                if (item.hasVideo) {
+                    Surface(
+                        modifier = Modifier.size(58.dp),
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFB82626)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+                Text(
+                    text = item.title,
+                    color = Color(0xFF303030),
+                    fontSize = 20.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = item.summary,
+                    color = Color(0xFF4D4D4D),
+                    fontSize = 14.sp,
+                    lineHeight = 24.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = item.publishDate,
+                    color = Color(0xFF4D4D4D),
+                    fontSize = 15.sp,
+                    letterSpacing = 2.sp
+                )
+            }
+        }
     }
 }
 

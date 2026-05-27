@@ -19,6 +19,7 @@ import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.KnowledgeOpenResponse
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
+import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -142,7 +143,11 @@ interface ApiService {
     @POST("api/knowledge/submissions")
     suspend fun createKnowledgeSubmission(@Body request: KnowledgeSubmissionRequest): Response<KnowledgeSubmissionItem>
 
+    @GET("api/official-info/home")
+    suspend fun getHomeOfficialInfo(): Response<List<OfficialInfoItem>>
 
+    @GET("api/official-info/{infoId}")
+    suspend fun getOfficialInfoDetail(@Path("infoId") infoId: Long): Response<OfficialInfoItem>
 
     @GET("api/users/{userId}")
     suspend fun getUserProfile(

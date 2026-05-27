@@ -27,6 +27,7 @@ import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.CultureTechnique
+import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.features.login.LoginScreen
@@ -42,6 +43,7 @@ import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailSc
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternListScreen
 import com.example.kpappercutting.ui.features.home.HomeScreen
+import com.example.kpappercutting.ui.features.home.OfficialInfoDetailScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
@@ -60,6 +62,7 @@ import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
     HistoryDetail, PatternDetail, PatternList,
+    OfficialInfoDetail,
     EditProfile,
     Settings,
     ChangePassword,
@@ -114,6 +117,7 @@ fun AppSkeleton() {
         val currentScreen = backStack.last()
         var selectedHistoryEraData by remember { mutableStateOf<CultureEra?>(null) }
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
+        var selectedOfficialInfo by remember { mutableStateOf<OfficialInfoItem?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
         var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
@@ -133,6 +137,7 @@ fun AppSkeleton() {
                 currentScreen != Screen.KePu && currentScreen != Screen.KePuCollection && currentScreen != Screen.Challenge &&
                 currentScreen != Screen.HistoryDetail && currentScreen != Screen.PatternDetail &&
                 currentScreen != Screen.PatternList &&
+                currentScreen != Screen.OfficialInfoDetail &&
                 currentScreen != Screen.EditProfile &&
                 currentScreen != Screen.Settings &&
                 currentScreen != Screen.ChangePassword &&
@@ -308,6 +313,10 @@ fun AppSkeleton() {
                                 onNavigateToChallenge = {
                                     challengeRefreshKey++
                                     navigateTo(Screen.Challenge)
+                                },
+                                onNavigateToOfficialInfoDetail = { info ->
+                                    selectedOfficialInfo = info
+                                    navigateTo(Screen.OfficialInfoDetail)
                                 }
                             )
                             Screen.Culture -> CultureScreen(
@@ -430,6 +439,12 @@ fun AppSkeleton() {
                                     navigateTo(Screen.PatternDetail)
                                 }
                             )
+                            Screen.OfficialInfoDetail -> selectedOfficialInfo?.let { info ->
+                                OfficialInfoDetailScreen(
+                                    item = info,
+                                    onBack = ::navigateBack
+                                )
+                            }
 
                             Screen.Settings -> SettingsScreen(
                                 onBack = ::navigateBack,

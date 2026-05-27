@@ -5,8 +5,48 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.kpappercutting.data.network.ApiService
+import kotlinx.coroutines.launch
 
 class HomeViewModel : ViewModel() {
+    private val api = ApiService.create()
+
     var uiState by mutableStateOf(HomeUiState())
         private set
+
+    init {
+        refreshOfficialInfo()
+    }
+
+    fun selectOfficialInfoCategory(category: String) {
+        if (category == uiState.selectedOfficialInfoCategory) return
+        uiState = uiState.copy(selectedOfficialInfoCategory = category)
+    }
+
+    fun refreshOfficialInfo() {
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoadingOfficialInfo = true, officialInfoError = null)
+            try {
+                val response = api.getHomeOfficialInfo()
+                if (response.isSuccessful) {
+                    uiState = uiState.copy(
+                        isLoadingOfficialInfo = false,
+                        officialInfoItems = response.body().orEmpty(),
+                        officialInfoError = null
+                    )
+                } else {
+                    uiState = uiState.copy(
+                        isLoadingOfficialInfo = false,
+                        officialInfoError = "官方资讯加载失败"
+                    )
+                }
+            } catch (e: Exception) {
+                uiState = uiState.copy(
+                    isLoadingOfficialInfo = false,
+                    officialInfoError = "官方资讯暂不可用"
+                )
+            }
+        }
+    }
 }
