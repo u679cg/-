@@ -48,13 +48,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.util.GalleryExporter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class CreateSubRoute {
     MAIN,
     ADD_PATTERN,
-    AI_PORTRAIT
+    AI_IMAGE
 }
 
 private enum class CreatePublishType(
@@ -79,7 +80,6 @@ fun CreateRoute(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val generationRepository = remember(context) { StubAiPortraitGenerationRepository(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val foldSensorController = remember(context, viewModel) {
         FoldSensorController(context) { progress, returnedToNeutral ->
@@ -171,21 +171,30 @@ fun CreateRoute(
         }
     }
 
-    LaunchedEffect(context, portraitPreviewUriString) {
-        portraitPreviewBitmap = portraitPreviewUriString
-            ?.let(Uri::parse)
-            ?.let { previewUri ->
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        val source = ImageDecoder.createSource(context.contentResolver, previewUri)
-                        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        }
-                    }
-                }.getOrNull()
-            }
-    }
+    LaunchedEffect(currentSubRoute, CreateSessionMemoryStore.pendingAiImportUriString) {
+        val pendingUri = CreateSessionMemoryStore.pendingAiImportUriString
+        if (currentSubRoute != CreateSubRoute.MAIN || pendingUri == null) return@LaunchedEffect
 
+        val pendingBitmap = withContext(Dispatchers.IO) {
+            decodeBitmapFromUriString(context, pendingUri)
+        } ?: run {
+            CreateSessionMemoryStore.pendingAiImportUriString = null
+            Toast.makeText(context, "AI 图片读取失败", Toast.LENGTH_SHORT).show()
+            return@LaunchedEffect
+        }
+
+        repeat(12) {
+            val applied = viewModel.engine.importSketchBitmap(
+                bitmap = pendingBitmap,
+                clearExistingSketch = true
+            )
+            if (applied) {
+                CreateSessionMemoryStore.pendingAiImportUriString = null
+                viewModel.persistSession()
+                Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
+                return@LaunchedEffect
+            }
+            delay(120)
     LaunchedEffect(Unit) {
         if (!didInitializeEntrySession && initialDraftUrl.isNullOrBlank() && initialLocalDraftId.isNullOrBlank()) {
             didInitializeEntrySession = true
@@ -246,6 +255,7 @@ fun CreateRoute(
                     portraitStatusMessage = portraitStatusMessage
                 )
         }
+        Toast.makeText(context, "画布尚未准备好，请稍后再试", Toast.LENGTH_SHORT).show()
     }
 
     when (currentSubRoute) {
@@ -268,7 +278,7 @@ fun CreateRoute(
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        currentSubRoute = CreateSubRoute.AI_PORTRAIT
+                        currentSubRoute = CreateSubRoute.AI_IMAGE
                     }
                 },
                 onMenuAction = { action ->
@@ -316,68 +326,25 @@ fun CreateRoute(
             )
         }
 
-        CreateSubRoute.AI_PORTRAIT -> {
-            AiPortraitGenerationScreen(
-                previewBitmap = portraitPreviewBitmap,
-                isProcessing = isPortraitProcessing,
-                statusMessage = portraitStatusMessage,
-                initialSessionState = CreateSessionMemoryStore.routeSessionState,
+        CreateSubRoute.AI_IMAGE -> {
+            AiImageGenerationRoute(
+                title = "AI 创作",
                 onBack = { currentSubRoute = CreateSubRoute.MAIN },
-                onSessionStateChange = { sessionState ->
-                    CreateSessionMemoryStore.routeSessionState = sessionState.copy(
-                        portraitPreviewUriString = portraitPreviewUriString,
-                        portraitStatusMessage = portraitStatusMessage
+                onUseForPaperCut = { image ->
+                    val applied = viewModel.engine.importSketchBitmap(
+                        bitmap = image.bitmap,
+                        clearExistingSketch = true
                     )
-                },
-                onGenerate = { request ->
-                    coroutineScope.launch {
-                        isPortraitProcessing = true
-                        portraitStatusMessage = "正在准备上传参考图并请求生成预览..."
-                        val generationResult = withContext(Dispatchers.IO) {
-                            generationRepository.generatePreview(request)
-                        }
-                        isPortraitProcessing = false
-                        generationResult.fold(
-                            onSuccess = { result ->
-                                portraitPreviewBitmap = result.previewBitmap
-                                portraitPreviewUriString = result.upload.localCacheUri.toString()
-                                portraitStatusMessage = result.statusMessage
-                                Toast.makeText(context, "预览结果已回填", Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = { throwable ->
-                                portraitPreviewBitmap = null
-                                portraitPreviewUriString = null
-                                portraitStatusMessage = null
-                                Toast.makeText(
-                                    context,
-                                    throwable.message ?: "AI 预览生成失败",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
-                    }
-                },
-                onApplyToCanvas = { clearExistingSketch ->
-                    val preview = portraitPreviewBitmap
-                    if (preview == null) {
-                        Toast.makeText(context, "请先生成预览结果", Toast.LENGTH_SHORT).show()
+                    if (applied) {
+                        viewModel.persistSession()
+                        Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
+                        currentSubRoute = CreateSubRoute.MAIN
                     } else {
-                        val applied = viewModel.engine.importSketchBitmap(
-                            bitmap = preview,
-                            clearExistingSketch = clearExistingSketch
-                        )
-                        if (applied) {
-                            Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
-                            portraitPreviewUriString = null
-                            CreateSessionMemoryStore.routeSessionState = null
-                            currentSubRoute = CreateSubRoute.MAIN
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                        Toast.makeText(
+                            context,
+                            "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
             )
@@ -657,4 +624,16 @@ private fun CreatePublishSheet(
             }
         }
     }
+}
+
+private fun decodeBitmapFromUriString(
+    context: android.content.Context,
+    uriString: String
+): Bitmap? {
+    return runCatching {
+        val source = ImageDecoder.createSource(context.contentResolver, Uri.parse(uriString))
+        ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }.getOrNull()
 }
