@@ -191,6 +191,12 @@ class PaperCutEngine {
     private var strokePendingEntry = false
     private var renderVersionInternal = 0
     private var loadedBitmap: Bitmap? = null
+    // Traditional fold state has three path layers: preFoldPaperPath is the
+    // unfolded baseline before entering fold mode, foldedBasePath is that same
+    // baseline collapsed into the folded state (not the complete folded
+    // boundary), and mainPath is the current visible/editable paper. Keeping
+    // this split makes fold -> unfold -> fold idempotent because unfoldLogic
+    // only expands cuts made after folding.
     private var preFoldPaperPath: Path? = null
     private var preFoldSketchBitmap: Bitmap? = null
     private var foldedBasePath: Path? = null
@@ -1647,10 +1653,10 @@ class PaperCutEngine {
         mainPath = Path(foldedBoundary).apply {
             op(removedFromFoldedBase, Path.Op.DIFFERENCE)
         }
-        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
+        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, mainPath)
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
-        foldedBasePath = Path(foldedBoundary)
+        foldedBasePath = Path(mainPath)
         foldedBaseSketchBitmap = sketchBitmap.deepCopy()
         isFolded = true
         updatePaperRegion()
@@ -1774,9 +1780,7 @@ class PaperCutEngine {
             if (preFoldSketchBitmap == null) {
                 preFoldSketchBitmap = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
             }
-            if (foldedBaseSketchBitmap == null) {
-                foldedBaseSketchBitmap = sketchBitmap.deepCopy()
-            }
+            normalizeTraditionalFoldBaseAfterRestore()
             return
         }
 
@@ -1788,6 +1792,28 @@ class PaperCutEngine {
             sketchCanvas = Canvas(sketchBitmap!!)
         }
         clearTraditionalFoldArtifacts()
+    }
+
+    private fun normalizeTraditionalFoldBaseAfterRestore() {
+        val restoredPreFoldPaperPath = preFoldPaperPath ?: return
+        val unfoldedBasePath = buildUnfoldBasePath(currentCanvasSpec)
+        val removedBeforeFold = captureRemovedArea(unfoldedBasePath, restoredPreFoldPaperPath)
+        val collapsedRemovedBeforeFold = if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+            collapseContinuousHalfFoldRemovedArea(removedBeforeFold)
+        } else {
+            currentFoldGeometry()?.let { geometry ->
+                collapsePathByFoldSymmetry(
+                    path = removedBeforeFold,
+                    geometry = geometry
+                )
+            } ?: removedBeforeFold
+        }
+        val foldedBoundary = createCanvasBoundaryPath(currentCanvasSpec)
+        foldedBasePath = Path(foldedBoundary).apply {
+            op(collapsedRemovedBeforeFold, Path.Op.DIFFERENCE)
+        }
+        foldedBaseSketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBasePath!!)
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
     }
 
     private fun saveSnapshot() {
@@ -2076,10 +2102,10 @@ class PaperCutEngine {
         mainPath = Path(foldedBoundary).apply {
             op(removedFromFoldedBase, Path.Op.DIFFERENCE)
         }
-        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
+        sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, mainPath)
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
-        foldedBasePath = Path(foldedBoundary)
+        foldedBasePath = Path(mainPath)
         foldedBaseSketchBitmap = sketchBitmap.deepCopy()
         isFolded = true
         updatePaperRegion()

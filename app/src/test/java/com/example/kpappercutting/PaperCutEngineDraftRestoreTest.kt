@@ -10,6 +10,7 @@ import com.example.kpappercutting.ui.features.creation.CreationDraftStore
 import com.example.kpappercutting.ui.features.creation.DraftSource
 import com.example.kpappercutting.ui.features.creation.DraftLoadResult
 import com.example.kpappercutting.ui.features.creation.FoldMode
+import com.example.kpappercutting.ui.features.creation.FoldCanvasRegistry
 import com.example.kpappercutting.ui.features.creation.PersistentContour
 import com.example.kpappercutting.ui.features.creation.PersistentCreationDraft
 import com.example.kpappercutting.ui.features.creation.PersistentFoldStateType
@@ -177,35 +178,120 @@ class PaperCutEngineDraftRestoreTest {
     }
 
     @Test
-    fun foldedDraftRestorePreservesSavedFoldedBasePath() {
+    fun foldedDraftRestoreNormalizesLegacyFullFoldedBasePath() {
         val foldedDraft = PaperCutEngine().run {
             attachSize(1000, 1000)
+            applyPatternCut(
+                Path().apply {
+                    addCircle(500f, 260f, 36f, Path.Direction.CW)
+                }
+            )
             toggleFold()
             requireNotNull(exportPersistentDraft())
         }
-        val savedFoldedBasePath = requireNotNull(
-            PersistentPath.from(
-                Path().apply {
-                    addRect(123f, 234f, 345f, 456f, Path.Direction.CW)
-                }
-            )
-        )
-        val draftWithSavedBase = foldedDraft.copy(foldedBasePath = savedFoldedBasePath)
+        val legacyFullFoldedBasePath = PaperCutEngine().run {
+            attachSize(1000, 1000)
+            toggleFold()
+            requireNotNull(exportPersistentDraft()).foldedBasePath
+        }
+        val legacyDraft = foldedDraft.copy(foldedBasePath = legacyFullFoldedBasePath)
 
         val restored = PaperCutEngine().apply {
-            restorePersistentDraft(draftWithSavedBase)
+            restorePersistentDraft(legacyDraft)
         }
         val restoredDraft = requireNotNull(restored.exportPersistentDraft())
         val restoredFoldedBasePath = requireNotNull(restoredDraft.foldedBasePath)
-        val restoredBounds = requireNotNull(restoredFoldedBasePath.bounds)
 
         assertTrue(restoredDraft.isFolded)
-        assertEquals(savedFoldedBasePath.boundsWidth(), restoredFoldedBasePath.boundsWidth(), 0.01f)
-        assertEquals(savedFoldedBasePath.boundsHeight(), restoredFoldedBasePath.boundsHeight(), 0.01f)
-        assertEquals(123f, restoredBounds.left, 0.01f)
-        assertEquals(234f, restoredBounds.top, 0.01f)
-        assertEquals(345f, restoredBounds.right, 0.01f)
-        assertEquals(456f, restoredBounds.bottom, 0.01f)
+        assertPersistentPathsEquivalent(requireNotNull(foldedDraft.foldedBasePath), restoredFoldedBasePath)
+        assertPersistentPathsEquivalent(foldedDraft.mainPath, restoredDraft.mainPath)
+
+        restored.toggleFold()
+        val expandedDraft = requireNotNull(restored.exportPersistentDraft())
+        assertFalse(expandedDraft.isFolded)
+        assertPersistentPathsEquivalent(requireNotNull(restoredDraft.preFoldPaperPath), expandedDraft.mainPath)
+
+        repeat(10) {
+            restored.toggleFold()
+            assertPersistentPathsEquivalent(restoredDraft.mainPath, requireNotNull(restored.exportPersistentDraft()).mainPath)
+            restored.toggleFold()
+            assertPersistentPathsEquivalent(expandedDraft.mainPath, requireNotNull(restored.exportPersistentDraft()).mainPath)
+        }
+    }
+
+    @Test
+    fun foldedDraftRestoreDoesNotRepeatPreFoldCutsAfterNewFoldedCut() {
+        val foldedDraft = PaperCutEngine().run {
+            attachSize(1000, 1000)
+            applyPatternCut(
+                Path().apply {
+                    addCircle(500f, 260f, 36f, Path.Direction.CW)
+                }
+            )
+            toggleFold()
+            requireNotNull(exportPersistentDraft())
+        }
+        val legacyFullFoldedBasePath = PaperCutEngine().run {
+            attachSize(1000, 1000)
+            toggleFold()
+            requireNotNull(exportPersistentDraft()).foldedBasePath
+        }
+        val restored = PaperCutEngine().apply {
+            restorePersistentDraft(foldedDraft.copy(foldedBasePath = legacyFullFoldedBasePath))
+            applyPatternCut(
+                Path().apply {
+                    addCircle(500f, 145f, 28f, Path.Direction.CW)
+                }
+            )
+        }
+
+        restored.toggleFold()
+        val expandedAfterFoldedCut = requireNotNull(restored.exportPersistentDraft()).mainPath
+        assertFalse(persistentPathsEquivalent(requireNotNull(foldedDraft.preFoldPaperPath), expandedAfterFoldedCut))
+
+        repeat(10) {
+            restored.toggleFold()
+            restored.toggleFold()
+            assertPersistentPathsEquivalent(expandedAfterFoldedCut, requireNotNull(restored.exportPersistentDraft()).mainPath)
+        }
+    }
+
+    @Test
+    fun continuousHalfFoldLegacyDraftRestoreIsStableAcrossToggleCycles() {
+        val foldedDraft = PaperCutEngine().run {
+            attachSize(1000, 1000)
+            setFoldCanvasSpec(FoldCanvasRegistry.getContinuousHalfFoldSpec(4))
+            applyPatternCut(
+                Path().apply {
+                    addCircle(500f, 260f, 36f, Path.Direction.CW)
+                }
+            )
+            toggleFold()
+            requireNotNull(exportPersistentDraft())
+        }
+        val legacyFullFoldedBasePath = PaperCutEngine().run {
+            attachSize(1000, 1000)
+            setFoldCanvasSpec(FoldCanvasRegistry.getContinuousHalfFoldSpec(4))
+            toggleFold()
+            requireNotNull(exportPersistentDraft()).foldedBasePath
+        }
+        val restored = PaperCutEngine().apply {
+            restorePersistentDraft(foldedDraft.copy(foldedBasePath = legacyFullFoldedBasePath))
+        }
+        val restoredDraft = requireNotNull(restored.exportPersistentDraft())
+
+        assertPersistentPathsEquivalent(requireNotNull(foldedDraft.foldedBasePath), requireNotNull(restoredDraft.foldedBasePath))
+
+        restored.toggleFold()
+        val expandedDraft = requireNotNull(restored.exportPersistentDraft())
+        assertPersistentPathsEquivalent(requireNotNull(restoredDraft.preFoldPaperPath), expandedDraft.mainPath)
+
+        repeat(10) {
+            restored.toggleFold()
+            assertPersistentPathsEquivalent(restoredDraft.mainPath, requireNotNull(restored.exportPersistentDraft()).mainPath)
+            restored.toggleFold()
+            assertPersistentPathsEquivalent(expandedDraft.mainPath, requireNotNull(restored.exportPersistentDraft()).mainPath)
+        }
     }
 
     @Test
@@ -275,7 +361,7 @@ class PaperCutEngineDraftRestoreTest {
         val restoredFoldedBaseSketch = requireNotNull(restoredDraft.foldedBaseSketchBitmapPngBase64.toBitmapOrNull())
 
         assertEquals(Color.RED, restoredPreFoldSketch.getPixel(0, 0))
-        assertEquals(Color.BLUE, restoredFoldedBaseSketch.getPixel(0, 0))
+        assertEquals(Color.RED, restoredFoldedBaseSketch.getPixel(500, 500))
     }
 
     @Test
@@ -727,6 +813,22 @@ class PaperCutEngineDraftRestoreTest {
     private fun PersistentPath.boundsHeight(): Float {
         val ys = contours.flatMap { it.points }.ifEmpty { points }.map { it.y }
         return (ys.maxOrNull() ?: 0f) - (ys.minOrNull() ?: 0f)
+    }
+
+    private fun assertPersistentPathsEquivalent(expected: PersistentPath, actual: PersistentPath) {
+        assertTrue(persistentPathsEquivalent(expected, actual))
+    }
+
+    private fun persistentPathsEquivalent(expected: PersistentPath, actual: PersistentPath): Boolean {
+        val expectedPath = expected.toPath()
+        val actualPath = actual.toPath()
+        val expectedOnly = Path(expectedPath).apply {
+            op(actualPath, Path.Op.DIFFERENCE)
+        }
+        val actualOnly = Path(actualPath).apply {
+            op(expectedPath, Path.Op.DIFFERENCE)
+        }
+        return expectedOnly.isEmpty && actualOnly.isEmpty
     }
 
     private fun coloredPngBase64(
