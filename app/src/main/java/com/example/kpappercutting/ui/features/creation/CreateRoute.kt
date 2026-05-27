@@ -93,12 +93,10 @@ fun CreateRoute(
     }
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
     var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
-    var portraitPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var portraitPreviewUriString by rememberSaveable {
         mutableStateOf(CreateSessionMemoryStore.routeSessionState?.portraitPreviewUriString)
     }
     var portraitStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
-    var isPortraitProcessing by rememberSaveable { mutableStateOf(false) }
     var isShareSheetVisible by rememberSaveable { mutableStateOf(false) }
     var publishType by rememberSaveable { mutableStateOf<CreatePublishType?>(null) }
     var isPublishing by rememberSaveable { mutableStateOf(false) }
@@ -195,6 +193,12 @@ fun CreateRoute(
                 return@LaunchedEffect
             }
             delay(120)
+        }
+
+        CreateSessionMemoryStore.pendingAiImportUriString = null
+        Toast.makeText(context, "画布尚未准备好，请稍后再试", Toast.LENGTH_SHORT).show()
+    }
+
     LaunchedEffect(Unit) {
         if (!didInitializeEntrySession && initialDraftUrl.isNullOrBlank() && initialLocalDraftId.isNullOrBlank()) {
             didInitializeEntrySession = true
@@ -255,7 +259,6 @@ fun CreateRoute(
                     portraitStatusMessage = portraitStatusMessage
                 )
         }
-        Toast.makeText(context, "画布尚未准备好，请稍后再试", Toast.LENGTH_SHORT).show()
     }
 
     when (currentSubRoute) {

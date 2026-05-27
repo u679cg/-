@@ -377,21 +377,45 @@ fun AppSkeleton() {
                                     kePuViewModel.refreshCollections() // 跳转前请求收集列表
                                     navigateTo(Screen.KePuCollection)
                                 },
-                                onKnowledgeClick = kePuViewModel::markReadAndCollect
+                                onKnowledgeClick = kePuViewModel::openKnowledge,
+                                onAnswerKnowledge = kePuViewModel::answerKnowledge,
+                                onCollectKnowledge = kePuViewModel::collectKnowledge,
+                                onClearError = kePuViewModel::clearError
                             )
                             Screen.KePuCollection -> KePuCollectionScreen(
                                 collectionList = kePuViewModel.collectionList, // 【修改点】传入独立的收集列表
+                                submissionList = kePuViewModel.submissionList,
                                 isLoading = kePuViewModel.uiState.isLoadingCollections,
-                                onBack = ::navigateBack
+                                isSubmitting = kePuViewModel.uiState.isSubmitting,
+                                onBack = ::navigateBack,
+                                onSubmitKnowledge = { category,
+                                    title,
+                                    content,
+                                    questionType,
+                                    questionText,
+                                    optionsJson,
+                                    answer,
+                                    answerExplanation,
+                                    imageUris,
+                                    onDone ->
+                                    kePuViewModel.submitKnowledge(
+                                        context = context,
+                                        category = category,
+                                        title = title,
+                                        content = content,
+                                        questionType = questionType,
+                                        questionText = questionText,
+                                        optionsJson = optionsJson,
+                                        answer = answer,
+                                        answerExplanation = answerExplanation,
+                                        imageUris = imageUris,
+                                        onDone = onDone
+                                    )
+                                }
                             )
 
                             Screen.Challenge -> ChallengeScreen(
-                                onBack = ::navigateBack,
-                                onNavigateToPublish = { challengeTag ->
-                                    pendingChallengeTag = challengeTag
-                                    communityViewModel.refreshPostCategories()
-                                    navigateTo(Screen.PublishPost)
-                                }
+                                onBack = ::navigateBack
                             )
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
