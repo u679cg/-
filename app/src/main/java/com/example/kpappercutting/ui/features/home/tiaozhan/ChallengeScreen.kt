@@ -1,5 +1,6 @@
 package com.example.kpappercutting.ui.features.home.tiaozhan
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,28 +12,81 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.kpappercutting.data.model.ChallengeDto
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.ambientShadow
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.LocalDateTime
 
 @Composable
-fun ChallengeScreen(onBack: () -> Unit) {
+fun ChallengeScreen(
+    onBack: () -> Unit,
+    refreshKey: Int = 0,
+    viewModel: ChallengeViewModel = viewModel()
+) {
     BackHandler(onBack = onBack)
 
+    val uiState = viewModel.uiState
+    val response = uiState.response
+    val challenge = response?.challenge
+    val deadline = challenge?.deadlineDateTime()
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    val context = LocalContext.current
+
+    LaunchedEffect(refreshKey) {
+        viewModel.refresh(showLoading = viewModel.uiState.response == null)
+    }
+
+    LaunchedEffect(challenge?.id) {
+        while (true) {
+            now = LocalDateTime.now()
+            delay(1000)
+        }
+    }
+
+    LaunchedEffect(challenge?.id, response?.userStatus) {
+        if (challenge == null || response?.userStatus != "ATTEMPTED") return@LaunchedEffect
+        while (true) {
+            delay(15_000)
+            val currentDeadline = challenge.deadlineDateTime()
+            if (!LocalDateTime.now().isBefore(currentDeadline)) break
+            viewModel.refresh(showLoading = false)
+        }
+    }
+
+    val isExpired = response?.isExpired == true || deadline?.let { !now.isBefore(it) } == true
+    val buttonText = when {
+        challenge == null -> "挑战已截止"
+        response?.userStatus == "PARTICIPATED" -> "参与成功"
+        isExpired -> "挑战已截止"
+        response?.userStatus == "ATTEMPTED" -> formatRemaining(deadline, now)
+        else -> "参与挑战"
+    }
+    val deadlineText = when {
+        challenge == null -> "暂无活动"
+        isExpired -> "挑战已截止"
+        else -> formatRemaining(deadline, now)
+    }
+    val canAttempt = challenge != null && !isExpired && response?.userStatus == "NONE"
+
     Scaffold(
-        // 🚨 核心改动：不再使用 topBar 插槽！自己手动管理返回按钮图层！
         topBar = { },
         bottomBar = {
-            // ================= 吸底悬浮栏（保持在最顶层） =================
             Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
@@ -59,14 +113,30 @@ fun ChallengeScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.End
                     ) {
                         Button(
-                            onClick = { /* TODO: 跳转社区发布页 */ },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                            onClick = {
+                                viewModel.attempt(
+                                    onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                                )
+                            },
+                            enabled = canAttempt && !uiState.isAttempting,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFB02621),
+                                disabledContainerColor = Color(0xFFC9C0B8)
+                            ),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .height(48.dp)
-                                .width(160.dp)
+                                .width(176.dp)
                         ) {
-                            Text("参与挑战", fontSize = 16.sp, color = Color.White)
+                            if (uiState.isAttempting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(buttonText, fontSize = 15.sp, color = Color.White, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -74,13 +144,11 @@ fun ChallengeScreen(onBack: () -> Unit) {
         },
         containerColor = Color(0xFFFCF9F2)
     ) { paddingValues ->
-        // 使用 Box 堆叠图层
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues) // 保留底部 padding 防吸底栏遮挡
+                .padding(paddingValues)
         ) {
-            // 返回按钮需要位于滚动白卡之上，否则透明滚动区域会拦截点击。
             NoRippleIconButton(
                 onClick = onBack,
                 modifier = Modifier
@@ -91,35 +159,49 @@ fun ChallengeScreen(onBack: () -> Unit) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
             }
 
-            // ================= 1. 底层图层：返回按钮 + 背景内容 (zIndex 默认较低) =================
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // 适配系统状态栏的高度，防止返回按钮顶到时间显示区域
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(horizontal = 24.dp)
             ) {
                 Spacer(modifier = Modifier.height(68.dp))
 
-                Surface(
-                    color = Color(0xFFB02621),
-                    shape = RoundedCornerShape(6.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(bottom = 16.dp)
                 ) {
-                    Text(
-                        text = "限时挑战 · 节气篇",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                    Surface(
+                        color = Color(0xFFB02621),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = challenge?.activityLabel ?: "限时挑战 · 节气篇",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Surface(
+                        color = Color(0xFFFFEFEA),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            text = deadlineText,
+                            color = Color(0xFFB02621),
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 Text(
-                    text = "春分 · 剪燕",
+                    text = challenge?.title ?: "暂无主题挑战",
                     fontSize = 36.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFFB02621),
-                    letterSpacing = 2.sp,
+                    letterSpacing = 0.sp,
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
 
@@ -144,21 +226,18 @@ fun ChallengeScreen(onBack: () -> Unit) {
                     }
 
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text("100+人已参与挑战", fontSize = 13.sp, color = Color(0xFF888888))
+                    Text("${response?.participantCount ?: 0}人已参与挑战", fontSize = 13.sp, color = Color(0xFF888888))
                 }
             }
 
-            // ================= 2. 顶层图层：可覆盖滑动的白卡 (zIndex 更高) =================
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .zIndex(1f) // 🚨 强制设置为顶层！
+                    .zIndex(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                // 透明占位区：高度设置为 260dp (因为加入了返回按钮，背景变高了，占位也要变高)
                 Spacer(modifier = Modifier.height(280.dp))
 
-                // 白卡本体
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -168,14 +247,13 @@ fun ChallengeScreen(onBack: () -> Unit) {
                         ),
                     color = Color.White,
                     shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                    shadowElevation = 0.dp // 白卡的阴影会盖在后面的内容上
+                    shadowElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 24.dp)
                     ) {
-                        // ---- 顶部提示滑动的小短横 ----
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -192,66 +270,130 @@ fun ChallengeScreen(onBack: () -> Unit) {
                         }
 
                         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                            // ---- 主题介绍区块 ----
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (uiState.isLoading) {
                                 Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(22.dp)
-                                        .background(Color(0xFFB02621))
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text("主题", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB02621))
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = "春分至，燕归来。春分是剪纸艺人心中最灵动的时刻。我们邀请你用指尖划过红纸，裁出一双归家衔泥的轻燕，或是柳梢头的一抹新绿。",
-                                fontSize = 16.sp,
-                                color = Color(0xFF555555),
-                                lineHeight = 26.sp,
-                                textAlign = TextAlign.Justify,
-                                modifier = Modifier.padding(start = 15.dp)
-                            )
-
-                            Spacer(modifier = Modifier.height(40.dp))
-
-                            // ---- 灵感素材区块 ----
-                            Text("灵感素材", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB02621), modifier = Modifier.padding(bottom = 16.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                Box(modifier = Modifier.weight(1f).aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDCEBCA)), contentAlignment = Alignment.Center) {
-                                    Text("灵感参考 1", color = Color(0xFF7A9E58))
+                                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(color = Color(0xFFB02621))
                                 }
-                                Box(modifier = Modifier.weight(1f).aspectRatio(0.85f).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDCEBCA)), contentAlignment = Alignment.Center) {
-                                    Text("灵感参考 2", color = Color(0xFF7A9E58))
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(40.dp))
-
-                            // ---- “到底了呦” 分割线 ----
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFEAEAEE)))
-                                Text(
-                                    text = "到底了呦",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFBBBBBB),
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFEAEAEE)))
+                            } else {
+                                ChallengeBody(challenge = challenge, errorMessage = uiState.errorMessage)
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChallengeBody(challenge: ChallengeDto?, errorMessage: String) {
+    SectionTitle("主题")
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Text(
+        text = when {
+            errorMessage.isNotBlank() -> errorMessage
+            challenge == null -> "本轮主题挑战已结束，新的活动正在准备中。"
+            challenge.description.isNotBlank() -> challenge.description
+            else -> "用你的剪纸作品回应本期主题，发布时带上挑战标签，审核通过后即可参与成功。"
+        },
+        fontSize = 16.sp,
+        color = Color(0xFF555555),
+        lineHeight = 26.sp,
+        textAlign = TextAlign.Justify,
+        modifier = Modifier.padding(start = 15.dp)
+    )
+
+    Spacer(modifier = Modifier.height(40.dp))
+
+    Text(
+        "灵感素材",
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFFB02621),
+        modifier = Modifier.padding(bottom = 16.dp)
+    )
+
+    val images = challenge?.fullInspirationImageUrls.orEmpty()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        repeat(2) { index ->
+            val url = images.getOrNull(index)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(0.85f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFDCEBCA)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (url != null) {
+                    AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text("灵感参考 ${index + 1}", color = Color(0xFF7A9E58))
+                }
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(40.dp))
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFEAEAEE)))
+        Text(
+            text = "到底了呦",
+            fontSize = 12.sp,
+            color = Color(0xFFBBBBBB),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFEAEAEE)))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(22.dp)
+                .background(Color(0xFFB02621))
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB02621))
+    }
+}
+
+private fun ChallengeDto.deadlineDateTime(): LocalDateTime {
+    return runCatching { LocalDateTime.parse(deadline.substringBefore(".")) }
+        .getOrElse { LocalDateTime.now() }
+}
+
+private fun formatRemaining(deadline: LocalDateTime?, now: LocalDateTime): String {
+    if (deadline == null) return "继续发布"
+    val duration = Duration.between(now, deadline)
+    if (duration.isNegative || duration.isZero) return "挑战已截止"
+    val days = duration.toDays()
+    val hours = duration.toHours() % 24
+    val minutes = duration.toMinutes() % 60
+    val seconds = duration.seconds % 60
+    return if (days > 0) {
+        "剩余${days}天%02d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "剩余%02d:%02d:%02d".format(hours, minutes, seconds)
     }
 }

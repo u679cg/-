@@ -114,6 +114,8 @@ fun AppSkeleton() {
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
+        var jieFuRefreshKey by remember { mutableIntStateOf(0) }
+        var challengeRefreshKey by remember { mutableIntStateOf(0) }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -273,10 +275,19 @@ fun AppSkeleton() {
                     ) {
                         when (screen) {
                             Screen.Home -> HomeScreen(
-                                onNavigateToJieFu = { navigateTo(Screen.JieFu) },
+                                onNavigateToJieFu = {
+                                    jieFuRefreshKey++
+                                    navigateTo(Screen.JieFu)
+                                },
                                 onNavigateToMiaoXiang = { navigateTo(Screen.MiaoXiang) },
-                                onNavigateToKePu = { navigateTo(Screen.KePu) },
-                                onNavigateToChallenge = { navigateTo(Screen.Challenge) }
+                                onNavigateToKePu = {
+                                    kePuViewModel.refreshKnowledge()
+                                    navigateTo(Screen.KePu)
+                                },
+                                onNavigateToChallenge = {
+                                    challengeRefreshKey++
+                                    navigateTo(Screen.Challenge)
+                                }
                             )
                             Screen.Culture -> CultureScreen(
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
@@ -292,7 +303,10 @@ fun AppSkeleton() {
                                 onAuthorClick = ::navigateToUserProfile
                             )
 
-                            Screen.PublishPost -> PublishPostScreen(viewModel = communityViewModel, onBack = ::navigateBack)
+                            Screen.PublishPost -> PublishPostScreen(
+                                viewModel = communityViewModel,
+                                onBack = ::navigateBack
+                            )
 
                             // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参
                             Screen.PostDetail -> selectedPost?.let { post ->
@@ -337,7 +351,10 @@ fun AppSkeleton() {
                                     onRelationsChanged = { relationRefreshKey++ }
                                 )
                             }
-                            Screen.JieFu -> JieFuScreen(onBack = ::navigateBack)
+                            Screen.JieFu -> JieFuScreen(
+                                onBack = ::navigateBack,
+                                refreshKey = jieFuRefreshKey
+                            )
                             Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
                             Screen.KePu -> KePuScreen(
                                 uiState = kePuViewModel.uiState, // 【新增传参】
@@ -348,15 +365,38 @@ fun AppSkeleton() {
                                     kePuViewModel.refreshCollections() // 跳转前请求收集列表
                                     navigateTo(Screen.KePuCollection)
                                 },
-                                onKnowledgeClick = kePuViewModel::markReadAndCollect
+                                onKnowledgeClick = kePuViewModel::openKnowledge,
+                                onAnswerKnowledge = kePuViewModel::answerKnowledge,
+                                onCollectKnowledge = kePuViewModel::collectKnowledge,
+                                onClearError = kePuViewModel::clearError
                             )
                             Screen.KePuCollection -> KePuCollectionScreen(
                                 collectionList = kePuViewModel.collectionList, // 【修改点】传入独立的收集列表
+                                submissionList = kePuViewModel.submissionList,
                                 isLoading = kePuViewModel.uiState.isLoadingCollections,
-                                onBack = ::navigateBack
+                                isSubmitting = kePuViewModel.uiState.isSubmitting,
+                                onBack = ::navigateBack,
+                                onSubmitKnowledge = { category, title, content, questionType, questionText, optionsJson, answer, answerExplanation, imageUris, onDone ->
+                                    kePuViewModel.submitKnowledge(
+                                        context = context,
+                                        category = category,
+                                        title = title,
+                                        content = content,
+                                        questionType = questionType,
+                                        questionText = questionText,
+                                        optionsJson = optionsJson,
+                                        answer = answer,
+                                        answerExplanation = answerExplanation,
+                                        imageUris = imageUris,
+                                        onDone = onDone
+                                    )
+                                }
                             )
 
-                            Screen.Challenge -> ChallengeScreen(onBack = ::navigateBack)
+                            Screen.Challenge -> ChallengeScreen(
+                                onBack = ::navigateBack,
+                                refreshKey = challengeRefreshKey
+                            )
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
                             Screen.PatternDetail -> selectedPatternData?.let { PatternDetailScreen(it, ::navigateBack) }

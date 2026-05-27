@@ -4,12 +4,21 @@
 package com.example.kpappercutting.data.network
 
 import com.example.kpappercutting.data.model.Comment
+import com.example.kpappercutting.data.model.AiImageGenerationResponse
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
+import com.example.kpappercutting.data.model.CurrentChallengeResponse
 import com.example.kpappercutting.data.model.FollowResponse
+import com.example.kpappercutting.data.model.FortuneHomeResponse
 import com.example.kpappercutting.data.model.HomeKnowledgeResponse
+import com.example.kpappercutting.data.model.KnowledgeAnswerResponse
+import com.example.kpappercutting.data.model.KnowledgeAnswerSubmitRequest
+import com.example.kpappercutting.data.model.KnowledgeCollectionPageResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
+import com.example.kpappercutting.data.model.KnowledgeOpenResponse
+import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
+import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -95,17 +104,43 @@ interface ApiService {
         @Query("viewerId") viewerId: Long?
     ): Response<List<Post>>
 
+    @GET("api/challenges/current")
+    suspend fun getCurrentChallenge(@Query("userId") userId: Long?): Response<CurrentChallengeResponse>
+
+    @POST("api/challenges/{challengeId}/attempt")
+    suspend fun attemptChallenge(
+        @Path("challengeId") challengeId: Long,
+        @Body body: Map<String, Long>
+    ): Response<CurrentChallengeResponse>
+
+    @GET("api/challenges/post-categories")
+    suspend fun getPostCategories(): Response<List<String>>
+
+    @GET("api/fortune/today")
+    suspend fun getTodayFortune(@Query("userId") userId: Long?): Response<FortuneHomeResponse>
+
+    @POST("api/fortune/collect")
+    suspend fun collectFortune(@Body body: Map<String, Long>): Response<Map<String, Any>>
+
 
 //    科普页相关接口
     @GET("api/knowledge/home")
     suspend fun getHomeKnowledge(@Query("userId") userId: Long): Response<HomeKnowledgeResponse>
 
+    @POST("api/knowledge/open")
+    suspend fun openKnowledge(@Body body: Map<String, Long>): Response<KnowledgeOpenResponse>
+
+    @POST("api/knowledge/answer")
+    suspend fun answerKnowledge(@Body body: KnowledgeAnswerSubmitRequest): Response<KnowledgeAnswerResponse>
+
     @POST("api/knowledge/collect")
     suspend fun collectKnowledge(@Body body: Map<String, Long>): Response<Map<String, Any>>
 
-    // 注意这里返回类型变成了实体列表 Response<List<KnowledgeItem>>
     @GET("api/knowledge/collections/{userId}")
-    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<List<KnowledgeItem>>
+    suspend fun getKnowledgeCollections(@Path("userId") userId: Long): Response<KnowledgeCollectionPageResponse>
+
+    @POST("api/knowledge/submissions")
+    suspend fun createKnowledgeSubmission(@Body request: KnowledgeSubmissionRequest): Response<KnowledgeSubmissionItem>
 
 
 
@@ -133,6 +168,15 @@ interface ApiService {
     @POST("api/users/follow/toggle")
     suspend fun toggleFollow(@Body body: Map<String, Long>): Response<FollowResponse>
 
+    @Multipart
+    @POST("api/ai/images/generate")
+    suspend fun generateAiImages(
+        @Part("prompt") prompt: RequestBody,
+        @Part("mode") mode: RequestBody,
+        @Part("count") count: RequestBody,
+        @Part referenceImage: MultipartBody.Part?
+    ): Response<AiImageGenerationResponse>
+
     companion object {
         // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val
         //private const val BASE_URL = "http://10.21.170.92:8080/"
@@ -154,7 +198,7 @@ interface ApiService {
             // 配置超时时间
             val client = OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS) // 连接超时
-                .readTimeout(30, TimeUnit.SECONDS)    // 读取超时
+                .readTimeout(180, TimeUnit.SECONDS)    // 读取超时
                 .writeTimeout(60, TimeUnit.SECONDS)   // 写入超时（上传大文件关键）
                 .build()
 
