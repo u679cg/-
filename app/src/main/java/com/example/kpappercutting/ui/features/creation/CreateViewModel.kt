@@ -175,10 +175,15 @@ class CreateViewModel : ViewModel() {
         traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
         traditionalSelectedCanvasMode = dto.selectedCanvasMode
         rememberTraditionalCanvasMode(traditionalSelectedFoldTechnique, dto.selectedCanvasMode)
-        appliedCreaseFoldSteps = dto.manualFoldActiveCount
-        creaseFoldSequence = emptyList()
+        creaseFoldSequence = dto.manualFoldStack.map { record ->
+            ManualCreaseStep(
+                crease = record.crease.toFoldCrease(),
+                direction = record.direction
+            )
+        }
+        appliedCreaseFoldSteps = dto.manualFoldActiveCount.coerceIn(0, creaseFoldSequence.size)
         crease = dto.manualCrease?.toFoldCrease()
-        foldInteractionState = if (dto.manualFoldActiveCount > 0 && engine.isManualCreaseFolded()) {
+        foldInteractionState = if (appliedCreaseFoldSteps > 0 && engine.isManualCreaseFolded()) {
             FoldInteractionState.Folded
         } else {
             FoldInteractionState.Idle

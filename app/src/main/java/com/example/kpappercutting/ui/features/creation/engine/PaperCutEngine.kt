@@ -602,6 +602,7 @@ class PaperCutEngine {
         if (isManualCreaseFolded()) {
             manualFoldedCompositeBitmap?.let { folded ->
                 outputCanvas.drawBitmap(folded, 0f, 0f, null)
+                sketchBitmap?.let { outputCanvas.drawBitmap(it, 0f, 0f, null) }
                 return output
             }
         }
@@ -958,6 +959,9 @@ class PaperCutEngine {
             drawPaperContent(canvas, mainPath)
             renderedBase = true
             manualFoldedCompositeBitmap?.let { bitmap ->
+                canvas.drawBitmap(bitmap, 0f, 0f, null)
+            }
+            sketchBitmap?.let { bitmap ->
                 canvas.drawBitmap(bitmap, 0f, 0f, null)
             }
         }
@@ -1449,6 +1453,44 @@ class PaperCutEngine {
         if (selectedTool == EditTool.PENCIL) {
             clipSketchToPaper()
         }
+        syncFoldSketchSnapshotsAfterSketch(targetPaint)
+    }
+
+    private fun syncFoldSketchSnapshotsAfterSketch(targetPaint: Paint) {
+        if (isManualCreaseFolded()) {
+            val topIndex = manualFoldActiveCount - 1
+            val foldRecord = manualFoldStack.getOrNull(topIndex) ?: return
+            val updatedUnfoldedSketch = foldRecord.unfoldedSketchBitmap.deepCopy()
+                ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+            Canvas(updatedUnfoldedSketch).drawPath(
+                expandPathByManualCreaseSymmetry(drawingPath, foldRecord.crease),
+                targetPaint
+            )
+            val clippedUnfoldedSketch = clipBitmapToPath(
+                sourceBitmap = updatedUnfoldedSketch,
+                clipPath = foldRecord.unfoldedPath
+            ) ?: updatedUnfoldedSketch
+            manualFoldStack[topIndex] = foldRecord.copy(
+                unfoldedSketchBitmap = clippedUnfoldedSketch
+            )
+            syncManualFoldTopFields()
+            return
+        }
+
+        if (!isFolded) return
+        val geometry = currentFoldGeometry() ?: return
+        val expandedPath = preFoldPaperPath ?: return
+        val updatedPreFoldSketch = preFoldSketchBitmap.deepCopy()
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        Canvas(updatedPreFoldSketch).drawPath(
+            expandPathByFoldSymmetry(drawingPath, geometry),
+            targetPaint
+        )
+        preFoldSketchBitmap = clipBitmapToPath(
+            sourceBitmap = updatedPreFoldSketch,
+            clipPath = expandedPath
+        ) ?: updatedPreFoldSketch
+        foldedBaseSketchBitmap = sketchBitmap.deepCopy()
     }
 
     private fun clipSketchToPaper() {
