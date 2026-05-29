@@ -21,6 +21,7 @@ import com.example.kpappercutting.data.model.KnowledgeOpenResponse
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.OfficialInfoItem
+import com.example.kpappercutting.data.model.InteractionNotification
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -84,6 +85,15 @@ interface ApiService {
 
     @DELETE("api/comments/{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
+
+    @GET("api/notifications")
+    suspend fun getNotifications(@Query("userId") userId: Long): Response<List<InteractionNotification>>
+
+    @GET("api/notifications/unread-count")
+    suspend fun getUnreadNotificationCount(@Query("userId") userId: Long): Response<Map<String, Long>>
+
+    @POST("api/notifications/mark-read")
+    suspend fun markNotificationsRead(@Query("userId") userId: Long): Response<Map<String, Any>>
 
     // 删除动态
     @DELETE("api/posts/{postId}")

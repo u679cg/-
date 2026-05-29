@@ -31,6 +31,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.CultureTechnique
@@ -51,6 +52,7 @@ import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailSc
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternListScreen
 import com.example.kpappercutting.ui.features.home.HomeScreen
+import com.example.kpappercutting.ui.features.home.NotificationMessageScreen
 import com.example.kpappercutting.ui.features.home.OfficialInfoDetailScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
@@ -68,6 +70,7 @@ import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 import com.example.kpappercutting.ui.theme.PaperRed
+import kotlinx.coroutines.launch
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
@@ -80,7 +83,8 @@ enum class Screen {
     PostDetail,
     UserProfile,
     FollowList,
-    DraftBox
+    DraftBox,
+    Notifications
 }
 
 @Composable
@@ -141,7 +145,10 @@ fun AppSkeleton() {
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
+        var hasUnreadNotifications by remember { mutableStateOf(false) }
         val isDraftSaving = CreateSessionMemoryStore.isSavingDraft
+        val appScope = rememberCoroutineScope()
+        val apiService = remember { ApiService.create() }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
@@ -164,7 +171,8 @@ fun AppSkeleton() {
                 currentScreen != Screen.PostDetail &&
                 currentScreen != Screen.UserProfile &&
                 currentScreen != Screen.FollowList &&
-                currentScreen != Screen.DraftBox // 详情页不显示底部导航栏
+                currentScreen != Screen.DraftBox &&
+                currentScreen != Screen.Notifications // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
@@ -175,7 +183,27 @@ fun AppSkeleton() {
                 currentScreen == Screen.Profile ||
                 currentScreen == Screen.UserProfile ||
                 currentScreen == Screen.FollowList ||
-                currentScreen == Screen.DraftBox
+                currentScreen == Screen.DraftBox ||
+                currentScreen == Screen.Notifications
+
+        fun refreshUnreadNotifications() {
+            val userId = UserSession.currentUser?.id ?: return
+            appScope.launch {
+                runCatching {
+                    apiService.getUnreadNotificationCount(userId)
+                }.onSuccess { response ->
+                    if (response.isSuccessful) {
+                        hasUnreadNotifications = (response.body()?.get("count") ?: 0L) > 0L
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(UserSession.currentUser?.id, currentScreen) {
+            if (currentScreen == Screen.Home) {
+                refreshUnreadNotifications()
+            }
+        }
 
         fun navigateBack() {
             if (currentScreen == Screen.PublishPost) {
@@ -317,7 +345,8 @@ fun AppSkeleton() {
                             .then(
                                 if (screen == Screen.Culture || screen == Screen.PatternList ||
                                     screen == Screen.Profile || screen == Screen.UserProfile ||
-                                    screen == Screen.DraftBox
+                                    screen == Screen.DraftBox ||
+                                    screen == Screen.Notifications
                                 ) {
                                     Modifier
                                 } else {
@@ -345,7 +374,9 @@ fun AppSkeleton() {
                                 onNavigateToOfficialInfoDetail = { info ->
                                     selectedOfficialInfo = info
                                     navigateTo(Screen.OfficialInfoDetail)
-                                }
+                                },
+                                hasUnreadNotifications = hasUnreadNotifications,
+                                onNavigateToNotifications = { navigateTo(Screen.Notifications) }
                             )
                             Screen.Culture -> CultureScreen(
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },
@@ -448,6 +479,12 @@ fun AppSkeleton() {
                                     pendingPublishDraftUri = draftUri
                                     pendingPublishImageUris = listOf(coverUri)
                                     navigateTo(Screen.PublishPost)
+                                }
+                            )
+                            Screen.Notifications -> NotificationMessageScreen(
+                                onBack = ::navigateBack,
+                                onReadStateChanged = {
+                                    hasUnreadNotifications = false
                                 }
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->

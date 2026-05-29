@@ -57,7 +57,9 @@ fun HomeScreen(
     onNavigateToMiaoXiang: () -> Unit = {}, // <-- 加上这个参数,首页图标绑定点击事件
     onNavigateToKePu: () -> Unit = {}, // <-- 加上参数
     onNavigateToChallenge: () -> Unit = {}, // <-- 加上参数
-    onNavigateToOfficialInfoDetail: (OfficialInfoItem) -> Unit = {}
+    onNavigateToOfficialInfoDetail: (OfficialInfoItem) -> Unit = {},
+    hasUnreadNotifications: Boolean = false,
+    onNavigateToNotifications: () -> Unit = {}
 
 ) {
     val uiState = viewModel.uiState
@@ -73,7 +75,10 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         // 1. 顶部栏 (标题 + 搜索框 + 通知)
-        TopSearchBar()
+        TopSearchBar(
+            hasUnreadNotifications = hasUnreadNotifications,
+            onNotificationClick = onNavigateToNotifications
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -294,7 +299,10 @@ private fun OfficialInfoCard(
 }
 
 @Composable
-fun TopSearchBar() {
+fun TopSearchBar(
+    hasUnreadNotifications: Boolean = false,
+    onNotificationClick: () -> Unit = {}
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -345,10 +353,18 @@ fun TopSearchBar() {
 
         // 右侧通知图标
         Icon(
-            painter = painterResource(id = R.drawable.ic_notification),
+            painter = painterResource(
+                id = if (hasUnreadNotifications) {
+                    R.drawable.ic_notification2
+                } else {
+                    R.drawable.ic_notification
+                }
+            ),
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
-            tint = Color.Gray
+            tint = Color.Unspecified,
+            modifier = Modifier
+                .size(24.dp)
+                .noRippleClickable(onClick = onNotificationClick),
         )
     }
 }
