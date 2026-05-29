@@ -59,6 +59,22 @@ class DraftRepository private constructor(
         )
     }
 
+    suspend fun renameDraft(
+        draftId: String,
+        title: String
+    ): DraftEntity {
+        val existing = requireNotNull(draftDao.getById(draftId)) {
+            "Draft $draftId does not exist"
+        }
+        val resolvedTitle = title.trim().takeIf { it.isNotBlank() } ?: existing.title
+        val entity = existing.copy(
+            title = resolvedTitle,
+            updatedAt = System.currentTimeMillis()
+        )
+        draftDao.upsert(entity)
+        return entity
+    }
+
     private suspend fun writeDraftEntity(
         draftId: String,
         title: String,

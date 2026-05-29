@@ -22,12 +22,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
 import coil.compose.AsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.draft.DraftEntity
@@ -73,6 +77,7 @@ fun DraftBoxScreen(
     var drafts by remember { mutableStateOf<List<DraftEntity>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var pendingDeleteDraft by remember { mutableStateOf<DraftEntity?>(null) }
+    var pendingRenameDraft by remember { mutableStateOf<DraftEntity?>(null) }
 
     LaunchedEffect(Unit) {
         isLoading = true
@@ -139,6 +144,7 @@ fun DraftBoxScreen(
                         DraftGridCard(
                             draft = draft,
                             onClick = { onOpenDraft(draft.draftId) },
+                            onTitleClick = { pendingRenameDraft = draft },
                             onDeleteClick = { pendingDeleteDraft = draft }
                         )
                     }
@@ -177,12 +183,48 @@ fun DraftBoxScreen(
             }
         )
     }
+
+    pendingRenameDraft?.let { draft ->
+        DraftRenameDialog(
+            initialTitle = draft.title,
+            onDismiss = { pendingRenameDraft = null },
+            onConfirm = { title ->
+                pendingRenameDraft = null
+                coroutineScope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) {
+                            draftRepository.renameDraft(
+                                draftId = draft.draftId,
+                                title = title
+                            )
+                        }
+                    }
+                    result.fold(
+                        onSuccess = {
+                            drafts = withContext(Dispatchers.IO) {
+                                draftRepository.listDrafts()
+                            }
+                            Toast.makeText(context, "草稿名称已修改", Toast.LENGTH_SHORT).show()
+                        },
+                        onFailure = { throwable ->
+                            Toast.makeText(
+                                context,
+                                throwable.message ?: "草稿名称修改失败",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun DraftGridCard(
     draft: DraftEntity,
     onClick: () -> Unit,
+    onTitleClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
     Card(
@@ -206,6 +248,9 @@ private fun DraftGridCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = draft.title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onTitleClick),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -236,6 +281,58 @@ private fun DraftGridCard(
             }
         }
     }
+}
+
+@Composable
+private fun DraftRenameDialog(
+    initialTitle: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var title by remember(initialTitle) { mutableStateOf(initialTitle) }
+    val trimmedTitle = title.trim()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
+        title = { Text("更改草稿名称") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "草稿名称",
+                    color = Color(0xFF6A5A4A),
+                    fontSize = 13.sp
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(trimmedTitle) },
+                enabled = trimmedTitle.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PaperRed,
+                    contentColor = Color.White,
+                    disabledContainerColor = PaperRed.copy(alpha = 0.35f),
+                    disabledContentColor = Color.White.copy(alpha = 0.8f)
+                )
+            ) {
+                Text("确定")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消", color = PaperRed)
+            }
+        }
+    )
 }
 
 private fun Long.formatDraftTime(): String {
