@@ -95,6 +95,7 @@ class CommunityViewModel : ViewModel() {
         title: String = content.take(20).ifBlank { "剪纸动态" },
         categories: List<String>,
         imageUris: List<Uri>,
+        draftUri: Uri? = null,
         showLocation: Boolean,
         locationName: String,
         onSuccess: () -> Unit,
@@ -116,6 +117,18 @@ class CommunityViewModel : ViewModel() {
                 }
                 val imageUrls = uploadedImageUrls.joinToString(",")
 
+                val uploadedDraftUrl = draftUri?.let { uri ->
+                    val file = uriToDraftZipFile(context, uri)
+                    val requestFile = file.asRequestBody("application/zip".toMediaTypeOrNull())
+                    val body = MultipartBody.Part.createFormData("draft", file.name, requestFile)
+                    val uploadRes = apiService.uploadPostDraft(body)
+                    if (!uploadRes.isSuccessful) {
+                        throw IllegalStateException("草稿上传失败: ${uploadRes.code()}")
+                    }
+                    uploadRes.body()?.get("url")
+                        ?: throw IllegalStateException("服务器未返回草稿地址")
+                }
+
                 // 2. 提交动态数据
                 val request = CreatePostRequest(
                     userId = UserSession.currentUser?.id,
@@ -125,7 +138,9 @@ class CommunityViewModel : ViewModel() {
                     imageUrl = uploadedImageUrls.firstOrNull(),
                     imageUrls = imageUrls,
                     showLocation = showLocation && locationName.isNotBlank(),
-                    locationName = if (showLocation) locationName else ""
+                    locationName = if (showLocation) locationName else "",
+                    shareType = if (uploadedDraftUrl != null) "DRAFT" else "RESULT",
+                    draftUrl = uploadedDraftUrl
                 )
 
                 val res = apiService.createPost(request)
@@ -137,7 +152,7 @@ class CommunityViewModel : ViewModel() {
                     onError("发布失败: ${res.code()}")
                 }
             } catch (e: Exception) {
-                onError("连接服务器失败，请检查网络")
+                onError(e.message ?: "连接服务器失败，请检查网络")
                 e.printStackTrace() // 在 Logcat 查看详细错误
             }
         }
@@ -319,6 +334,21 @@ private fun uriToPostImageFile(context: Context, uri: Uri): File {
         sourceBitmap.recycle()
         whiteBackgroundBitmap.recycle()
     }
+    return file
+}
+
+private fun uriToDraftZipFile(context: Context, uri: Uri): File {
+    val file = File(context.cacheDir, "temp_post_draft_${UUID.randomUUID()}.zip")
+    val inputStream = if (uri.scheme == "file") {
+        uri.path?.let(::File)?.inputStream()
+    } else {
+        context.contentResolver.openInputStream(uri)
+    }
+    inputStream?.use { input ->
+        FileOutputStream(file).use { output ->
+            input.copyTo(output)
+        }
+    } ?: throw IllegalStateException("草稿文件读取失败")
     return file
 }
 

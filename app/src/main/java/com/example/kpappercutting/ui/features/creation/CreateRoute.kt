@@ -51,7 +51,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
+import com.example.kpappercutting.util.createDraftShareUri
 import com.example.kpappercutting.util.GalleryExporter
+import com.example.kpappercutting.util.toCenteredScreenSquare
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,7 +72,8 @@ private enum class CreateSubRoute {
 fun CreateRoute(
     onBack: () -> Unit = {},
     onMenuAction: (CreationMenuAction) -> Unit = {},
-    onShareExpandedImage: (Uri) -> Unit = {},
+    onShareEditableDraft: (draftUri: Uri, coverUri: Uri) -> Unit = { _, _ -> },
+    initialSharedDraftUrl: String? = null,
     initialDraftId: String? = null,
     freshEntryKey: Int = 0,
     viewModel: CreateViewModel = viewModel()
@@ -97,6 +100,7 @@ fun CreateRoute(
     var pendingExitAfterDraftSave by rememberSaveable { mutableStateOf(false) }
     var pendingSaveAsCopy by rememberSaveable { mutableStateOf(true) }
     var loadedInitialDraftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var loadedSharedDraftUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var currentDraftId by rememberSaveable { mutableStateOf(initialDraftId) }
     var isSavingDraft by rememberSaveable { mutableStateOf(false) }
     val shouldListenFoldSensor by rememberUpdatedState(
@@ -131,6 +135,7 @@ fun CreateRoute(
                 withContext(Dispatchers.IO) {
                     val state = viewModel.engine.exportDraftState()
                     val thumbnail = viewModel.engine.getExpandedBitmap()
+                        ?.toCenteredScreenSquare(context)
                     val draftId = currentDraftId
                     if (!saveAsCopy && draftId != null) {
                         draftRepository.updateDraft(
@@ -171,18 +176,44 @@ fun CreateRoute(
         }
     }
 
-    fun shareExpandedImage() {
+    fun shareEditableDraft() {
+        if (isSavingDraft) return
+        isSavingDraft = true
         coroutineScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    val bitmap = viewModel.engine.getExpandedBitmap()
-                        ?: throw IllegalStateException("当前没有可分享的展开图")
-                    saveShareBitmapToCache(context, bitmap)
+                    val state = viewModel.engine.exportDraftState()
+                    val thumbnail = viewModel.engine.getExpandedBitmap()
+                        ?.toCenteredScreenSquare(context)
+                    val draftId = currentDraftId
+                    val entity = if (draftId != null) {
+                        draftRepository.updateDraft(
+                            draftId = draftId,
+                            state = state,
+                            thumbnail = thumbnail
+                        )
+                    } else {
+                        draftRepository.saveDraft(
+                            state = state,
+                            thumbnail = thumbnail
+                        )
+                    }
+                    entity to draftRepository.prepareDraftForSharing(entity.draftId)
                 }
             }
             result.fold(
-                onSuccess = onShareExpandedImage,
+                onSuccess = { (entity, sharePackage) ->
+                    currentDraftId = entity.draftId
+                    loadedInitialDraftId = entity.draftId
+                    viewModel.persistSession()
+                    isSavingDraft = false
+                    onShareEditableDraft(
+                        createDraftShareUri(context, sharePackage.draftFile),
+                        createDraftShareUri(context, sharePackage.thumbnailFile)
+                    )
+                },
                 onFailure = { throwable ->
+                    isSavingDraft = false
                     Toast.makeText(
                         context,
                         throwable.message ?: "分享失败，请稍后重试",
@@ -237,6 +268,7 @@ fun CreateRoute(
     LaunchedEffect(freshEntryKey, initialDraftId) {
         if (
             initialDraftId == null &&
+            initialSharedDraftUrl == null &&
             freshEntryKey > 0 &&
             CreateSessionMemoryStore.handledFreshEntryKey != freshEntryKey
         ) {
@@ -300,6 +332,32 @@ fun CreateRoute(
         )
     }
 
+    LaunchedEffect(initialSharedDraftUrl) {
+        val draftUrl = initialSharedDraftUrl ?: return@LaunchedEffect
+        if (loadedSharedDraftUrl == draftUrl) return@LaunchedEffect
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                draftRepository.openSharedDraft(draftUrl)
+            }
+        }
+        result.fold(
+            onSuccess = { dto ->
+                viewModel.importDraftState(dto)
+                loadedSharedDraftUrl = draftUrl
+                loadedInitialDraftId = null
+                currentDraftId = null
+                Toast.makeText(context, "分享草稿已打开", Toast.LENGTH_SHORT).show()
+            },
+            onFailure = { throwable ->
+                Toast.makeText(
+                    context,
+                    throwable.message ?: "分享草稿打开失败",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (isSavingDraft) {
             DraftSavingSystemBarsEffect()
@@ -355,7 +413,7 @@ fun CreateRoute(
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                             }
                         } else if (action == CreationMenuAction.PUBLISH_TO_COMMUNITY) {
-                            shareExpandedImage()
+                            shareEditableDraft()
                         } else {
                             onMenuAction(action)
                         }
@@ -505,8 +563,9 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private fun saveShareBitmapToCache(context: Context, bitmap: Bitmap): Uri {
     val dir = File(context.cacheDir, "shared_papercuts").apply { mkdirs() }
     val file = File(dir, "papercut_${UUID.randomUUID()}.png")
+    val exportBitmap = bitmap.toCenteredScreenSquare(context)
     FileOutputStream(file).use { output ->
-        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+        if (!exportBitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
             throw IllegalStateException("展开图生成失败")
         }
     }

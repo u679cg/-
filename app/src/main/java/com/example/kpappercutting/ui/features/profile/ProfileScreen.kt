@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.draft.DraftEntity
@@ -423,6 +424,7 @@ private fun DraftBoxEntryCard(
     draftCount: Int,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -436,7 +438,7 @@ private fun DraftBoxEntryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
-                model = firstDraft.thumbnailPath.toDraftImageModel(),
+                model = firstDraft.toDraftImageModel(context),
                 contentDescription = null,
                 modifier = Modifier
                     .size(76.dp)
@@ -479,8 +481,18 @@ private fun Long.formatDraftTime(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
 }
 
-private fun String.toDraftImageModel(): Any {
-    return if (startsWith("http")) this else File(this)
+private fun DraftEntity.toDraftImageModel(context: android.content.Context): ImageRequest {
+    val versionedData = if (thumbnailPath.startsWith("http")) {
+        "$thumbnailPath?v=$updatedAt"
+    } else {
+        File(thumbnailPath)
+    }
+    val cacheKey = "profile-draft-thumbnail-$draftId-$updatedAt"
+    return ImageRequest.Builder(context)
+        .data(versionedData)
+        .memoryCacheKey(cacheKey)
+        .diskCacheKey(cacheKey)
+        .build()
 }
 
 @Composable

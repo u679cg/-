@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.ui.theme.PaperRed
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -40,13 +42,16 @@ fun PublishPostScreen(
     viewModel: CommunityViewModel,
     initialChallengeTag: String? = null,
     initialImageUris: List<Uri> = emptyList(),
-    onBack: () -> Unit
+    initialDraftUri: Uri? = null,
+    onBack: () -> Unit,
+    onPublished: () -> Unit = onBack
 ) {
     var content by remember { mutableStateOf("") }
     var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedImageUris by remember(initialImageUris) {
         mutableStateOf(initialImageUris.distinct().take(9))
     }
+    var shareDraft by remember(initialDraftUri) { mutableStateOf(false) }
     var showLocation by remember { mutableStateOf(false) }
     var locationName by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }
@@ -116,11 +121,12 @@ fun PublishPostScreen(
                                 content = content,
                                 categories = selectedCategories.toList(),
                                 imageUris = selectedImageUris,
+                                draftUri = if (shareDraft) initialDraftUri else null,
                                 showLocation = showLocation,
                                 locationName = locationName,
                                 onSuccess = {
                                     Toast.makeText(context, "发布成功，审核通过后将在动态圈展示！", Toast.LENGTH_SHORT).show()
-                                    onBack()
+                                    onPublished()
                                 },
                                 onError = { msg ->
                                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
@@ -153,7 +159,7 @@ fun PublishPostScreen(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = "作品图片",
+                text = if (initialDraftUri != null) "剪纸图片" else "作品图片",
                 color = Color(0xFF5D4037),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
@@ -216,6 +222,38 @@ fun PublishPostScreen(
             }
 
             Spacer(Modifier.height(24.dp))
+
+            if (initialDraftUri != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFFFF8F6), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = null,
+                        tint = Color(0xFFB02621),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("分享草稿", color = Color(0xFF5D4037), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (shareDraft) "开启后别人可点击动态继续编辑" else "关闭后仅分享剪纸图片",
+                            color = Color.Gray,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Switch(
+                        checked = shareDraft,
+                        onCheckedChange = { checked -> shareDraft = checked }
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+            }
 
             Row(
                 modifier = Modifier
@@ -342,19 +380,20 @@ private fun CategoryChip(
 ) {
     Surface(
         modifier = Modifier.clickable { onClick() },
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) Color(0xFFB02621) else Color(0xFFFFF1EE),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) PaperRed else Color(0xFFFFF1EE),
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) Color(0xFFB02621) else Color(0xFFFFD2CB)
+            color = if (selected) PaperRed else Color(0xFFFFD2CB)
         )
     ) {
         Text(
             text = text,
-            color = if (selected) Color.White else Color(0xFFB02621),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            color = if (selected) Color.White else PaperRed,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            lineHeight = 12.sp,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
 }

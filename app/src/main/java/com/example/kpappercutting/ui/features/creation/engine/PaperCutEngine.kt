@@ -976,8 +976,18 @@ class PaperCutEngine {
                     canvas.drawPath(previewPath, selectionPaint)
                     canvas.drawPath(previewPath, strokePaint)
                 }
-                EditTool.PENCIL -> canvas.drawPath(drawingPath, brushPaint)
-                EditTool.ERASER -> canvas.drawPath(drawingPath, eraserPreviewPaint)
+                EditTool.PENCIL -> {
+                    canvas.save()
+                    canvas.clipPath(mainPath)
+                    canvas.drawPath(drawingPath, brushPaint)
+                    canvas.restore()
+                }
+                EditTool.ERASER -> {
+                    canvas.save()
+                    canvas.clipPath(mainPath)
+                    canvas.drawPath(drawingPath, eraserPreviewPaint)
+                    canvas.restore()
+                }
             }
         }
         canvas.restore()
@@ -1457,14 +1467,17 @@ class PaperCutEngine {
     }
 
     private fun syncFoldSketchSnapshotsAfterSketch(targetPaint: Paint) {
+        val clippedStrokeArea = buildClippedStrokeArea(drawingPath, targetPaint, mainPath)
+            ?: return
+        val fillPaint = targetPaint.asFillPaint()
         if (isManualCreaseFolded()) {
             val topIndex = manualFoldActiveCount - 1
             val foldRecord = manualFoldStack.getOrNull(topIndex) ?: return
             val updatedUnfoldedSketch = foldRecord.unfoldedSketchBitmap.deepCopy()
                 ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
             Canvas(updatedUnfoldedSketch).drawPath(
-                expandPathByManualCreaseSymmetry(drawingPath, foldRecord.crease),
-                targetPaint
+                expandPathByManualCreaseSymmetry(clippedStrokeArea, foldRecord.crease),
+                fillPaint
             )
             val clippedUnfoldedSketch = clipBitmapToPath(
                 sourceBitmap = updatedUnfoldedSketch,
@@ -1483,14 +1496,29 @@ class PaperCutEngine {
         val updatedPreFoldSketch = preFoldSketchBitmap.deepCopy()
             ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         Canvas(updatedPreFoldSketch).drawPath(
-            expandPathByFoldSymmetry(drawingPath, geometry),
-            targetPaint
+            expandPathByFoldSymmetry(clippedStrokeArea, geometry),
+            fillPaint
         )
         preFoldSketchBitmap = clipBitmapToPath(
             sourceBitmap = updatedPreFoldSketch,
             clipPath = expandedPath
         ) ?: updatedPreFoldSketch
         foldedBaseSketchBitmap = sketchBitmap.deepCopy()
+    }
+
+    private fun buildClippedStrokeArea(path: Path, paint: Paint, clipPath: Path): Path? {
+        val strokeArea = Path()
+        if (!paint.getFillPath(path, strokeArea) || strokeArea.isEmpty) {
+            return null
+        }
+        strokeArea.op(clipPath, Path.Op.INTERSECT)
+        return strokeArea.takeIf { !it.isEmpty }
+    }
+
+    private fun Paint.asFillPaint(): Paint {
+        return Paint(this).apply {
+            style = Paint.Style.FILL
+        }
     }
 
     private fun clipSketchToPaper() {

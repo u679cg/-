@@ -1,6 +1,7 @@
 package com.example.kpappercutting.ui.features.community
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -37,6 +38,7 @@ import coil.compose.rememberAsyncImagePainter
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.theme.PaperRed
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -46,6 +48,7 @@ fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
     onNavigateToPublish: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
+    onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit
 ) {
     val uiState = viewModel.uiState
@@ -90,6 +93,7 @@ fun CommunityScreen(
                             posts = uiState.postList,
                             viewModel = viewModel,
                             onNavigateToDetail = onNavigateToDetail,
+                            onOpenDraftPost = onOpenDraftPost,
                             onAuthorClick = onAuthorClick,
                             scrollState = viewModel.listState // 传递状态，滚动状态保留
                         )
@@ -116,6 +120,7 @@ fun TrendsList(
     posts: List<Post>,
     viewModel: CommunityViewModel,
     onNavigateToDetail: (Post) -> Unit, // 【新增参数】
+    onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit,
     scrollState: LazyListState // 【新增参数】滚动状态保留
 ) {
@@ -131,6 +136,7 @@ fun TrendsList(
                 post = post,
                 modifier = Modifier.clickable { onNavigateToDetail(post) },
                 onAuthorClick = onAuthorClick,
+                onDraftClick = { onOpenDraftPost(post) },
                 onLikeClick = { viewModel.toggleLike(post) }
             )
         }
@@ -145,6 +151,7 @@ fun PostItemCard(
     modifier: Modifier = Modifier, // 【新增参数】：支持外部传递 Modifier 以便绑定点击事件
     onAuthorClick: (UserProfile) -> Unit = {},
     onImageClick: ((List<String>, Int) -> Unit)? = null,
+    onDraftClick: (() -> Unit)? = null,
     showCommentAction: Boolean = true,
     showLikeAction: Boolean = true,
     onLikeClick: () -> Unit = {}
@@ -156,6 +163,7 @@ fun PostItemCard(
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            val hasEditableDraft = post.shareType.uppercase() == "DRAFT" && post.draftUrl != null
             if (post.status != 1) {
                 Surface(
                     color = if (post.status == 0) Color(0xFFFFF7E6) else Color(0xFFFFECEC),
@@ -219,7 +227,11 @@ fun PostItemCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 PostImageGrid(
                     imageUrls = imageUrls,
-                    onImageClick = onImageClick
+                    onImageClick = if (hasEditableDraft && onDraftClick != null) {
+                        { _, _ -> onDraftClick() }
+                    } else {
+                        onImageClick
+                    }
                 )
             }
 
@@ -236,9 +248,13 @@ fun PostItemCard(
             ) {
                 FlowRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (hasEditableDraft) {
+                        DraftPostTag(onClick = onDraftClick)
+                    }
                     if (post.showLocation && post.locationName.isNotBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -282,6 +298,27 @@ fun PostItemCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DraftPostTag(onClick: (() -> Unit)?) {
+    Surface(
+        modifier = Modifier.then(
+            if (onClick != null) Modifier.clickable { onClick() } else Modifier
+        ),
+        shape = RoundedCornerShape(2.dp),
+        color = Color.Transparent,
+        border = BorderStroke(0.5.dp, PaperRed)
+    ) {
+        Text(
+            text = "草稿",
+            color = PaperRed,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 10.sp,
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp)
+        )
     }
 }
 

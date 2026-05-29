@@ -453,7 +453,7 @@ private fun CreateHeader(
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("分享图片") },
+                    text = { Text("分享剪纸") },
                     onClick = {
                         isMenuExpanded = false
                         onShareImageClick()

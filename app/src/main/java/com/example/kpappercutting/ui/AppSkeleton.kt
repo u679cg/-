@@ -134,7 +134,9 @@ fun AppSkeleton() {
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var selectedDraftId by remember { mutableStateOf<String?>(null) }
+        var selectedSharedDraftUrl by remember { mutableStateOf<String?>(null) }
         var pendingPublishImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+        var pendingPublishDraftUri by remember { mutableStateOf<Uri?>(null) }
         var freshCreateEntryKey by remember { mutableIntStateOf(0) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
@@ -178,6 +180,7 @@ fun AppSkeleton() {
         fun navigateBack() {
             if (currentScreen == Screen.PublishPost) {
                 pendingPublishImageUris = emptyList()
+                pendingPublishDraftUri = null
             }
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
@@ -352,10 +355,12 @@ fun AppSkeleton() {
                             )
                             Screen.Create -> CreateRoute(
                                 onBack = ::navigateBack,
-                                onShareExpandedImage = { uri ->
-                                    pendingPublishImageUris = listOf(uri)
+                                onShareEditableDraft = { draftUri, coverUri ->
+                                    pendingPublishDraftUri = draftUri
+                                    pendingPublishImageUris = listOf(coverUri)
                                     navigateTo(Screen.PublishPost)
                                 },
+                                initialSharedDraftUrl = selectedSharedDraftUrl,
                                 initialDraftId = selectedDraftId,
                                 freshEntryKey = freshCreateEntryKey
                             )
@@ -365,18 +370,37 @@ fun AppSkeleton() {
                                 viewModel = communityViewModel,// 这里保证了使用的是同一个存有 scrollState 的实例
                                 onNavigateToPublish = {
                                     pendingPublishImageUris = emptyList()
+                                    pendingPublishDraftUri = null
                                     navigateTo(Screen.PublishPost)
                                 },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onOpenDraftPost = { post ->
+                                    val draftUrl = post.draftUrl
+                                    if (draftUrl.isNullOrBlank()) {
+                                        Toast.makeText(context, "该动态没有可编辑草稿", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        selectedDraftId = null
+                                        selectedSharedDraftUrl = draftUrl
+                                        navigateTo(Screen.Create)
+                                    }
+                                },
                                 onAuthorClick = ::navigateToUserProfile
                             )
 
                             Screen.PublishPost -> PublishPostScreen(
                                 viewModel = communityViewModel,
                                 initialImageUris = pendingPublishImageUris,
+                                initialDraftUri = pendingPublishDraftUri,
                                 onBack = {
                                     pendingPublishImageUris = emptyList()
+                                    pendingPublishDraftUri = null
                                     navigateBack()
+                                },
+                                onPublished = {
+                                    pendingPublishImageUris = emptyList()
+                                    pendingPublishDraftUri = null
+                                    communityViewModel.refreshPosts()
+                                    navigateToPrimary(Screen.Community)
                                 }
                             )
 
@@ -386,6 +410,16 @@ fun AppSkeleton() {
                                     post = post,
                                     viewModel = communityViewModel,
                                     onBack = ::navigateBack,
+                                    onOpenDraftPost = { draftPost ->
+                                        val draftUrl = draftPost.draftUrl
+                                        if (draftUrl.isNullOrBlank()) {
+                                            Toast.makeText(context, "该动态没有可编辑草稿", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            selectedDraftId = null
+                                            selectedSharedDraftUrl = draftUrl
+                                            navigateTo(Screen.Create)
+                                        }
+                                    },
                                     onAuthorClick = ::navigateToUserProfile
                                 )
                             }
@@ -407,7 +441,13 @@ fun AppSkeleton() {
                                 onBack = ::navigateBack,
                                 onOpenDraft = { draftId ->
                                     selectedDraftId = draftId
+                                    selectedSharedDraftUrl = null
                                     navigateTo(Screen.Create)
+                                },
+                                onShareDraft = { draftUri, coverUri ->
+                                    pendingPublishDraftUri = draftUri
+                                    pendingPublishImageUris = listOf(coverUri)
+                                    navigateTo(Screen.PublishPost)
                                 }
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->
@@ -439,6 +479,7 @@ fun AppSkeleton() {
                                 onBack = ::navigateBack,
                                 onNavigateToCreate = {
                                     selectedDraftId = null
+                                    selectedSharedDraftUrl = null
                                     navigateTo(Screen.Create)
                                 }
                             )
@@ -540,6 +581,7 @@ fun AppSkeleton() {
                 exit = fadeOut() + scaleOut(targetScale = 0.85f) + slideOutVertically { it / 3 }) {
                 CreateNavButton(onClick = {
                     selectedDraftId = null
+                    selectedSharedDraftUrl = null
                     CreateSessionMemoryStore.clearSavedSession()
                     freshCreateEntryKey++
                     navigateTo(Screen.Create)

@@ -37,8 +37,9 @@ object GalleryExporter {
             ?: return Result.failure(IOException("无法创建相册文件"))
 
         return runCatching {
+            val exportBitmap = bitmap.toCenteredScreenSquare(context)
             resolver.openOutputStream(uri)?.use { stream ->
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                if (!exportBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
                     throw IOException("图片写入失败")
                 }
             } ?: throw IOException("无法打开输出流")

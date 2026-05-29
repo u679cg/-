@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,11 +54,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.draft.DraftEntity
 import com.example.kpappercutting.data.draft.DraftRepository
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
+import com.example.kpappercutting.util.createDraftShareUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +72,8 @@ import java.util.Locale
 @Composable
 fun DraftBoxScreen(
     onBack: () -> Unit,
-    onOpenDraft: (String) -> Unit
+    onOpenDraft: (String) -> Unit,
+    onShareDraft: (draftUri: android.net.Uri, coverUri: android.net.Uri) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val draftRepository = remember(context) { DraftRepository.getInstance(context) }
@@ -145,6 +149,30 @@ fun DraftBoxScreen(
                             draft = draft,
                             onClick = { onOpenDraft(draft.draftId) },
                             onTitleClick = { pendingRenameDraft = draft },
+                            onShareClick = {
+                                coroutineScope.launch {
+                                    val result = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            draftRepository.prepareDraftForSharing(draft.draftId)
+                                        }
+                                    }
+                                    result.fold(
+                                        onSuccess = { sharePackage ->
+                                            onShareDraft(
+                                                createDraftShareUri(context, sharePackage.draftFile),
+                                                createDraftShareUri(context, sharePackage.thumbnailFile)
+                                            )
+                                        },
+                                        onFailure = { throwable ->
+                                            Toast.makeText(
+                                                context,
+                                                throwable.message ?: "草稿分享失败",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    )
+                                }
+                            },
                             onDeleteClick = { pendingDeleteDraft = draft }
                         )
                     }
@@ -239,8 +267,10 @@ private fun DraftGridCard(
     draft: DraftEntity,
     onClick: () -> Unit,
     onTitleClick: () -> Unit,
+    onShareClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val context = LocalContext.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -251,7 +281,7 @@ private fun DraftGridCard(
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             AsyncImage(
-                model = draft.thumbnailPath.toImageModel(),
+                model = draft.toImageModel(context),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -281,6 +311,17 @@ private fun DraftGridCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                IconButton(
+                    onClick = onShareClick,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Share,
+                        contentDescription = "分享剪纸",
+                        modifier = Modifier.size(18.dp),
+                        tint = PaperRed
+                    )
+                }
                 IconButton(
                     onClick = onDeleteClick,
                     modifier = Modifier.size(28.dp)
@@ -353,6 +394,16 @@ private fun Long.formatDraftTime(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
 }
 
-private fun String.toImageModel(): Any {
-    return if (startsWith("http")) this else File(this)
+private fun DraftEntity.toImageModel(context: android.content.Context): ImageRequest {
+    val versionedData = if (thumbnailPath.startsWith("http")) {
+        "$thumbnailPath?v=$updatedAt"
+    } else {
+        File(thumbnailPath)
+    }
+    val cacheKey = "draft-thumbnail-$draftId-$updatedAt"
+    return ImageRequest.Builder(context)
+        .data(versionedData)
+        .memoryCacheKey(cacheKey)
+        .diskCacheKey(cacheKey)
+        .build()
 }

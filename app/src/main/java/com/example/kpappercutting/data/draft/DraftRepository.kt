@@ -2,8 +2,10 @@ package com.example.kpappercutting.data.draft
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.util.toCenteredScreenSquare
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -179,6 +181,47 @@ class DraftRepository private constructor(
         return zipManager.readDraft(draftFile)
     }
 
+    suspend fun openSharedDraft(draftUrl: String): PaperDraftStateDto {
+        val fullDraftUrl = ApiService.getFullImageUrl(draftUrl) ?: draftUrl
+        val draftFile = downloadUrlToFile(
+            url = fullDraftUrl,
+            destination = File(appContext.cacheDir, "shared_drafts/shared_${UUID.randomUUID()}.zip")
+        )
+        return zipManager.readDraft(draftFile)
+    }
+
+    suspend fun prepareDraftForSharing(draftId: String): DraftSharePackage {
+        val entity = requireNotNull(draftDao.getById(draftId)) {
+            "Draft $draftId does not exist"
+        }
+        val draftDir = File(draftsRoot, draftId).apply { mkdirs() }
+        val localDraftFile = File(draftDir, DRAFT_ZIP)
+        val localThumbnailFile = File(draftDir, THUMBNAIL_PNG)
+
+        val draftFile = when {
+            localDraftFile.exists() && localDraftFile.length() > 0L -> localDraftFile
+            UserSession.currentUser?.id != null -> downloadDraftFile(
+                userId = requireNotNull(UserSession.currentUser?.id),
+                draftId = draftId
+            )
+            entity.draftFilePath.startsWith("http") -> downloadUrlToFile(entity.draftFilePath, localDraftFile)
+            else -> File(entity.draftFilePath).takeIf { it.exists() }
+                ?: throw IllegalStateException("草稿文件不存在")
+        }
+
+        val thumbnailFile = when {
+            localThumbnailFile.exists() && localThumbnailFile.length() > 0L -> localThumbnailFile
+            entity.thumbnailPath.startsWith("http") -> downloadUrlToFile(entity.thumbnailPath, localThumbnailFile)
+            else -> File(entity.thumbnailPath).takeIf { it.exists() }
+                ?: throw IllegalStateException("草稿封面不存在")
+        }
+
+        return DraftSharePackage(
+            draftFile = draftFile,
+            thumbnailFile = thumbnailFile.toShareSquareThumbnail()
+        )
+    }
+
     suspend fun deleteDraft(draftId: String) {
         UserSession.currentUser?.id?.let { userId ->
             val response = apiService.deleteDraft(draftId, userId)
@@ -247,6 +290,23 @@ class DraftRepository private constructor(
         return draftFile
     }
 
+    private suspend fun downloadUrlToFile(url: String, destination: File): File {
+        val response = apiService.downloadFile(url)
+        if (!response.isSuccessful) {
+            throw IllegalStateException("服务器文件下载失败：${response.code()}")
+        }
+        val body = requireNotNull(response.body()) {
+            "服务器文件为空"
+        }
+        destination.parentFile?.mkdirs()
+        body.byteStream().use { input ->
+            FileOutputStream(destination).use { output ->
+                input.copyTo(output)
+            }
+        }
+        return destination
+    }
+
     private fun RemoteDraftDto.toEntity(): DraftEntity {
         return DraftEntity(
             draftId = draftId,
@@ -265,6 +325,21 @@ class DraftRepository private constructor(
     private fun defaultTitle(timestamp: Long): String {
         val formatted = SimpleDateFormat("yyyyMMdd HH:mm", Locale.getDefault()).format(Date(timestamp))
         return "草稿 $formatted"
+    }
+
+    private fun File.toShareSquareThumbnail(): File {
+        val bitmap = BitmapFactory.decodeFile(absolutePath) ?: return this
+        val square = bitmap.toCenteredScreenSquare(appContext)
+        val outputFile = File(appContext.cacheDir, "shared_drafts/thumbnail_${UUID.randomUUID()}.png")
+        outputFile.parentFile?.mkdirs()
+        FileOutputStream(outputFile).use { output ->
+            square.compress(Bitmap.CompressFormat.PNG, 100, output)
+        }
+        bitmap.recycle()
+        if (square !== bitmap) {
+            square.recycle()
+        }
+        return outputFile
     }
 
     companion object {
@@ -286,3 +361,8 @@ class DraftRepository private constructor(
         }
     }
 }
+
+data class DraftSharePackage(
+    val draftFile: File,
+    val thumbnailFile: File
+)

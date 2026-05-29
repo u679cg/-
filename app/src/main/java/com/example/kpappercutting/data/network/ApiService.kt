@@ -63,6 +63,10 @@ interface ApiService {
     @POST("api/posts/upload")
     suspend fun uploadPostImage(@Part image: MultipartBody.Part): Response<Map<String, String>>
 
+    @Multipart
+    @POST("api/posts/upload-draft")
+    suspend fun uploadPostDraft(@Part draft: MultipartBody.Part): Response<Map<String, String>>
+
     // 创建动态
     @POST("api/posts/create")
     suspend fun createPost(@Body request: CreatePostRequest): Response<Post>
@@ -221,6 +225,10 @@ interface ApiService {
         @Path("draftId") draftId: String,
         @Query("userId") userId: Long
     ): Response<ResponseBody>
+
+    @Streaming
+    @GET
+    suspend fun downloadFile(@Url url: String): Response<ResponseBody>
 
     @PATCH("api/drafts/{draftId}/rename")
     suspend fun renameDraft(

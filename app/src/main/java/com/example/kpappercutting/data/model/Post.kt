@@ -12,6 +12,8 @@ data class Post(
     val imageUrls: String? = null,
     val showLocation: Boolean = false,
     val locationName: String = "",
+    val shareType: String = "RESULT",
+    val draftUrl: String? = null,
     val likeCount: Int,
     val commentCount: Int,
     val createTime: String,

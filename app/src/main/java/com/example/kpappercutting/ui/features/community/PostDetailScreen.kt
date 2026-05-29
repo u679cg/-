@@ -64,6 +64,7 @@ fun PostDetailScreen(
     post: Post,
     viewModel: CommunityViewModel,
     onBack: () -> Unit,
+    onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit
 ) {
     // 实时获取最新状态
@@ -188,6 +189,7 @@ fun PostDetailScreen(
                     PostItemCard(
                         post = postFromState,
                         onAuthorClick = onAuthorClick,
+                        onDraftClick = { onOpenDraftPost(postFromState) },
                         onImageClick = { urls, index ->
                             previewImages = urls
                             previewStartIndex = index
