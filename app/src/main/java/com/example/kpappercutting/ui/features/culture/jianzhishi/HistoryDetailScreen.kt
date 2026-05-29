@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.data.model.CultureEra
-
+import com.example.kpappercutting.R
 @Composable
 fun HistoryDetailScreen(
     eraData: CultureEra,
@@ -141,7 +142,7 @@ fun HistoryDetailScreen(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.ArrowBack,
+                painter = painterResource(id = R.drawable.ic_back),
                 contentDescription = "返回",
                 tint = Color.White,
                 modifier = Modifier.size(28.dp)

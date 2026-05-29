@@ -61,10 +61,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.GalleryExporter
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +221,7 @@ private fun AiImageGenerationScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
+                            painter = painterResource(id = R.drawable.ic_back),
                             contentDescription = "返回",
                             tint = Color.Gray
                         )

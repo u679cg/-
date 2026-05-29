@@ -30,10 +30,15 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -63,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.noRippleClickable
@@ -70,6 +76,7 @@ import com.example.kpappercutting.ui.features.creation.component.FoldTechniqueBo
 import com.example.kpappercutting.ui.features.creation.component.PaperCanvas
 import com.example.kpappercutting.ui.features.creation.component.PatternBottomSheet
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
+import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
 import kotlin.math.roundToInt
 
@@ -88,6 +95,7 @@ fun CreateScreen(
     var isColorPaletteVisible by rememberSaveable { mutableStateOf(false) }
     var isEraserSliderVisible by rememberSaveable { mutableStateOf(false) }
     var isFoldSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var isClearConfirmDialogVisible by rememberSaveable { mutableStateOf(false) }
     var colorAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var eraserAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -106,65 +114,70 @@ fun CreateScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CreateHeader(
-                selectedMode = uiState.creationMode,
-                onModeSelected = { onAction(CreateUiAction.SelectCreationMode(it)) },
-                onBack = onBack,
-                onSaveImageClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) },
-                onSaveDraftClick = { onMenuAction(CreationMenuAction.SAVE_DRAFT) }
-            )
-            TopToolbar(
-                activeTool = uiState.selectedTool,
-                canUndo = uiState.canUndo,
-                canRedo = uiState.canRedo,
-                onUndo = { onAction(CreateUiAction.Undo) },
-                onRedo = { onAction(CreateUiAction.Redo) },
-                onSelectTool = {
-                    dismissFloatingPanels()
-                    isFoldSheetVisible = false
-                    onPatternSheetVisibilityChange(false)
-                    onAction(CreateUiAction.SelectTool(it))
-                },
-                onEraserToolClick = {
-                    onPatternSheetVisibilityChange(false)
-                    if (uiState.selectedTool == EditTool.ERASER) {
-                        isColorPaletteVisible = false
-                        isEraserSliderVisible = !isEraserSliderVisible
-                    } else {
-                        isColorPaletteVisible = false
-                        isEraserSliderVisible = true
-                        onAction(CreateUiAction.SelectTool(EditTool.ERASER))
-                    }
-                },
-                isColorControlSelected = isColorPaletteVisible,
-                onColorControlClick = {
-                    onPatternSheetVisibilityChange(false)
-                    isEraserSliderVisible = false
-                    isColorPaletteVisible = !isColorPaletteVisible
-                },
-                isPatternControlSelected = isPatternSheetVisible || uiState.activePattern != null,
-                onPatternClick = {
-                    dismissFloatingPanels()
-                    if (uiState.creationMode == CreationMode.TRADITIONAL) {
+            Box(modifier = Modifier.zIndex(10f)) {
+                CreateHeader(
+                    selectedMode = uiState.creationMode,
+                    onModeSelected = { onAction(CreateUiAction.SelectCreationMode(it)) },
+                    onBack = onBack,
+                    onSaveImageClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) },
+                    onSaveDraftClick = { onMenuAction(CreationMenuAction.SAVE_DRAFT) }
+                )
+            }
+            Box(modifier = Modifier.zIndex(10f)) {
+                TopToolbar(
+                    activeTool = uiState.selectedTool,
+                    canUndo = uiState.canUndo,
+                    canRedo = uiState.canRedo,
+                    onUndo = { onAction(CreateUiAction.Undo) },
+                    onRedo = { onAction(CreateUiAction.Redo) },
+                    onSelectTool = {
+                        dismissFloatingPanels()
                         isFoldSheetVisible = false
-                    }
-                    onPatternSheetVisibilityChange(!isPatternSheetVisible)
-                },
-                onAiClick = {
-                    dismissFloatingPanels()
-                    isFoldSheetVisible = false
-                    onPatternSheetVisibilityChange(false)
-                    onOpenAiGenerate()
-                },
-                onEraserAnchorPositioned = { eraserAnchorBounds = it },
-                onColorAnchorPositioned = { colorAnchorBounds = it }
-            )
+                        onPatternSheetVisibilityChange(false)
+                        onAction(CreateUiAction.SelectTool(it))
+                    },
+                    onEraserToolClick = {
+                        onPatternSheetVisibilityChange(false)
+                        if (uiState.selectedTool == EditTool.ERASER) {
+                            isColorPaletteVisible = false
+                            isEraserSliderVisible = !isEraserSliderVisible
+                        } else {
+                            isColorPaletteVisible = false
+                            isEraserSliderVisible = true
+                            onAction(CreateUiAction.SelectTool(EditTool.ERASER))
+                        }
+                    },
+                    isColorControlSelected = isColorPaletteVisible,
+                    onColorControlClick = {
+                        onPatternSheetVisibilityChange(false)
+                        isEraserSliderVisible = false
+                        isColorPaletteVisible = !isColorPaletteVisible
+                    },
+                    isPatternControlSelected = isPatternSheetVisible || uiState.activePattern != null,
+                    onPatternClick = {
+                        dismissFloatingPanels()
+                        if (uiState.creationMode == CreationMode.TRADITIONAL) {
+                            isFoldSheetVisible = false
+                        }
+                        onPatternSheetVisibilityChange(!isPatternSheetVisible)
+                    },
+                    onAiClick = {
+                        dismissFloatingPanels()
+                        isFoldSheetVisible = false
+                        onPatternSheetVisibilityChange(false)
+                        onOpenAiGenerate()
+                    },
+                    onEraserAnchorPositioned = { eraserAnchorBounds = it },
+                    onColorAnchorPositioned = { colorAnchorBounds = it }
+                )
+            }
 
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .pointerInput(isColorPaletteVisible, isEraserSliderVisible) {
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .zIndex(0f)
+                        .pointerInput(isColorPaletteVisible, isEraserSliderVisible) {
                         if (isColorPaletteVisible || isEraserSliderVisible) {
                             detectTapGestures(onTap = { dismissFloatingPanels() })
                         }
@@ -175,12 +188,14 @@ fun CreateScreen(
                     engine = engine,
                     modifier = Modifier
                         .fillMaxSize()
+                        .zIndex(0f)
                         .padding(bottom = 112.dp),
                     onAction = onAction
                 )
 
                 androidx.compose.animation.AnimatedVisibility(
                     modifier = Modifier
+                        .zIndex(4f)
                         .align(Alignment.TopStart)
                         .padding(top = 14.dp)
                         .then(
@@ -202,6 +217,7 @@ fun CreateScreen(
 
                 androidx.compose.animation.AnimatedVisibility(
                     modifier = Modifier
+                        .zIndex(4f)
                         .align(Alignment.TopStart)
                         .padding(top = 14.dp)
                         .then(
@@ -241,7 +257,7 @@ fun CreateScreen(
                     canApplyNextCreaseFoldStep = uiState.canApplyNextCreaseFoldStep,
                     canExpandCreaseFoldStep = uiState.canExpandCreaseFoldStep,
                     isFolded = uiState.isFolded,
-                    onClear = { onAction(CreateUiAction.ClearCanvas) },
+                    onClear = { isClearConfirmDialogVisible = true },
                     onOpenFoldSheet = { isFoldSheetVisible = true },
                     onToggleTraditionalCanvasMode = {
                         onAction(CreateUiAction.ToggleTraditionalCanvasMode)
@@ -255,7 +271,9 @@ fun CreateScreen(
                             onAction(CreateUiAction.ToggleFold)
                         }
                     },
-                    modifier = Modifier.align(Alignment.BottomCenter)
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .zIndex(5f)
                 )
             }
         }
@@ -294,7 +312,60 @@ fun CreateScreen(
                 onDismissRequest = { onPatternSheetVisibilityChange(false) }
             )
         }
+
+        if (isClearConfirmDialogVisible) {
+            ClearCanvasConfirmDialog(
+                onDismiss = { isClearConfirmDialogVisible = false },
+                onConfirm = {
+                    isClearConfirmDialogVisible = false
+                    onAction(CreateUiAction.ClearCanvas)
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun ClearCanvasConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
+        title = { Text("是否清空画布？") },
+        text = { Text("清空后当前画布内容将被移除。") },
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("否")
+                }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("是")
+                }
+            }
+        },
+        dismissButton = {}
+    )
 }
 
 @Composable
@@ -317,7 +388,7 @@ private fun CreateHeader(
             onClick = onBack
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_home),
+                painter = painterResource(R.drawable.ic_back_create),
                 contentDescription = "Home",
                 modifier = Modifier.size(22.dp)
             )
@@ -362,6 +433,7 @@ private fun CreateHeader(
             }
             DropdownMenu(
                 expanded = isMenuExpanded,
+                containerColor = Color.White,
                 onDismissRequest = { isMenuExpanded = false }
             ) {
                 DropdownMenuItem(

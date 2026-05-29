@@ -55,7 +55,10 @@ class CreateViewModel : ViewModel() {
     fun onAction(action: CreateUiAction) {
         when (action) {
             is CreateUiAction.SelectShape -> updatePaperShape(action.shape)
-            is CreateUiAction.SelectCreationMode -> updatePaperShape(action.mode.defaultShape)
+            is CreateUiAction.SelectCreationMode -> updatePaperShape(
+                shape = action.mode.defaultShape,
+                recordHistory = false
+            )
             is CreateUiAction.SelectTool -> engine.setTool(action.tool)
             is CreateUiAction.SelectEraserSize -> engine.setEraserSize(action.size)
             is CreateUiAction.SelectPaperColor -> engine.setPaperColor(action.color)
@@ -134,7 +137,7 @@ class CreateViewModel : ViewModel() {
     fun resetForFreshEntry() {
         CreateSessionMemoryStore.clearSavedSession()
         engine.resetAll()
-        engine.setShape(PaperShape.CIRCLE)
+        engine.setShape(PaperShape.CIRCLE, recordHistory = false)
         traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
         traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
         traditionalCanvasModeSelections = emptyMap()
@@ -335,9 +338,12 @@ class CreateViewModel : ViewModel() {
         }
     }
 
-    private fun updatePaperShape(shape: com.example.kpappercutting.data.model.PaperShape) {
+    private fun updatePaperShape(
+        shape: com.example.kpappercutting.data.model.PaperShape,
+        recordHistory: Boolean = true
+    ) {
         clearCreaseFoldSequence()
-        engine.setShape(shape)
+        engine.setShape(shape, recordHistory = recordHistory)
         if (CreationMode.fromShape(shape) != CreationMode.FREE) {
             crease = null
             foldInteractionState = FoldInteractionState.Idle

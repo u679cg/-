@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.GalleryExporter
 import kotlinx.coroutines.Dispatchers
@@ -409,6 +410,7 @@ private fun DraftExitConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
         title = { Text("是否保存草稿？") },
         text = { Text("退出创作页前，可以先保存当前剪纸草稿。") },
         confirmButton = {
@@ -464,6 +466,7 @@ private fun DraftNameDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
         title = { Text("保存草稿") },
         text = {
             Column(
@@ -503,6 +506,7 @@ private fun DraftSaveChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
         title = { Text("保存草稿") },
         text = { Text("是否另存一份新的草稿？") },
         confirmButton = {

@@ -503,17 +503,18 @@ class PaperCutEngine {
         selectedPaperColor = color
         applyPaperColor(color)
         refreshManualFoldedCompositeIfNeeded()
-        if (canvasWidth > 0 && canvasHeight > 0) {
-            saveSnapshot()
-        }
+        recolorHistorySnapshots(color)
         bumpRenderVersion()
     }
 
-    fun setShape(shape: PaperShape) {
+    fun setShape(shape: PaperShape, recordHistory: Boolean = true) {
         if (selectedShape == shape) return
         val previousShape = selectedShape
         selectedShape = shape
-        updatePaperShapePreservingContent(previousShape)
+        updatePaperShapePreservingContent(
+            previousShape = previousShape,
+            recordHistory = recordHistory
+        )
     }
 
     fun clearCanvas() {
@@ -775,7 +776,6 @@ class PaperCutEngine {
 
         enterFoldedState(preservedRemovedArea)
         resetTransform()
-        saveSnapshot()
         bumpRenderVersion()
     }
 
@@ -806,7 +806,7 @@ class PaperCutEngine {
         }
         if (foldMode == FoldMode.NONE) return
         if (isFolded) {
-            unfoldLogic()
+            unfoldLogic(saveSnapshotAfterRestore = false)
         } else if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
             foldContinuousHalfFoldFromUnfoldedState()
         } else {
@@ -1166,7 +1166,6 @@ class PaperCutEngine {
         isFolded = true
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-        saveSnapshot()
         bumpRenderVersion()
     }
 
@@ -1373,7 +1372,6 @@ class PaperCutEngine {
         updatePaperRegion()
         clipSketchToPaper()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-        saveSnapshot()
         bumpRenderVersion()
     }
 
@@ -1402,7 +1400,6 @@ class PaperCutEngine {
         syncManualFoldTopFields()
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-        saveSnapshot()
         bumpRenderVersion()
         return true
     }
@@ -1568,7 +1565,6 @@ class PaperCutEngine {
 
     private fun foldLogic(removedArea: Path? = null) {
         enterFoldedState(removedArea)
-        saveSnapshot()
     }
 
     private fun foldContinuousHalfFoldFromUnfoldedState() {
@@ -1593,7 +1589,6 @@ class PaperCutEngine {
         expandedFoldSnapshotEdited = false
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-        saveSnapshot()
     }
 
     private fun buildExpandedPaperPath(): Path {
@@ -2234,7 +2229,10 @@ class PaperCutEngine {
         bumpRenderVersion()
     }
 
-    private fun updatePaperShapePreservingContent(previousShape: PaperShape) {
+    private fun updatePaperShapePreservingContent(
+        previousShape: PaperShape,
+        recordHistory: Boolean
+    ) {
         if (canvasWidth == 0 || canvasHeight == 0) return
 
         val newBasePath = if (isFolded && currentCanvasSpec.canvasMode == CanvasMode.SPECIAL_SHAPE) {
@@ -2284,7 +2282,9 @@ class PaperCutEngine {
         updatePaperRegion()
         clipSketchToPaper()
         invalidateDisplayMatrices(baseMatrixChanged = true)
-        saveSnapshot()
+        if (recordHistory) {
+            saveSnapshot()
+        }
         bumpRenderVersion()
     }
 
@@ -2511,6 +2511,11 @@ class PaperCutEngine {
             manualFoldStack = snapshot.manualFoldStack.map(::copyManualFoldRecord),
             manualFoldActiveCount = snapshot.manualFoldActiveCount
         )
+    }
+
+    private fun recolorHistorySnapshots(color: Int) {
+        undoStack.replaceAll { snapshot -> snapshot.copy(paperColor = color) }
+        redoStack.replaceAll { snapshot -> snapshot.copy(paperColor = color) }
     }
 
     private fun invalidateDisplayMatrices(baseMatrixChanged: Boolean = false) {

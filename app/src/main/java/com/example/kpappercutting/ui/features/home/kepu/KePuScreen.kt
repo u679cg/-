@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.network.ApiService
@@ -124,7 +126,7 @@ fun KePuScreen(
                 },
                 navigationIcon = {
                     NoRippleIconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
+                        Icon(painter = painterResource(id = R.drawable.ic_back), contentDescription = "返回", tint = Color.Gray)
                     }
                 },
                 actions = {
@@ -269,7 +271,7 @@ fun KePuCollectionScreen(
                 },
                 navigationIcon = {
                     NoRippleIconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
+                        Icon(painter = painterResource(id = R.drawable.ic_back), contentDescription = "返回", tint = Color.Gray)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)

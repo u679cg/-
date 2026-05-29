@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,7 +33,7 @@ import com.example.kpappercutting.ui.ambientShadow
 import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
-
+import com.example.kpappercutting.R
 @Composable
 fun ChallengeScreen(
     onBack: () -> Unit,
@@ -156,7 +157,7 @@ fun ChallengeScreen(
                     .padding(start = 12.dp, top = 8.dp)
                     .zIndex(2f)
             ) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "返回", tint = Color.Gray)
+                Icon(painter = painterResource(id = R.drawable.ic_back), contentDescription = "返回", tint = Color.Gray)
             }
 
             Column(

@@ -1,7 +1,9 @@
 package com.example.kpappercutting.ui.features.creation.component
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,14 +34,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.features.creation.ContinuousFoldLayerOptions
 import com.example.kpappercutting.ui.features.creation.FoldTechniqueCategory
 import com.example.kpappercutting.ui.features.creation.FoldTechniqueOption
@@ -251,30 +256,42 @@ private fun FoldTechniqueCard(
 ) {
     Column(
         modifier = modifier
-            .background(
-                color = if (selected) Color(0xFFFFF1E6) else Color(0xFFF8F4EF),
-                shape = RoundedCornerShape(18.dp)
-            )
+//            .background(
+//                color = Color(0xFFF8F4EF),
+//                shape = RoundedCornerShape(18.dp)
+//            )
             .noRippleClickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 14.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .size(54.dp)
+                .shadow(
+                    elevation = 10.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.16f),
+                    spotColor = Color.Black.copy(alpha = 0.12f)
+                )
                 .background(
-                    color = if (selected) Color(0xFFFFE3CF) else Color.White,
+                    color = Color.White,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .border(
+                    width = if (selected) 2.dp else 0.dp,
+                    color = if (selected) PaperRed else Color.Transparent,
                     shape = RoundedCornerShape(16.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
             FoldTechniqueIcon(option = option, selected = selected)
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = option.label,
             color = if (selected) PaperRed else Color(0xFF53504C),
-            fontSize = 13.sp,
+            fontSize = 12.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
         )
     }
@@ -285,6 +302,16 @@ private fun FoldTechniqueIcon(
     option: FoldTechniqueOption,
     selected: Boolean
 ) {
+    val iconResId = option.foldIconResId
+    if (iconResId != null) {
+        Image(
+            painter = painterResource(id = iconResId),
+            contentDescription = option.label,
+            modifier = Modifier.size(34.dp)
+        )
+        return
+    }
+
     val strokeColor = if (selected) PaperRed else Color(0xFF8E857D)
     Canvas(modifier = Modifier.size(30.dp)) {
         val strokeWidth = 2.dp.toPx()
@@ -342,3 +369,17 @@ private fun FoldTechniqueIcon(
         }
     }
 }
+
+private val FoldTechniqueOption.foldIconResId: Int?
+    get() = when (this) {
+        FoldTechniqueOption.TWO_PART -> R.drawable.fold_2
+        FoldTechniqueOption.THREE_PART -> R.drawable.fold_3
+        FoldTechniqueOption.FOUR_PART -> R.drawable.fold_4
+        FoldTechniqueOption.FIVE_PART -> R.drawable.fold_5
+        FoldTechniqueOption.SIX_PART -> R.drawable.fold_6
+        FoldTechniqueOption.EIGHT_PART -> R.drawable.fold_8
+        FoldTechniqueOption.TEN_PART -> R.drawable.fold_10
+        FoldTechniqueOption.TWELVE_PART -> R.drawable.fold_12
+        FoldTechniqueOption.SIXTEEN_PART -> R.drawable.fold_16
+        FoldTechniqueOption.CONTINUOUS -> null
+    }

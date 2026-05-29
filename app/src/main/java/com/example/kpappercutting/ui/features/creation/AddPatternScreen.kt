@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.res.painterResource
+import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.noRippleClickable
 
@@ -63,7 +65,7 @@ fun AddPatternScreen(
                 modifier = Modifier.size(36.dp)
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    painter = painterResource(id = R.drawable.ic_back),
                     contentDescription = "返回",
                     tint = Color(0xFF4B443C)
                 )

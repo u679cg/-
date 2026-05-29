@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.features.culture.CultureViewModel
@@ -62,7 +63,7 @@ fun PatternListScreen(
                 navigationIcon = {
                     NoRippleIconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.Default.ArrowBack,
+                            painter = painterResource(id = R.drawable.ic_back),
                             contentDescription = "返回",
                             tint = Color(0xFF777777)
                         )

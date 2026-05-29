@@ -31,11 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.BackgroundCream
@@ -163,7 +165,7 @@ fun OfficialInfoDetailScreen(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.ArrowBack,
+                    painter = painterResource(id = R.drawable.ic_back),
                     contentDescription = "返回",
                     tint = Color(0xFF444444),
                     modifier = Modifier.size(24.dp)

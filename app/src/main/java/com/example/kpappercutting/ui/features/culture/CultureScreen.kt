@@ -41,6 +41,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -52,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.data.model.CultureTechnique
@@ -93,7 +96,6 @@ private fun CultureScreenContent(
     val selectedEra = uiState.selectedEra ?: return
     val headerHeight = 200.dp
     val panelOverlap = 28.dp
-    val extraScrollSpace = 58.dp // 给底部留出额外空间，避免最后一个元素被遮挡
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val immersiveHeaderHeight = headerHeight + statusBarHeight
 
@@ -102,9 +104,13 @@ private fun CultureScreenContent(
             .fillMaxSize()
             .background(BackgroundCream)
     ) {
-        CultureHeader(
-            modifier = Modifier.align(Alignment.TopCenter),
-            headerHeight = immersiveHeaderHeight
+        Image(
+            painter = painterResource(id = R.drawable.culture_header),
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth(),
+            contentScale = ContentScale.FillWidth
         )
 
         Column(
@@ -119,7 +125,7 @@ private fun CultureScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .ambientShadow(
-                        elevation = 18.dp,
+                        elevation = 36.dp,
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                     )
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
@@ -153,10 +159,8 @@ private fun CultureScreenContent(
                 )
                 Spacer(modifier = Modifier.height(28.dp))
                 BottomEndMark()
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
             }
-
-            Spacer(modifier = Modifier.height(extraScrollSpace))
         }
     }
 }
@@ -170,8 +174,17 @@ private fun CultureHeader(
         modifier = modifier
             .fillMaxWidth()
             .height(headerHeight)
-            .background(Color(0xFFF7DF9A))
-    )
+            .clipToBounds()
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.culture_header),
+            contentDescription = "剪纸文化艺术头图",
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter),
+            contentScale = ContentScale.FillWidth
+        )
+    }
 }
 
 @Composable
@@ -480,7 +493,6 @@ private fun ClassicPatternsSection(
                         contentScale = ContentScale.Fit
                     )
                 }
-//                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = item.title,
                     fontSize = 13.sp,
@@ -561,14 +573,3 @@ private fun SectionTitle(title: String) {
         fontWeight = FontWeight.SemiBold
     )
 }
-
-
-@Preview(showBackground = true, device = "spec:width=1080px,height=2340px,dpi=440")
-@Composable
-fun CultureScreenPreview() {
-    // 这里包裹你的主题
-    MaterialTheme {
-        CultureScreen()
-    }
-}
-

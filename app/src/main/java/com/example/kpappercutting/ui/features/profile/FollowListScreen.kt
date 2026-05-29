@@ -43,11 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.ambientShadow
@@ -94,7 +96,7 @@ fun FollowListScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    painter = painterResource(id = R.drawable.ic_back),
                     contentDescription = "返回",
                     tint = Color(0xFF5D4037)
                 )

@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,10 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.io.File
+import com.example.kpappercutting.R
 
 /**
  * 获取 App 缓存目录的实际大小并格式化为字符串
@@ -54,7 +54,7 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                Icons.Default.ArrowBack,
+                painter = painterResource(id = R.drawable.ic_back),
                 contentDescription = "返回",
                 modifier = Modifier.size(20.dp).clickable { onBack() },
                 tint = Color(0xFF5D4037)
@@ -136,10 +136,10 @@ fun SettingItem(title: String, subtitle: String = "", onClick: () -> Unit) {
         }
 
         Icon(
-            Icons.Default.ArrowForward,
+            painter = painterResource(id = R.drawable.ic_forward),
             contentDescription = null,
             tint = Color.LightGray,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(16.dp)
         )
     }
     HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f), thickness = 0.5.dp)

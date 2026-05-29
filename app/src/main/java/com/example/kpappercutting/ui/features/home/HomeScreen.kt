@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -91,7 +92,7 @@ fun HomeScreen(
 
             )
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // 4. 官方资讯标题
         Row(
@@ -121,7 +122,7 @@ fun HomeScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         OfficialInfoSection(
             uiState = uiState,
             onCategorySelect = viewModel::selectOfficialInfoCategory,
@@ -147,19 +148,20 @@ private fun OfficialInfoSection(
             val selected = category.key == uiState.selectedOfficialInfoCategory
             Surface(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .padding(horizontal = 4.dp)
+//                    .weight(1f)
+                    .width(72.dp)
+                    .height(28.dp)
+//                    .padding(horizontal = 8.dp)
                     .noRippleClickable { onCategorySelect(category.key) },
                 shape = RoundedCornerShape(22.dp),
-                color = if (selected) Color(0xFFB82626) else Color(0xFFF8F1E8),
-                shadowElevation = 0.dp
+                color = if (selected) Color(0xFFAE2524) else Color(0xFFF9F1E5),
+//                shadowElevation = 0.5.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = category.label,
-                        color = if (selected) Color.White else Color(0xFF4F4A45),
-                        fontSize = 14.sp,
+                        color = if (selected) Color.White else Color(0xFF383838),
+                        fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -219,7 +221,7 @@ private fun OfficialInfoCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(164.dp)
+                    .height(120.dp)
                     .background(Color(0xFFEFE5D8)),
                 contentAlignment = Alignment.Center
             ) {
@@ -229,6 +231,20 @@ private fun OfficialInfoCard(
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
+                // 红色渐变遮罩：从上到下逐渐透明
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(174, 37, 36).copy(alpha = 0.18f),
+                                    Color(174, 37, 36).copy(alpha = 0f)
+                                )
+                            )
+                        )
+                )
+
                 if (item.hasVideo) {
                     Surface(
                         modifier = Modifier.size(58.dp),
@@ -246,30 +262,30 @@ private fun OfficialInfoCard(
                     }
                 }
             }
-            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                 Text(
                     text = item.title,
-                    color = Color(0xFF303030),
-                    fontSize = 20.sp,
-                    lineHeight = 28.sp,
+                    color = Color(0xFF383838),
+                    fontSize = 18.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = item.summary,
-                    color = Color(0xFF4D4D4D),
+                    color = Color(0xFF474747),
                     fontSize = 14.sp,
-                    lineHeight = 24.sp,
+                    lineHeight = 16.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = item.publishDate,
-                    color = Color(0xFF4D4D4D),
-                    fontSize = 15.sp,
+                    color = Color(0xFF474747),
+                    fontSize = 10.sp,
                     letterSpacing = 2.sp
                 )
             }
@@ -286,20 +302,13 @@ fun TopSearchBar() {
         // 左侧 Logo 文字
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "指尖",
-                color = Color(0xFFB02621),
-                fontSize = 18.sp,
+                text = "指尖\n生花",
+                color = Color(0xFFAE2524),
+                fontSize = 16.sp,
                 fontFamily = PanmenFontFamily,
                 fontWeight = FontWeight.Bold,
-                lineHeight = 18.sp
-            )
-            Text(
-                text = "生花",
-                color = Color(0xFFB02621),
-                fontSize = 18.sp,
-                fontFamily = PanmenFontFamily,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 18.sp
+                lineHeight = 15.sp,
+                letterSpacing = 0.sp
             )
         }
 
@@ -309,18 +318,18 @@ fun TopSearchBar() {
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .height(46.dp),
+                .height(34.dp),
             color = Color(0xFFF3E9DD), // 浅米色
             shape = RoundedCornerShape(23.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = 8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    painter = painterResource(id = R.drawable.ic_search),
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(24.dp),
                     tint = Color.Gray
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -338,8 +347,8 @@ fun TopSearchBar() {
         Icon(
             painter = painterResource(id = R.drawable.ic_notification),
             contentDescription = null,
-            modifier = Modifier.size(28.dp),
-            tint = Color(0xFF444444)
+            modifier = Modifier.size(24.dp),
+            tint = Color.Gray
         )
     }
 }
@@ -382,7 +391,7 @@ fun PromotionCard() {
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .aspectRatio(2.4f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(CreamYellow)
         ) { page ->
@@ -404,7 +413,7 @@ fun PromotionCard() {
             banners.forEachIndexed { index, _ ->
                 val isSelected = index == pagerState.currentPage
                 val indicatorWidth = animateDpAsState(
-                    targetValue = if (isSelected) 24.dp else 8.dp,
+                    targetValue = if (isSelected) 16.dp else 6.dp,
                     animationSpec = spring(
                         dampingRatio = 0.8f,
                         stiffness = Spring.StiffnessLow
@@ -412,7 +421,7 @@ fun PromotionCard() {
                     label = "indicatorWidth"
                 )
                 val indicatorColor = animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFB02621) else Color(0xFFD8C9B8),
+                    targetValue = if (isSelected) Color(0xFFAE2524) else Color(0xFFD8C9B8),
                     animationSpec = spring(
                         dampingRatio = 0.9f,
                         stiffness = Spring.StiffnessLow
@@ -432,7 +441,7 @@ fun PromotionCard() {
                         .background(indicatorColor.value)
                         .size(
                             width = indicatorWidth.value,
-                            height = 8.dp
+                            height = 6.dp
                         )
                 )
             }
@@ -450,7 +459,9 @@ fun QuickActionGrid(onNavigateToJieFu: () -> Unit,
                     ) {
     // <-- 修改这里
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         // 给揭福按钮加上 onClick
@@ -502,7 +513,7 @@ fun ActionItem(label: String, iconPlaceholder: String, onClick: () -> Unit = {})
         Text(
             text = label,
             fontSize = 13.sp,
-            color = Color(0xFF666666)
+            color = Color(0xFF383838)
         )
     }
 }

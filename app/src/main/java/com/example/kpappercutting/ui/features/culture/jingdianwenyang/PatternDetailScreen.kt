@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.model.CulturePattern
 import com.example.kpappercutting.ui.noRippleClickable
-
+import com.example.kpappercutting.R
 @Composable
 fun PatternDetailScreen(
     patternData: CulturePattern,
@@ -77,11 +77,9 @@ private fun PatternDetailContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.ArrowBack,
+                painter = painterResource(id = R.drawable.ic_back),
                 contentDescription = "返回",
-                tint = Color.Gray,
                 modifier = Modifier
-                    .size(28.dp)
                     .noRippleClickable { onBack() }
             )
             Text(

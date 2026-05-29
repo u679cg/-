@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
+import com.example.kpappercutting.R
 
 @Composable
 fun ChangePasswordScreen(onBack: () -> Unit) {
@@ -37,7 +39,7 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.ArrowBack, "", Modifier.clickable { onBack() }, tint = Color(0xFF5D4037))
+            Icon(painter = painterResource(id = R.drawable.ic_back), "", Modifier.clickable { onBack() }, tint = Color(0xFF5D4037))
             Text("修改密码", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp), color = Color(0xFF5D4037))
         }
 

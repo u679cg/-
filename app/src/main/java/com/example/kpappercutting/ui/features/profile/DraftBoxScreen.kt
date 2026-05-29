@@ -43,13 +43,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.kpappercutting.R
 import com.example.kpappercutting.data.draft.DraftEntity
 import com.example.kpappercutting.data.draft.DraftRepository
+import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -93,9 +96,8 @@ fun DraftBoxScreen(
         ) {
             IconButton(onClick = onBack) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    painter = painterResource(id = R.drawable.ic_back),
                     contentDescription = "返回",
-                    tint = Color(0xFF5D4037)
                 )
             }
             Text(
@@ -148,6 +150,7 @@ fun DraftBoxScreen(
     pendingDeleteDraft?.let { draft ->
         AlertDialog(
             onDismissRequest = { pendingDeleteDraft = null },
+            containerColor = BackgroundCream,
             title = { Text("删除草稿？") },
             text = { Text("删除后无法恢复。") },
             confirmButton = {

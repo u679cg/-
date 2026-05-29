@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -55,6 +56,7 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
+import com.example.kpappercutting.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,7 +110,7 @@ fun PostDetailScreen(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             // 使用推荐的 AutoMirrored 版本
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                            Icon(painter = painterResource(id = R.drawable.ic_back), "返回")
                         }
                     },
                     actions = {
