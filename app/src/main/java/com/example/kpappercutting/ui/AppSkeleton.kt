@@ -54,6 +54,7 @@ import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternLis
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.NotificationMessageScreen
 import com.example.kpappercutting.ui.features.home.OfficialInfoDetailScreen
+import com.example.kpappercutting.ui.features.home.SearchPostScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuScreen
@@ -84,7 +85,8 @@ enum class Screen {
     UserProfile,
     FollowList,
     DraftBox,
-    Notifications
+    Notifications,
+    Search
 }
 
 @Composable
@@ -172,7 +174,8 @@ fun AppSkeleton() {
                 currentScreen != Screen.UserProfile &&
                 currentScreen != Screen.FollowList &&
                 currentScreen != Screen.DraftBox &&
-                currentScreen != Screen.Notifications // 详情页不显示底部导航栏
+                currentScreen != Screen.Notifications &&
+                currentScreen != Screen.Search // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
@@ -184,7 +187,8 @@ fun AppSkeleton() {
                 currentScreen == Screen.UserProfile ||
                 currentScreen == Screen.FollowList ||
                 currentScreen == Screen.DraftBox ||
-                currentScreen == Screen.Notifications
+                currentScreen == Screen.Notifications ||
+                currentScreen == Screen.Search
 
         fun refreshUnreadNotifications() {
             val userId = UserSession.currentUser?.id ?: return
@@ -346,7 +350,8 @@ fun AppSkeleton() {
                                 if (screen == Screen.Culture || screen == Screen.PatternList ||
                                     screen == Screen.Profile || screen == Screen.UserProfile ||
                                     screen == Screen.DraftBox ||
-                                    screen == Screen.Notifications
+                                    screen == Screen.Notifications ||
+                                    screen == Screen.Search
                                 ) {
                                     Modifier
                                 } else {
@@ -376,7 +381,26 @@ fun AppSkeleton() {
                                     navigateTo(Screen.OfficialInfoDetail)
                                 },
                                 hasUnreadNotifications = hasUnreadNotifications,
-                                onNavigateToNotifications = { navigateTo(Screen.Notifications) }
+                                onNavigateToNotifications = { navigateTo(Screen.Notifications) },
+                                onNavigateToSearch = { navigateTo(Screen.Search) }
+                            )
+                            Screen.Search -> SearchPostScreen(
+                                onBack = ::navigateBack,
+                                onNavigateToDetail = { post ->
+                                    selectedPost = post
+                                    navigateTo(Screen.PostDetail)
+                                },
+                                onAuthorClick = ::navigateToUserProfile,
+                                onOpenDraftPost = { post ->
+                                    val draftUrl = post.draftUrl
+                                    if (draftUrl.isNullOrBlank()) {
+                                        Toast.makeText(context, "该动态没有可编辑草稿", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        selectedDraftId = null
+                                        selectedSharedDraftUrl = draftUrl
+                                        navigateTo(Screen.Create)
+                                    }
+                                }
                             )
                             Screen.Culture -> CultureScreen(
                                 onNavigateToDetail = { era -> selectedHistoryEraData = era; navigateTo(Screen.HistoryDetail) },

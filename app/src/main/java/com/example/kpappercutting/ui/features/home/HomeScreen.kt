@@ -1,9 +1,14 @@
 package com.example.kpappercutting.ui.features.home
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,10 +64,13 @@ fun HomeScreen(
     onNavigateToChallenge: () -> Unit = {}, // <-- 加上参数
     onNavigateToOfficialInfoDetail: (OfficialInfoItem) -> Unit = {},
     hasUnreadNotifications: Boolean = false,
-    onNavigateToNotifications: () -> Unit = {}
+    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToSearch: () -> Unit = {}
 
 ) {
     val uiState = viewModel.uiState
+    var searchTransitionActive by rememberSaveable { mutableStateOf(false) }
+    val homeScope = rememberCoroutineScope()
     // <-- 修改这里
     // 使用 Column 并开启纵向滚动
     Column(
@@ -77,7 +85,17 @@ fun HomeScreen(
         // 1. 顶部栏 (标题 + 搜索框 + 通知)
         TopSearchBar(
             hasUnreadNotifications = hasUnreadNotifications,
-            onNotificationClick = onNavigateToNotifications
+            searchTransitionActive = searchTransitionActive,
+            onNotificationClick = onNavigateToNotifications,
+            onSearchClick = {
+                if (!searchTransitionActive) {
+                    searchTransitionActive = true
+                    homeScope.launch {
+                        delay(260)
+                        onNavigateToSearch()
+                    }
+                }
+            }
         )
 
         Spacer(modifier = Modifier.height(20.dp))
@@ -301,23 +319,44 @@ private fun OfficialInfoCard(
 @Composable
 fun TopSearchBar(
     hasUnreadNotifications: Boolean = false,
-    onNotificationClick: () -> Unit = {}
+    searchTransitionActive: Boolean = false,
+    onNotificationClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 左侧 Logo 文字
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = "指尖\n生花",
-                color = Color(0xFFAE2524),
-                fontSize = 16.sp,
-                fontFamily = PanmenFontFamily,
-                fontWeight = FontWeight.Bold,
-                lineHeight = 15.sp,
-                letterSpacing = 0.sp
-            )
+        Box(modifier = Modifier.width(42.dp), contentAlignment = Alignment.CenterStart) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !searchTransitionActive,
+                enter = slideInHorizontally { -it } + fadeIn(),
+                exit = slideOutHorizontally { -it * 2 } + fadeOut()
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "指尖\n生花",
+                        color = Color(0xFFAE2524),
+                        fontSize = 16.sp,
+                        fontFamily = PanmenFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 15.sp,
+                        letterSpacing = 0.sp
+                    )
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchTransitionActive,
+                enter = slideInHorizontally { -it * 2 } + fadeIn(),
+                exit = slideOutHorizontally { -it * 2 } + fadeOut()
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_back),
+                    contentDescription = null,
+                    tint = Color(0xFF2A211D),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -326,7 +365,8 @@ fun TopSearchBar(
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .height(34.dp),
+                .height(34.dp)
+                .noRippleClickable(onClick = onSearchClick),
             color = Color(0xFFF3E9DD), // 浅米色
             shape = RoundedCornerShape(23.dp)
         ) {
@@ -351,21 +391,26 @@ fun TopSearchBar(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // 右侧通知图标
-        Icon(
-            painter = painterResource(
-                id = if (hasUnreadNotifications) {
-                    R.drawable.ic_notification2
-                } else {
-                    R.drawable.ic_notification
-                }
-            ),
-            contentDescription = null,
-            tint = Color.Unspecified,
-            modifier = Modifier
-                .size(24.dp)
-                .noRippleClickable(onClick = onNotificationClick),
-        )
+        AnimatedVisibility(
+            visible = !searchTransitionActive,
+            enter = slideInHorizontally { it } + fadeIn(),
+            exit = slideOutHorizontally { it * 2 } + fadeOut()
+        ) {
+            Icon(
+                painter = painterResource(
+                    id = if (hasUnreadNotifications) {
+                        R.drawable.ic_notification2
+                    } else {
+                        R.drawable.ic_notification
+                    }
+                ),
+                contentDescription = null,
+                tint = Color.Unspecified,
+                modifier = Modifier
+                    .size(24.dp)
+                    .noRippleClickable(onClick = onNotificationClick),
+            )
+        }
     }
 }
 

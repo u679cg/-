@@ -105,6 +105,12 @@ interface ApiService {
     @GET("api/posts/all")
     suspend fun getAllPosts(@Query("viewerId") viewerId: Long?): Response<List<Post>>
 
+    @GET("api/posts/search")
+    suspend fun searchPosts(
+        @Query("keyword") keyword: String,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Post>>
+
     // 【新增】获取个人作品
     @GET("api/posts/user/{userId}")
     suspend fun getUserPosts(
