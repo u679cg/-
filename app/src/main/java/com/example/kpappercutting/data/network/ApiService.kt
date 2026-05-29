@@ -11,6 +11,7 @@ import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.CurrentChallengeResponse
 import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.FortuneHomeResponse
+import com.example.kpappercutting.data.draft.RemoteDraftDto
 import com.example.kpappercutting.data.model.HomeKnowledgeResponse
 import com.example.kpappercutting.data.model.KnowledgeAnswerResponse
 import com.example.kpappercutting.data.model.KnowledgeAnswerSubmitRequest
@@ -24,6 +25,7 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
 import okhttp3.RequestBody // 确保引入这个
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -181,6 +183,57 @@ interface ApiService {
         @Part("count") count: RequestBody,
         @Part referenceImage: MultipartBody.Part?
     ): Response<AiImageGenerationResponse>
+
+    @GET("api/drafts")
+    suspend fun listDrafts(@Query("userId") userId: Long): Response<List<RemoteDraftDto>>
+
+    @Multipart
+    @POST("api/drafts")
+    suspend fun createDraft(
+        @Part("userId") userId: Long,
+        @Part("draftId") draftId: RequestBody,
+        @Part("title") title: RequestBody,
+        @Part("paperColor") paperColor: RequestBody,
+        @Part("foldMode") foldMode: RequestBody,
+        @Part("canvasMode") canvasMode: RequestBody,
+        @Part("isFolded") isFolded: RequestBody,
+        @Part draft: MultipartBody.Part,
+        @Part thumbnail: MultipartBody.Part
+    ): Response<RemoteDraftDto>
+
+    @Multipart
+    @PUT("api/drafts/{draftId}")
+    suspend fun updateDraft(
+        @Path("draftId") draftId: String,
+        @Part("userId") userId: Long,
+        @Part("title") title: RequestBody,
+        @Part("paperColor") paperColor: RequestBody,
+        @Part("foldMode") foldMode: RequestBody,
+        @Part("canvasMode") canvasMode: RequestBody,
+        @Part("isFolded") isFolded: RequestBody,
+        @Part draft: MultipartBody.Part,
+        @Part thumbnail: MultipartBody.Part
+    ): Response<RemoteDraftDto>
+
+    @Streaming
+    @GET("api/drafts/{draftId}/file")
+    suspend fun downloadDraftFile(
+        @Path("draftId") draftId: String,
+        @Query("userId") userId: Long
+    ): Response<ResponseBody>
+
+    @PATCH("api/drafts/{draftId}/rename")
+    suspend fun renameDraft(
+        @Path("draftId") draftId: String,
+        @Query("userId") userId: Long,
+        @Query("title") title: String
+    ): Response<RemoteDraftDto>
+
+    @DELETE("api/drafts/{draftId}")
+    suspend fun deleteDraft(
+        @Path("draftId") draftId: String,
+        @Query("userId") userId: Long
+    ): Response<Map<String, Any>>
 
     companion object {
         // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val

@@ -160,7 +160,7 @@ fun ProfileScreen(
         uri?.let { upload(it, "background") }
     }
 
-    LaunchedEffect(refreshKey) {
+    LaunchedEffect(refreshKey, UserSession.currentUser?.id) {
         viewModel.refreshState()
         drafts = withContext(Dispatchers.IO) {
             draftRepository.listDrafts()
@@ -436,7 +436,7 @@ private fun DraftBoxEntryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
-                model = File(firstDraft.thumbnailPath),
+                model = firstDraft.thumbnailPath.toDraftImageModel(),
                 contentDescription = null,
                 modifier = Modifier
                     .size(76.dp)
@@ -477,6 +477,10 @@ private fun DraftBoxEntryCard(
 
 private fun Long.formatDraftTime(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
+}
+
+private fun String.toDraftImageModel(): Any {
+    return if (startsWith("http")) this else File(this)
 }
 
 @Composable

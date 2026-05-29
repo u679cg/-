@@ -164,12 +164,26 @@ fun DraftBoxScreen(
                     onClick = {
                         pendingDeleteDraft = null
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
-                                draftRepository.deleteDraft(draft.draftId)
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) {
+                                    draftRepository.deleteDraft(draft.draftId)
+                                }
                             }
-                            drafts = withContext(Dispatchers.IO) {
-                                draftRepository.listDrafts()
-                            }
+                            result.fold(
+                                onSuccess = {
+                                    drafts = withContext(Dispatchers.IO) {
+                                        draftRepository.listDrafts()
+                                    }
+                                    Toast.makeText(context, "草稿已删除", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = { throwable ->
+                                    Toast.makeText(
+                                        context,
+                                        throwable.message ?: "草稿删除失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
                         }
                     }
                 ) {
@@ -237,7 +251,7 @@ private fun DraftGridCard(
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
             AsyncImage(
-                model = File(draft.thumbnailPath),
+                model = draft.thumbnailPath.toImageModel(),
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -337,4 +351,8 @@ private fun DraftRenameDialog(
 
 private fun Long.formatDraftTime(): String {
     return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
+}
+
+private fun String.toImageModel(): Any {
+    return if (startsWith("http")) this else File(this)
 }
