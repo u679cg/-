@@ -12,14 +12,21 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.data.PrefsHelper
@@ -60,6 +67,7 @@ import com.example.kpappercutting.ui.features.profile.FollowListTab
 import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
+import com.example.kpappercutting.ui.theme.PaperRed
 
 enum class Screen {
     Home, Culture, Create, Community, Profile, JieFu, MiaoXiang, KePu, KePuCollection, Challenge,
@@ -130,12 +138,15 @@ fun AppSkeleton() {
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
+        val isDraftSaving = CreateSessionMemoryStore.isSavingDraft
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
         val kePuViewModel: KePuViewModel = viewModel()
 
-        StatusBarIconColorEffect(useDarkIcons = currentScreen != Screen.Profile && currentScreen != Screen.UserProfile)
+        StatusBarIconColorEffect(
+            useDarkIcons = !isDraftSaving && currentScreen != Screen.Profile && currentScreen != Screen.UserProfile
+        )
 
         val showBottomBar = currentScreen != Screen.Create &&
                 currentScreen != Screen.JieFu && currentScreen != Screen.MiaoXiang &&
@@ -519,6 +530,46 @@ fun AppSkeleton() {
                     navigateTo(Screen.Create)
                 })
             }
+
+            if (isDraftSaving) {
+                DraftSavingOverlay()
+            }
+        }
+    }
+}
+
+@Composable
+private fun DraftSavingOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { change -> change.consume() }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(42.dp),
+                color = Color.White,
+                strokeWidth = 4.dp
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Text(
+                text = "保存草稿中",
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

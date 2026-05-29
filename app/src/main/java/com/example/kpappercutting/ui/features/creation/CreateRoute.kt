@@ -1,6 +1,9 @@
 // 该文件用于承接创作页的 ViewModel 与导航入口，把状态驱动的 Route 与纯渲染 Screen 分离开。
 package com.example.kpappercutting.ui.features.creation
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.ImageDecoder
 import android.graphics.Bitmap
 import android.net.Uri
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,10 +36,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.example.kpappercutting.data.draft.DraftRepository
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -85,9 +94,20 @@ fun CreateRoute(
     var pendingSaveAsCopy by rememberSaveable { mutableStateOf(true) }
     var loadedInitialDraftId by rememberSaveable { mutableStateOf<String?>(null) }
     var currentDraftId by rememberSaveable { mutableStateOf(initialDraftId) }
+    var isSavingDraft by rememberSaveable { mutableStateOf(false) }
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
+
+    LaunchedEffect(isSavingDraft) {
+        CreateSessionMemoryStore.isSavingDraft = isSavingDraft
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            CreateSessionMemoryStore.isSavingDraft = false
+        }
+    }
 
     fun requestSaveDraft(exitAfterSave: Boolean) {
         pendingExitAfterDraftSave = exitAfterSave
@@ -100,6 +120,8 @@ fun CreateRoute(
     }
 
     fun saveCurrentDraft(title: String?, exitAfterSave: Boolean, saveAsCopy: Boolean) {
+        if (isSavingDraft) return
+        isSavingDraft = true
         coroutineScope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
@@ -129,9 +151,12 @@ fun CreateRoute(
                     Toast.makeText(context, "草稿已保存", Toast.LENGTH_SHORT).show()
                     if (exitAfterSave) {
                         onBack()
+                    } else {
+                        isSavingDraft = false
                     }
                 },
                 onFailure = { throwable ->
+                    isSavingDraft = false
                     Toast.makeText(
                         context,
                         throwable.message ?: "草稿保存失败",
@@ -143,6 +168,9 @@ fun CreateRoute(
     }
 
     BackHandler {
+        if (isSavingDraft) {
+            return@BackHandler
+        }
         if (currentSubRoute == CreateSubRoute.MAIN) {
             isExitDraftDialogVisible = true
         } else {
@@ -241,165 +269,204 @@ fun CreateRoute(
         )
     }
 
-    when (currentSubRoute) {
-        CreateSubRoute.MAIN -> {
-            CreateScreen(
-                uiState = viewModel.uiState,
-                engine = viewModel.engine,
-                onAction = viewModel::onAction,
-                isPatternSheetVisible = isPatternSheetVisible,
-                onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
-                onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
-                onOpenAiGenerate = {
-                    if (viewModel.uiState.isFolded ||
-                        viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
-                    ) {
-                        Toast.makeText(
-                            context,
-                            "请先保持画布展开且退出折痕模式，再进入 AI 生成功能。",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else {
-                        currentSubRoute = CreateSubRoute.AI_IMAGE
-                    }
-                },
-                onMenuAction = { action ->
-                    if (action == CreationMenuAction.INITIALIZE_CANVAS) {
-                        viewModel.resetCanvas()
-                    } else if (action == CreationMenuAction.SAVE_DRAFT) {
-                        requestSaveDraft(exitAfterSave = false)
-                    } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
-                        coroutineScope.launch {
-                            val exportResult = withContext(Dispatchers.IO) {
-                                val bitmap = viewModel.engine.getExpandedBitmap()
-                                    ?: return@withContext Result.failure<String>(
-                                        IllegalStateException("当前没有可导出的图形")
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (isSavingDraft) {
+            DraftSavingSystemBarsEffect()
+        }
+
+        when (currentSubRoute) {
+            CreateSubRoute.MAIN -> {
+                CreateScreen(
+                    uiState = viewModel.uiState,
+                    engine = viewModel.engine,
+                    onAction = viewModel::onAction,
+                    isPatternSheetVisible = isPatternSheetVisible,
+                    onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
+                    onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
+                    onOpenAiGenerate = {
+                        if (viewModel.uiState.isFolded ||
+                            viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
+                        ) {
+                            Toast.makeText(
+                                context,
+                                "请先保持画布展开且退出折痕模式，再进入 AI 生成功能。",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } else {
+                            currentSubRoute = CreateSubRoute.AI_IMAGE
+                        }
+                    },
+                    onMenuAction = { action ->
+                        if (action == CreationMenuAction.INITIALIZE_CANVAS) {
+                            viewModel.resetCanvas()
+                        } else if (action == CreationMenuAction.SAVE_DRAFT) {
+                            requestSaveDraft(exitAfterSave = false)
+                        } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
+                            coroutineScope.launch {
+                                val exportResult = withContext(Dispatchers.IO) {
+                                    val bitmap = viewModel.engine.getExpandedBitmap()
+                                        ?: return@withContext Result.failure<String>(
+                                            IllegalStateException("当前没有可导出的图形")
+                                        )
+                                    GalleryExporter.exportBitmapToGallery(
+                                        context = context,
+                                        bitmap = bitmap,
+                                        displayNamePrefix = "kpappercutting"
                                     )
-                                GalleryExporter.exportBitmapToGallery(
+                                }
+
+                                val message = exportResult.fold(
+                                    onSuccess = { fileName -> "已导出到相册：$fileName" },
+                                    onFailure = { throwable ->
+                                        throwable.message ?: "导出失败，请稍后重试"
+                                    }
+                                )
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            onMenuAction(action)
+                        }
+                    },
+                    onBack = { isExitDraftDialogVisible = true }
+                )
+
+                if (isExitDraftDialogVisible) {
+                    DraftExitConfirmDialog(
+                        onDismiss = { isExitDraftDialogVisible = false },
+                        onExitWithoutSaving = {
+                            isExitDraftDialogVisible = false
+                            onBack()
+                        },
+                        onSaveAndExit = {
+                            isExitDraftDialogVisible = false
+                            requestSaveDraft(exitAfterSave = true)
+                        }
+                    )
+                }
+
+                if (isDraftNameDialogVisible) {
+                    DraftNameDialog(
+                        onDismiss = { isDraftNameDialogVisible = false },
+                        onConfirm = { title ->
+                            isDraftNameDialogVisible = false
+                            saveCurrentDraft(
+                                title = title,
+                                exitAfterSave = pendingExitAfterDraftSave,
+                                saveAsCopy = pendingSaveAsCopy
+                            )
+                        }
+                    )
+                }
+
+                if (isDraftSaveChoiceDialogVisible) {
+                    DraftSaveChoiceDialog(
+                        onDismiss = { isDraftSaveChoiceDialogVisible = false },
+                        onSaveOriginal = {
+                            isDraftSaveChoiceDialogVisible = false
+                            saveCurrentDraft(
+                                title = null,
+                                exitAfterSave = pendingExitAfterDraftSave,
+                                saveAsCopy = false
+                            )
+                        },
+                        onSaveAsCopy = {
+                            isDraftSaveChoiceDialogVisible = false
+                            pendingSaveAsCopy = true
+                            isDraftNameDialogVisible = true
+                        }
+                    )
+                }
+            }
+
+            CreateSubRoute.AI_IMAGE -> {
+                AiImageGenerationRoute(
+                    title = "AI 创作",
+                    onBack = { currentSubRoute = CreateSubRoute.MAIN },
+                    onUseForPaperCut = { image ->
+                        val applied = viewModel.engine.importSketchBitmap(
+                            bitmap = image.bitmap,
+                            clearExistingSketch = true
+                        )
+                        if (applied) {
+                            viewModel.persistSession()
+                            Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
+                            currentSubRoute = CreateSubRoute.MAIN
+                        } else {
+                            Toast.makeText(
+                                context,
+                                "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                )
+            }
+
+            CreateSubRoute.ADD_PATTERN -> {
+                AddPatternScreen(
+                    customPatterns = viewModel.uiState.customPatterns,
+                    onBack = { currentSubRoute = CreateSubRoute.MAIN },
+                    onPatternImported = { uri ->
+                        coroutineScope.launch {
+                            val importResult = withContext(Dispatchers.IO) {
+                                PatternImportUtils.importCustomPattern(
                                     context = context,
-                                    bitmap = bitmap,
-                                    displayNamePrefix = "kpappercutting"
+                                    uri = uri,
+                                    displayName = "自定义图案 ${viewModel.uiState.customPatterns.size + 1}"
                                 )
                             }
-
-                            val message = exportResult.fold(
-                                onSuccess = { fileName -> "已导出到相册：$fileName" },
+                            importResult.fold(
+                                onSuccess = { pattern ->
+                                    viewModel.onAction(CreateUiAction.AddCustomPattern(pattern))
+                                    Toast.makeText(context, "图案已导入并提取轮廓", Toast.LENGTH_SHORT).show()
+                                },
                                 onFailure = { throwable ->
-                                    throwable.message ?: "导出失败，请稍后重试"
+                                    Toast.makeText(
+                                        context,
+                                        throwable.message ?: "图案导入失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
                             )
-                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                         }
-                    } else {
-                        onMenuAction(action)
-                    }
-                },
-                onBack = { isExitDraftDialogVisible = true }
-            )
-
-            if (isExitDraftDialogVisible) {
-                DraftExitConfirmDialog(
-                    onDismiss = { isExitDraftDialogVisible = false },
-                    onExitWithoutSaving = {
-                        isExitDraftDialogVisible = false
-                        onBack()
-                    },
-                    onSaveAndExit = {
-                        isExitDraftDialogVisible = false
-                        requestSaveDraft(exitAfterSave = true)
                     }
                 )
             }
-
-            if (isDraftNameDialogVisible) {
-                DraftNameDialog(
-                    onDismiss = { isDraftNameDialogVisible = false },
-                    onConfirm = { title ->
-                        isDraftNameDialogVisible = false
-                        saveCurrentDraft(
-                            title = title,
-                            exitAfterSave = pendingExitAfterDraftSave,
-                            saveAsCopy = pendingSaveAsCopy
-                        )
-                    }
-                )
-            }
-
-            if (isDraftSaveChoiceDialogVisible) {
-                DraftSaveChoiceDialog(
-                    onDismiss = { isDraftSaveChoiceDialogVisible = false },
-                    onSaveOriginal = {
-                        isDraftSaveChoiceDialogVisible = false
-                        saveCurrentDraft(
-                            title = null,
-                            exitAfterSave = pendingExitAfterDraftSave,
-                            saveAsCopy = false
-                        )
-                    },
-                    onSaveAsCopy = {
-                        isDraftSaveChoiceDialogVisible = false
-                        pendingSaveAsCopy = true
-                        isDraftNameDialogVisible = true
-                    }
-                )
-            }
-        }
-
-        CreateSubRoute.AI_IMAGE -> {
-            AiImageGenerationRoute(
-                title = "AI 创作",
-                onBack = { currentSubRoute = CreateSubRoute.MAIN },
-                onUseForPaperCut = { image ->
-                    val applied = viewModel.engine.importSketchBitmap(
-                        bitmap = image.bitmap,
-                        clearExistingSketch = true
-                    )
-                    if (applied) {
-                        viewModel.persistSession()
-                        Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
-                        currentSubRoute = CreateSubRoute.MAIN
-                    } else {
-                        Toast.makeText(
-                            context,
-                            "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            )
-        }
-
-        CreateSubRoute.ADD_PATTERN -> {
-            AddPatternScreen(
-                customPatterns = viewModel.uiState.customPatterns,
-                onBack = { currentSubRoute = CreateSubRoute.MAIN },
-                onPatternImported = { uri ->
-                    coroutineScope.launch {
-                        val importResult = withContext(Dispatchers.IO) {
-                            PatternImportUtils.importCustomPattern(
-                                context = context,
-                                uri = uri,
-                                displayName = "自定义图案 ${viewModel.uiState.customPatterns.size + 1}"
-                            )
-                        }
-                        importResult.fold(
-                            onSuccess = { pattern ->
-                                viewModel.onAction(CreateUiAction.AddCustomPattern(pattern))
-                                Toast.makeText(context, "图案已导入并提取轮廓", Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = { throwable ->
-                                Toast.makeText(
-                                    context,
-                                    throwable.message ?: "图案导入失败",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        )
-                    }
-                }
-            )
         }
     }
+}
+
+@Composable
+private fun DraftSavingSystemBarsEffect() {
+    val view = LocalView.current
+    val scrimColor = Color.Black.copy(alpha = 0.42f).toArgb()
+
+    DisposableEffect(view) {
+        val activity = view.context.findActivity()
+        val window = activity?.window
+        if (window == null) {
+            onDispose { }
+        } else {
+            val previousStatusBarColor = window.statusBarColor
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            val previousLightStatusBars = insetsController.isAppearanceLightStatusBars
+
+            window.statusBarColor = scrimColor
+            insetsController.isAppearanceLightStatusBars = false
+
+            onDispose {
+                window.statusBarColor = previousStatusBarColor
+                WindowCompat.getInsetsController(window, view)
+                    .isAppearanceLightStatusBars = previousLightStatusBars
+            }
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

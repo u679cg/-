@@ -1,5 +1,8 @@
 package com.example.kpappercutting.ui.features.creation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
 
 data class CreateUiSessionState(
@@ -15,6 +18,7 @@ object CreateSessionMemoryStore {
     var engineSessionState: PaperCutEngine.SessionState? = null
     var uiSessionState: CreateUiSessionState? = null
     var pendingAiImportUriString: String? = null
+    var isSavingDraft by mutableStateOf(false)
 
     fun clearSavedSession() {
         engineSessionState = null
