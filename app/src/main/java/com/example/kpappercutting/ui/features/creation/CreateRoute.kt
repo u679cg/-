@@ -56,6 +56,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 private enum class CreateSubRoute {
     MAIN,
@@ -67,6 +70,7 @@ private enum class CreateSubRoute {
 fun CreateRoute(
     onBack: () -> Unit = {},
     onMenuAction: (CreationMenuAction) -> Unit = {},
+    onShareExpandedImage: (Uri) -> Unit = {},
     initialDraftId: String? = null,
     freshEntryKey: Int = 0,
     viewModel: CreateViewModel = viewModel()
@@ -167,6 +171,28 @@ fun CreateRoute(
         }
     }
 
+    fun shareExpandedImage() {
+        coroutineScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val bitmap = viewModel.engine.getExpandedBitmap()
+                        ?: throw IllegalStateException("当前没有可分享的展开图")
+                    saveShareBitmapToCache(context, bitmap)
+                }
+            }
+            result.fold(
+                onSuccess = onShareExpandedImage,
+                onFailure = { throwable ->
+                    Toast.makeText(
+                        context,
+                        throwable.message ?: "分享失败，请稍后重试",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+    }
+
     BackHandler {
         if (isSavingDraft) {
             return@BackHandler
@@ -209,7 +235,12 @@ fun CreateRoute(
     }
 
     LaunchedEffect(freshEntryKey, initialDraftId) {
-        if (initialDraftId == null && freshEntryKey > 0) {
+        if (
+            initialDraftId == null &&
+            freshEntryKey > 0 &&
+            CreateSessionMemoryStore.handledFreshEntryKey != freshEntryKey
+        ) {
+            CreateSessionMemoryStore.handledFreshEntryKey = freshEntryKey
             viewModel.resetForFreshEntry()
             loadedInitialDraftId = null
             currentDraftId = null
@@ -323,6 +354,8 @@ fun CreateRoute(
                                 )
                                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                             }
+                        } else if (action == CreationMenuAction.PUBLISH_TO_COMMUNITY) {
+                            shareExpandedImage()
                         } else {
                             onMenuAction(action)
                         }
@@ -467,6 +500,17 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+private fun saveShareBitmapToCache(context: Context, bitmap: Bitmap): Uri {
+    val dir = File(context.cacheDir, "shared_papercuts").apply { mkdirs() }
+    val file = File(dir, "papercut_${UUID.randomUUID()}.png")
+    FileOutputStream(file).use { output ->
+        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+            throw IllegalStateException("展开图生成失败")
+        }
+    }
+    return Uri.fromFile(file)
 }
 
 @Composable

@@ -120,7 +120,8 @@ fun CreateScreen(
                     onModeSelected = { onAction(CreateUiAction.SelectCreationMode(it)) },
                     onBack = onBack,
                     onSaveImageClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) },
-                    onSaveDraftClick = { onMenuAction(CreationMenuAction.SAVE_DRAFT) }
+                    onSaveDraftClick = { onMenuAction(CreationMenuAction.SAVE_DRAFT) },
+                    onShareImageClick = { onMenuAction(CreationMenuAction.PUBLISH_TO_COMMUNITY) }
                 )
             }
             Box(modifier = Modifier.zIndex(10f)) {
@@ -374,7 +375,8 @@ private fun CreateHeader(
     onModeSelected: (CreationMode) -> Unit,
     onBack: () -> Unit,
     onSaveImageClick: () -> Unit,
-    onSaveDraftClick: () -> Unit
+    onSaveDraftClick: () -> Unit,
+    onShareImageClick: () -> Unit
 ) {
     var isMenuExpanded by remember { mutableStateOf(false) }
 
@@ -448,6 +450,13 @@ private fun CreateHeader(
                     onClick = {
                         isMenuExpanded = false
                         onSaveDraftClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("分享图片") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onShareImageClick()
                     }
                 )
             }

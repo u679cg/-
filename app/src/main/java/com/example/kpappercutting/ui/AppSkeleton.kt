@@ -134,6 +134,7 @@ fun AppSkeleton() {
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
         var selectedDraftId by remember { mutableStateOf<String?>(null) }
+        var pendingPublishImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
         var freshCreateEntryKey by remember { mutableIntStateOf(0) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
@@ -175,6 +176,9 @@ fun AppSkeleton() {
                 currentScreen == Screen.DraftBox
 
         fun navigateBack() {
+            if (currentScreen == Screen.PublishPost) {
+                pendingPublishImageUris = emptyList()
+            }
             if (backStack.size > 1) {
                 backStack.removeAt(backStack.lastIndex)
             } else if (currentScreen == Screen.Home) {
@@ -348,6 +352,10 @@ fun AppSkeleton() {
                             )
                             Screen.Create -> CreateRoute(
                                 onBack = ::navigateBack,
+                                onShareExpandedImage = { uri ->
+                                    pendingPublishImageUris = listOf(uri)
+                                    navigateTo(Screen.PublishPost)
+                                },
                                 initialDraftId = selectedDraftId,
                                 freshEntryKey = freshCreateEntryKey
                             )
@@ -355,14 +363,21 @@ fun AppSkeleton() {
                             // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
                             Screen.Community -> CommunityScreen(
                                 viewModel = communityViewModel,// 这里保证了使用的是同一个存有 scrollState 的实例
-                                onNavigateToPublish = { navigateTo(Screen.PublishPost) },
+                                onNavigateToPublish = {
+                                    pendingPublishImageUris = emptyList()
+                                    navigateTo(Screen.PublishPost)
+                                },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                 onAuthorClick = ::navigateToUserProfile
                             )
 
                             Screen.PublishPost -> PublishPostScreen(
                                 viewModel = communityViewModel,
-                                onBack = ::navigateBack
+                                initialImageUris = pendingPublishImageUris,
+                                onBack = {
+                                    pendingPublishImageUris = emptyList()
+                                    navigateBack()
+                                }
                             )
 
                             // 【修改点】：正确配置 PostDetailScreen 的 ViewModel 传参

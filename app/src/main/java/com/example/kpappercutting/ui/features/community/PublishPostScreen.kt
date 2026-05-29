@@ -39,11 +39,14 @@ import java.util.Locale
 fun PublishPostScreen(
     viewModel: CommunityViewModel,
     initialChallengeTag: String? = null,
+    initialImageUris: List<Uri> = emptyList(),
     onBack: () -> Unit
 ) {
     var content by remember { mutableStateOf("") }
     var selectedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var selectedImageUris by remember(initialImageUris) {
+        mutableStateOf(initialImageUris.distinct().take(9))
+    }
     var showLocation by remember { mutableStateOf(false) }
     var locationName by remember { mutableStateOf("") }
     var isPublishing by remember { mutableStateOf(false) }

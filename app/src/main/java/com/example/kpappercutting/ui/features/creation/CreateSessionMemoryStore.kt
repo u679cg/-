@@ -19,6 +19,7 @@ object CreateSessionMemoryStore {
     var uiSessionState: CreateUiSessionState? = null
     var pendingAiImportUriString: String? = null
     var isSavingDraft by mutableStateOf(false)
+    var handledFreshEntryKey: Int? = null
 
     fun clearSavedSession() {
         engineSessionState = null

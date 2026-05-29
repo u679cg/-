@@ -297,7 +297,12 @@ class CommunityViewModel : ViewModel() {
 
 private fun uriToPostImageFile(context: Context, uri: Uri): File {
     val file = File(context.cacheDir, "temp_post_image_${UUID.randomUUID()}.jpg")
-    context.contentResolver.openInputStream(uri)?.use { input ->
+    val inputStream = if (uri.scheme == "file") {
+        uri.path?.let(::File)?.inputStream()
+    } else {
+        context.contentResolver.openInputStream(uri)
+    }
+    inputStream?.use { input ->
         val sourceBitmap = BitmapFactory.decodeStream(input) ?: return@use
         val whiteBackgroundBitmap = Bitmap.createBitmap(
             sourceBitmap.width,
