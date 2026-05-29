@@ -106,6 +106,7 @@ fun PublishPostScreen(
     }
 
     Scaffold(
+
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text("发布动态", fontSize = 18.sp, fontWeight = FontWeight.Bold) },
@@ -135,19 +136,26 @@ fun PublishPostScreen(
                             )
                         },
                         enabled = !isPublishing,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621))
+                        modifier = Modifier
+                            .width(64.dp)
+                            .height(30.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
                         if (isPublishing) {
-                            // 【修正 1】使用 Modifier 来设置尺寸
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(18.dp),
                                 color = Color.White,
                                 strokeWidth = 2.dp
                             )
                         } else {
-                            Text("发布")
+                            Text(
+                                text = "发布",
+                                fontSize = 14.sp
+                            )
                         }
                     }
+                    Spacer(modifier = Modifier.width(16.dp))
                 }
             )
         }

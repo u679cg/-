@@ -87,7 +87,7 @@ fun ProfileScreen(
     // --- 核心尺寸参数 ---
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val toolbarHeight = 56.dp
-    val maxHeaderHeight = 240.dp + statusBarHeight // Header 完全展开的总高度
+    val maxHeaderHeight = 220.dp + statusBarHeight // Header 完全展开的总高度
     val minHeaderHeight = toolbarHeight + statusBarHeight // Header 折叠后的吸顶高度
 
     val maxHeaderHeightPx = with(density) { maxHeaderHeight.toPx() }
@@ -289,7 +289,7 @@ fun ProfileHeaderSection(
     Column(modifier = Modifier
         .fillMaxWidth()
         .statusBarsPadding()
-        .padding(horizontal = 24.dp, vertical = 24.dp)
+        .padding(horizontal = 24.dp, vertical = 16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier
@@ -319,9 +319,9 @@ fun ProfileHeaderSection(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Text(text = uiState.bio.ifEmpty { "点击填写简介" }, color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, modifier = Modifier.clickable { onNavigateToEdit() })
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row {
                 StatItem(
