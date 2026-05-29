@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import com.example.kpappercutting.data.draft.PaperDraftStateDto
+import com.example.kpappercutting.data.model.PaperShape
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
 
 private data class ManualCreaseStep(
@@ -129,6 +131,25 @@ class CreateViewModel : ViewModel() {
         syncUiState()
     }
 
+    fun resetForFreshEntry() {
+        CreateSessionMemoryStore.clearSavedSession()
+        engine.resetAll()
+        engine.setShape(PaperShape.CIRCLE)
+        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        traditionalSelectedCanvasMode = defaultCanvasModeFor(traditionalSelectedFoldTechnique)
+        traditionalCanvasModeSelections = emptyMap()
+        traditionalContinuousFoldLayerCount = ContinuousFoldLayerOptions.first()
+        customPatterns = emptyList()
+        activePattern = null
+        crease = null
+        foldInteractionState = FoldInteractionState.Idle
+        creaseDirection = FoldDirection.POSITIVE_NORMAL
+        creaseFoldSequence = emptyList()
+        appliedCreaseFoldSteps = 0
+        applyTraditionalCanvasSpecToEngine()
+        syncUiState()
+    }
+
     override fun onCleared() {
         persistSession()
         super.onCleared()
@@ -144,6 +165,24 @@ class CreateViewModel : ViewModel() {
             customPatterns = customPatterns,
             activePattern = activePattern
         )
+    }
+
+    fun importDraftState(dto: PaperDraftStateDto) {
+        engine.importDraftState(dto)
+        traditionalSelectedFoldTechnique = FoldTechniqueOption.fromFoldMode(engine.foldMode)
+        traditionalSelectedCanvasMode = dto.selectedCanvasMode
+        rememberTraditionalCanvasMode(traditionalSelectedFoldTechnique, dto.selectedCanvasMode)
+        appliedCreaseFoldSteps = dto.manualFoldActiveCount
+        creaseFoldSequence = emptyList()
+        crease = dto.manualCrease?.toFoldCrease()
+        foldInteractionState = if (dto.manualFoldActiveCount > 0 && engine.isManualCreaseFolded()) {
+            FoldInteractionState.Folded
+        } else {
+            FoldInteractionState.Idle
+        }
+        activePattern = null
+        persistSession()
+        syncUiState()
     }
 
     private fun selectTraditionalFoldTechnique(technique: FoldTechniqueOption) {

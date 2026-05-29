@@ -123,7 +123,7 @@ private fun CultureScreenContent(
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                     )
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(Color(0xFFF8F1E7))
+                    .background(Color(0xFFFFFFFF))
                     .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
                 PaperCutHistorySection(
@@ -346,7 +346,7 @@ private fun TechniqueSection(
                 shape = RoundedCornerShape(18.dp)
             ),
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFFF8F1E6),
+        color = Color(0xFFF8F1E7),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp
     ) {

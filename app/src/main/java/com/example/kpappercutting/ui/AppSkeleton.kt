@@ -38,6 +38,7 @@ import com.example.kpappercutting.ui.features.community.CommunityViewModel
 import com.example.kpappercutting.ui.features.community.PostDetailScreen
 import com.example.kpappercutting.ui.features.community.PublishPostScreen
 import com.example.kpappercutting.ui.features.creation.CreateRoute
+import com.example.kpappercutting.ui.features.creation.CreateSessionMemoryStore
 import com.example.kpappercutting.ui.features.culture.*
 import com.example.kpappercutting.ui.features.culture.jianzhishi.HistoryDetailScreen
 import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternDetailScreen
@@ -52,6 +53,7 @@ import com.example.kpappercutting.ui.features.home.miaoxiang.MiaoXiangScreen
 import com.example.kpappercutting.ui.features.home.tiaozhan.ChallengeScreen
 import com.example.kpappercutting.ui.features.login.RegisterScreen
 import com.example.kpappercutting.ui.features.profile.ChangePasswordScreen
+import com.example.kpappercutting.ui.features.profile.DraftBoxScreen
 import com.example.kpappercutting.ui.features.profile.EditProfileScreen
 import com.example.kpappercutting.ui.features.profile.FollowListScreen
 import com.example.kpappercutting.ui.features.profile.FollowListTab
@@ -69,7 +71,8 @@ enum class Screen {
     PublishPost,
     PostDetail,
     UserProfile,
-    FollowList
+    FollowList,
+    DraftBox
 }
 
 @Composable
@@ -122,6 +125,8 @@ fun AppSkeleton() {
         var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
+        var selectedDraftId by remember { mutableStateOf<String?>(null) }
+        var freshCreateEntryKey by remember { mutableIntStateOf(0) }
         var relationRefreshKey by remember { mutableIntStateOf(0) }
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
@@ -144,7 +149,8 @@ fun AppSkeleton() {
                 currentScreen != Screen.PublishPost &&
                 currentScreen != Screen.PostDetail &&
                 currentScreen != Screen.UserProfile &&
-                currentScreen != Screen.FollowList // 详情页不显示底部导航栏
+                currentScreen != Screen.FollowList &&
+                currentScreen != Screen.DraftBox // 详情页不显示底部导航栏
 
         //顶部有一块明显的白色遮挡（状态栏区域），这是因为没有开启“沉浸式”
         val cultureDrawBehindStatusBar = currentScreen == Screen.Home ||
@@ -154,7 +160,8 @@ fun AppSkeleton() {
                 currentScreen == Screen.Settings ||
                 currentScreen == Screen.Profile ||
                 currentScreen == Screen.UserProfile ||
-                currentScreen == Screen.FollowList
+                currentScreen == Screen.FollowList ||
+                currentScreen == Screen.DraftBox
 
         fun navigateBack() {
             if (backStack.size > 1) {
@@ -290,7 +297,10 @@ fun AppSkeleton() {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             .then(
-                                if (screen == Screen.Culture || screen == Screen.PatternList || screen == Screen.Profile || screen == Screen.UserProfile) {
+                                if (screen == Screen.Culture || screen == Screen.PatternList ||
+                                    screen == Screen.Profile || screen == Screen.UserProfile ||
+                                    screen == Screen.DraftBox
+                                ) {
                                     Modifier
                                 } else {
                                     Modifier.statusBarsPadding()
@@ -325,7 +335,11 @@ fun AppSkeleton() {
                                 onNavigateToPatternList = { navigateTo(Screen.PatternList) },
                                 onTechniqueVideoClick = ::openTechniqueVideo
                             )
-                            Screen.Create -> CreateRoute(onBack = ::navigateBack)
+                            Screen.Create -> CreateRoute(
+                                onBack = ::navigateBack,
+                                initialDraftId = selectedDraftId,
+                                freshEntryKey = freshCreateEntryKey
+                            )
 
                             // 【修改点】：传递统一的 communityViewModel 和跳转回调参数
                             Screen.Community -> CommunityScreen(
@@ -358,9 +372,17 @@ fun AppSkeleton() {
                                         navigateToFollowList(currentUser, tab)
                                     }
                                 },
+                                onNavigateToDraftBox = { navigateTo(Screen.DraftBox) },
                                 onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
                                 refreshKey = communityViewModel.dataVersion + relationRefreshKey
+                            )
+                            Screen.DraftBox -> DraftBoxScreen(
+                                onBack = ::navigateBack,
+                                onOpenDraft = { draftId ->
+                                    selectedDraftId = draftId
+                                    navigateTo(Screen.Create)
+                                }
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->
                                 UserProfileScreen(
@@ -387,7 +409,13 @@ fun AppSkeleton() {
                                 onBack = ::navigateBack,
                                 refreshKey = jieFuRefreshKey
                             )
-                            Screen.MiaoXiang -> MiaoXiangScreen(onBack = ::navigateBack, onNavigateToCreate = { navigateTo(Screen.Create) })
+                            Screen.MiaoXiang -> MiaoXiangScreen(
+                                onBack = ::navigateBack,
+                                onNavigateToCreate = {
+                                    selectedDraftId = null
+                                    navigateTo(Screen.Create)
+                                }
+                            )
                             Screen.KePu -> KePuScreen(
                                 uiState = kePuViewModel.uiState, // 【新增传参】
                                 knowledgeList = kePuViewModel.knowledgeList,
@@ -484,7 +512,12 @@ fun AppSkeleton() {
             AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-44).dp), visible = showBottomBar,
                 enter = fadeIn() + scaleIn(initialScale = 0.85f) + slideInVertically { it / 3 },
                 exit = fadeOut() + scaleOut(targetScale = 0.85f) + slideOutVertically { it / 3 }) {
-                CreateNavButton(onClick = { navigateTo(Screen.Create) })
+                CreateNavButton(onClick = {
+                    selectedDraftId = null
+                    CreateSessionMemoryStore.clearSavedSession()
+                    freshCreateEntryKey++
+                    navigateTo(Screen.Create)
+                })
             }
         }
     }

@@ -6,6 +6,22 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,11 +32,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.example.kpappercutting.data.draft.DraftRepository
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.GalleryExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -37,11 +57,14 @@ private enum class CreateSubRoute {
 fun CreateRoute(
     onBack: () -> Unit = {},
     onMenuAction: (CreationMenuAction) -> Unit = {},
+    initialDraftId: String? = null,
+    freshEntryKey: Int = 0,
     viewModel: CreateViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val draftRepository = remember(context) { DraftRepository.getInstance(context) }
     val foldSensorController = remember(context, viewModel) {
         FoldSensorController(context) { progress, returnedToNeutral ->
             viewModel.onAction(
@@ -54,13 +77,73 @@ fun CreateRoute(
     }
     var currentSubRoute by rememberSaveable { mutableStateOf(CreateSubRoute.MAIN) }
     var isPatternSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var isExitDraftDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var isDraftSaveChoiceDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var isDraftNameDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingExitAfterDraftSave by rememberSaveable { mutableStateOf(false) }
+    var pendingSaveAsCopy by rememberSaveable { mutableStateOf(true) }
+    var loadedInitialDraftId by rememberSaveable { mutableStateOf<String?>(null) }
+    var currentDraftId by rememberSaveable { mutableStateOf(initialDraftId) }
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
 
+    fun requestSaveDraft(exitAfterSave: Boolean) {
+        pendingExitAfterDraftSave = exitAfterSave
+        if (currentDraftId == null) {
+            pendingSaveAsCopy = true
+            isDraftNameDialogVisible = true
+        } else {
+            isDraftSaveChoiceDialogVisible = true
+        }
+    }
+
+    fun saveCurrentDraft(title: String?, exitAfterSave: Boolean, saveAsCopy: Boolean) {
+        coroutineScope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    val state = viewModel.engine.exportDraftState()
+                    val thumbnail = viewModel.engine.getExpandedBitmap()
+                    val draftId = currentDraftId
+                    if (!saveAsCopy && draftId != null) {
+                        draftRepository.updateDraft(
+                            draftId = draftId,
+                            state = state,
+                            thumbnail = thumbnail
+                        )
+                    } else {
+                        draftRepository.saveDraft(
+                            state = state,
+                            title = title,
+                            thumbnail = thumbnail
+                        )
+                    }
+                }
+            }
+            result.fold(
+                onSuccess = { entity ->
+                    currentDraftId = entity.draftId
+                    loadedInitialDraftId = entity.draftId
+                    viewModel.persistSession()
+                    Toast.makeText(context, "草稿已保存", Toast.LENGTH_SHORT).show()
+                    if (exitAfterSave) {
+                        onBack()
+                    }
+                },
+                onFailure = { throwable ->
+                    Toast.makeText(
+                        context,
+                        throwable.message ?: "草稿保存失败",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+    }
+
     BackHandler {
         if (currentSubRoute == CreateSubRoute.MAIN) {
-            onBack()
+            isExitDraftDialogVisible = true
         } else {
             currentSubRoute = CreateSubRoute.MAIN
         }
@@ -96,6 +179,14 @@ fun CreateRoute(
         }
     }
 
+    LaunchedEffect(freshEntryKey, initialDraftId) {
+        if (initialDraftId == null && freshEntryKey > 0) {
+            viewModel.resetForFreshEntry()
+            loadedInitialDraftId = null
+            currentDraftId = null
+        }
+    }
+
     LaunchedEffect(currentSubRoute, CreateSessionMemoryStore.pendingAiImportUriString) {
         val pendingUri = CreateSessionMemoryStore.pendingAiImportUriString
         if (currentSubRoute != CreateSubRoute.MAIN || pendingUri == null) return@LaunchedEffect
@@ -124,6 +215,31 @@ fun CreateRoute(
         Toast.makeText(context, "画布尚未准备好，请稍后再试", Toast.LENGTH_SHORT).show()
     }
 
+    LaunchedEffect(initialDraftId) {
+        val draftId = initialDraftId ?: return@LaunchedEffect
+        if (loadedInitialDraftId == draftId) return@LaunchedEffect
+        val result = runCatching {
+            withContext(Dispatchers.IO) {
+                draftRepository.openDraft(draftId)
+            }
+        }
+        result.fold(
+            onSuccess = { dto ->
+                viewModel.importDraftState(dto)
+                loadedInitialDraftId = draftId
+                currentDraftId = draftId
+                Toast.makeText(context, "草稿已打开", Toast.LENGTH_SHORT).show()
+            },
+            onFailure = { throwable ->
+                Toast.makeText(
+                    context,
+                    throwable.message ?: "草稿打开失败",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
+    }
+
     when (currentSubRoute) {
         CreateSubRoute.MAIN -> {
             CreateScreen(
@@ -149,6 +265,8 @@ fun CreateRoute(
                 onMenuAction = { action ->
                     if (action == CreationMenuAction.INITIALIZE_CANVAS) {
                         viewModel.resetCanvas()
+                    } else if (action == CreationMenuAction.SAVE_DRAFT) {
+                        requestSaveDraft(exitAfterSave = false)
                     } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
                         coroutineScope.launch {
                             val exportResult = withContext(Dispatchers.IO) {
@@ -175,8 +293,55 @@ fun CreateRoute(
                         onMenuAction(action)
                     }
                 },
-                onBack = onBack
+                onBack = { isExitDraftDialogVisible = true }
             )
+
+            if (isExitDraftDialogVisible) {
+                DraftExitConfirmDialog(
+                    onDismiss = { isExitDraftDialogVisible = false },
+                    onExitWithoutSaving = {
+                        isExitDraftDialogVisible = false
+                        onBack()
+                    },
+                    onSaveAndExit = {
+                        isExitDraftDialogVisible = false
+                        requestSaveDraft(exitAfterSave = true)
+                    }
+                )
+            }
+
+            if (isDraftNameDialogVisible) {
+                DraftNameDialog(
+                    onDismiss = { isDraftNameDialogVisible = false },
+                    onConfirm = { title ->
+                        isDraftNameDialogVisible = false
+                        saveCurrentDraft(
+                            title = title,
+                            exitAfterSave = pendingExitAfterDraftSave,
+                            saveAsCopy = pendingSaveAsCopy
+                        )
+                    }
+                )
+            }
+
+            if (isDraftSaveChoiceDialogVisible) {
+                DraftSaveChoiceDialog(
+                    onDismiss = { isDraftSaveChoiceDialogVisible = false },
+                    onSaveOriginal = {
+                        isDraftSaveChoiceDialogVisible = false
+                        saveCurrentDraft(
+                            title = null,
+                            exitAfterSave = pendingExitAfterDraftSave,
+                            saveAsCopy = false
+                        )
+                    },
+                    onSaveAsCopy = {
+                        isDraftSaveChoiceDialogVisible = false
+                        pendingSaveAsCopy = true
+                        isDraftNameDialogVisible = true
+                    }
+                )
+            }
         }
 
         CreateSubRoute.AI_IMAGE -> {
@@ -234,6 +399,154 @@ fun CreateRoute(
             )
         }
     }
+}
+
+@Composable
+private fun DraftExitConfirmDialog(
+    onDismiss: () -> Unit,
+    onExitWithoutSaving: () -> Unit,
+    onSaveAndExit: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("是否保存草稿？") },
+        text = { Text("退出创作页前，可以先保存当前剪纸草稿。") },
+        confirmButton = {
+            Column(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onExitWithoutSaving,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("不保存退出")
+                }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = onSaveAndExit,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("保存")
+                }
+            }
+        },
+        dismissButton = {}
+    )
+}
+
+@Composable
+private fun DraftNameDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var draftName by rememberSaveable { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("保存草稿") },
+        text = {
+            Column(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+            ) {
+                Text("草稿名称")
+                OutlinedTextField(
+                    value = draftName,
+                    onValueChange = { draftName = it },
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Button(
+                    onClick = { onConfirm(draftName.trim()) },
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("确定")
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {}
+    )
+}
+
+@Composable
+private fun DraftSaveChoiceDialog(
+    onDismiss: () -> Unit,
+    onSaveOriginal: () -> Unit,
+    onSaveAsCopy: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("保存草稿") },
+        text = { Text("是否另存一份新的草稿？") },
+        confirmButton = {
+            Column(
+                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onSaveOriginal,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("直接保存")
+                }
+                OutlinedButton(
+                    onClick = onSaveAsCopy,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("另存一份")
+                }
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("取消")
+                }
+            }
+        },
+        dismissButton = {}
+    )
 }
 
 private fun decodeBitmapFromUriString(

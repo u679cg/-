@@ -31,6 +31,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -108,7 +110,8 @@ fun CreateScreen(
                 selectedMode = uiState.creationMode,
                 onModeSelected = { onAction(CreateUiAction.SelectCreationMode(it)) },
                 onBack = onBack,
-                onShareClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) }
+                onSaveImageClick = { onMenuAction(CreationMenuAction.EXPORT_TO_GALLERY) },
+                onSaveDraftClick = { onMenuAction(CreationMenuAction.SAVE_DRAFT) }
             )
             TopToolbar(
                 activeTool = uiState.selectedTool,
@@ -299,8 +302,11 @@ private fun CreateHeader(
     selectedMode: CreationMode,
     onModeSelected: (CreationMode) -> Unit,
     onBack: () -> Unit,
-    onShareClick: () -> Unit
+    onSaveImageClick: () -> Unit,
+    onSaveDraftClick: () -> Unit
 ) {
+    var isMenuExpanded by remember { mutableStateOf(false) }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -344,15 +350,35 @@ private fun CreateHeader(
             }
         }
 
-        SimpleIconButton(
+        Box(
             modifier = Modifier.align(Alignment.CenterEnd),
-            onClick = onShareClick
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_share),
-                contentDescription = "Share",
-                modifier = Modifier.size(22.dp)
-            )
+            SimpleIconButton(onClick = { isMenuExpanded = true }) {
+                Image(
+                    painter = painterResource(R.drawable.ic_share),
+                    contentDescription = "Menu",
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            DropdownMenu(
+                expanded = isMenuExpanded,
+                onDismissRequest = { isMenuExpanded = false }
+            ) {
+                DropdownMenuItem(
+                    text = { Text("保存图片") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onSaveImageClick()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("保存草稿") },
+                    onClick = {
+                        isMenuExpanded = false
+                        onSaveDraftClick()
+                    }
+                )
+            }
         }
     }
 }

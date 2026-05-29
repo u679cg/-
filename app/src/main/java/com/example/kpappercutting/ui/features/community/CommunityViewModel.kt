@@ -91,8 +91,8 @@ class CommunityViewModel : ViewModel() {
     // 发布动态逻辑
     fun publishPost(
         context: Context,
-        title: String,
         content: String,
+        title: String = content.take(20).ifBlank { "剪纸动态" },
         categories: List<String>,
         imageUris: List<Uri>,
         showLocation: Boolean,

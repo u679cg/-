@@ -45,6 +45,7 @@ object CreationPaperDefaults {
 enum class CreationMenuAction {
     INITIALIZE_CANVAS,
     SAVE_DRAFT,
+    OPEN_DRAFT,
     EXPORT_TO_GALLERY,
     PUBLISH_TO_COMMUNITY
 }

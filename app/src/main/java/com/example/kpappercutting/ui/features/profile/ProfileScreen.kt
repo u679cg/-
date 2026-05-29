@@ -41,17 +41,25 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.draft.DraftEntity
+import com.example.kpappercutting.data.draft.DraftRepository
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
+import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.ui.theme.ProfileDarkBg
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
@@ -60,6 +68,7 @@ fun ProfileScreen(
     onNavigateToEdit: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToFollowList: (FollowListTab) -> Unit,
+    onNavigateToDraftBox: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onToggleLike: (Post) -> Unit,
     resolvePost: (Post) -> Post = { it },
@@ -71,6 +80,8 @@ fun ProfileScreen(
     val density = LocalDensity.current
     val apiService = remember { ApiService.create() }
     val prefsHelper = remember { PrefsHelper(context) }
+    val draftRepository = remember(context) { DraftRepository.getInstance(context) }
+    var drafts by remember { mutableStateOf<List<DraftEntity>>(emptyList()) }
 
     // --- 核心尺寸参数 ---
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -151,6 +162,9 @@ fun ProfileScreen(
 
     LaunchedEffect(refreshKey) {
         viewModel.refreshState()
+        drafts = withContext(Dispatchers.IO) {
+            draftRepository.listDrafts()
+        }
     }
 
     Box(
@@ -218,6 +232,8 @@ fun ProfileScreen(
         ) {
             ProfileContentSection(
                 viewModel = viewModel,
+                drafts = drafts,
+                onNavigateToDraftBox = onNavigateToDraftBox,
                 onNavigateToDetail = onNavigateToDetail,
                 onToggleLike = onToggleLike,
                 resolvePost = resolvePost
@@ -337,6 +353,8 @@ fun ProfileHeaderSection(
 @Composable
 fun ProfileContentSection(
     viewModel: ProfileViewModel,
+    drafts: List<DraftEntity> = emptyList(),
+    onNavigateToDraftBox: () -> Unit = {},
     onNavigateToDetail: (Post) -> Unit,
     onToggleLike: (Post) -> Unit,
     resolvePost: (Post) -> Post = { it }
@@ -366,7 +384,8 @@ fun ProfileContentSection(
         }
         Box(modifier = Modifier.fillMaxSize()) {
             val currentList = if (uiState.selectedTabIndex == 0) viewModel.userPosts else viewModel.likedPosts
-            if (currentList.isEmpty()) {
+            val shouldShowDraftBox = uiState.selectedTabIndex == 0 && drafts.isNotEmpty()
+            if (currentList.isEmpty() && !shouldShowDraftBox) {
                 Text("暂无数据", modifier = Modifier.align(Alignment.Center).padding(top = 100.dp), color = Color.Gray)
             } else {
                 LazyColumn(
@@ -375,6 +394,15 @@ fun ProfileContentSection(
                     contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp, top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (shouldShowDraftBox) {
+                        item(key = "draft_box") {
+                            DraftBoxEntryCard(
+                                firstDraft = drafts.first(),
+                                draftCount = drafts.size,
+                                onClick = onNavigateToDraftBox
+                            )
+                        }
+                    }
                     items(currentList) { post ->
                         val resolvedPost = resolvePost(post)
                         PostItemCard(
@@ -387,6 +415,68 @@ fun ProfileContentSection(
             }
         }
     }
+}
+
+@Composable
+private fun DraftBoxEntryCard(
+    firstDraft: DraftEntity,
+    draftCount: Int,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AsyncImage(
+                model = File(firstDraft.thumbnailPath),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFFF3E9DD)),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "草稿箱",
+                    color = Color(0xFF2A211D),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = firstDraft.title,
+                    color = Color(0xFF5D4037),
+                    fontSize = 13.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${draftCount} 个草稿 · ${firstDraft.updatedAt.formatDraftTime()}",
+                    color = Color(0xFF8A7A68),
+                    fontSize = 12.sp
+                )
+            }
+            Text(
+                text = "进入",
+                color = PaperRed,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+private fun Long.formatDraftTime(): String {
+    return SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
 }
 
 @Composable

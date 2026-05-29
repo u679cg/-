@@ -5,6 +5,7 @@ import com.example.kpappercutting.data.network.ApiService
 data class Post(
     val id: Long,
     val author: UserProfile,
+    val title: String = "",
     val content: String,
     val category: String? = null,
     val imageUrl: String?,
