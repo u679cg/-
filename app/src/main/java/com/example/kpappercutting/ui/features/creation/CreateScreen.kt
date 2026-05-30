@@ -89,6 +89,7 @@ fun CreateScreen(
     onPatternSheetVisibilityChange: (Boolean) -> Unit,
     onOpenAddPattern: () -> Unit,
     onOpenAiGenerate: () -> Unit,
+    onDeleteCustomPattern: (CustomPattern) -> Unit = {},
     onMenuAction: (CreationMenuAction) -> Unit = {},
     onBack: () -> Unit = {}
 ) {
@@ -96,6 +97,7 @@ fun CreateScreen(
     var isEraserSliderVisible by rememberSaveable { mutableStateOf(false) }
     var isFoldSheetVisible by rememberSaveable { mutableStateOf(false) }
     var isClearConfirmDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingDeletePattern by remember { mutableStateOf<CustomPattern?>(null) }
     var colorAnchorBounds by remember { mutableStateOf<Rect?>(null) }
     var eraserAnchorBounds by remember { mutableStateOf<Rect?>(null) }
 
@@ -310,7 +312,21 @@ fun CreateScreen(
                     onAction(CreateUiAction.StartPatternPlacement(pattern))
                     onPatternSheetVisibilityChange(false)
                 },
+                onCustomPatternLongPress = { pattern ->
+                    pendingDeletePattern = pattern
+                },
                 onDismissRequest = { onPatternSheetVisibilityChange(false) }
+            )
+        }
+
+        pendingDeletePattern?.let { pattern ->
+            DeletePatternConfirmDialog(
+                patternName = pattern.displayName,
+                onDismiss = { pendingDeletePattern = null },
+                onConfirm = {
+                    pendingDeletePattern = null
+                    onDeleteCustomPattern(pattern)
+                }
             )
         }
 
@@ -324,6 +340,43 @@ fun CreateScreen(
             )
         }
     }
+}
+
+@Composable
+private fun DeletePatternConfirmDialog(
+    patternName: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundCream,
+        title = { Text("删除图案？") },
+        text = { Text("确定删除“$patternName”吗？删除后将从当前账号的形状镂刻面板中移除。") },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PaperRed,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("删除")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                border = BorderStroke(1.dp, PaperRed),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = PaperRed
+                )
+            ) {
+                Text("取消")
+            }
+        }
+    )
 }
 
 @Composable

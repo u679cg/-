@@ -41,13 +41,19 @@ import com.example.kpappercutting.ui.noRippleClickable
 fun AddPatternScreen(
     customPatterns: List<CustomPattern>,
     onBack: () -> Unit,
-    onPatternImported: (Uri) -> Unit
+    onPatternImported: (Uri, Boolean) -> Unit
 ) {
-    val launcher = rememberLauncherForActivityResult(
+    val transparentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
-        onPatternImported(uri)
+        onPatternImported(uri, false)
+    }
+    val whiteAreaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        onPatternImported(uri, true)
     }
 
     Column(
@@ -97,14 +103,14 @@ fun AddPatternScreen(
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "这里会把 PNG 图片按透明度提取为可镂刻轮廓，并加入图案列表。建议使用透明背景、主体清晰的 PNG。",
+                    text = "可按透明度提取 PNG 主体，也可先二值化图片并把较白区域转成镂刻图案。",
                     color = Color(0xFF7C736A),
                     fontSize = 14.sp,
                     lineHeight = 22.sp
                 )
                 Surface(
                     modifier = Modifier.noRippleClickable {
-                        launcher.launch(arrayOf("image/png", "image/*"))
+                        transparentLauncher.launch(arrayOf("image/png", "image/*"))
                     },
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFFF6EFE8)
@@ -116,7 +122,28 @@ fun AddPatternScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "选择 PNG 图片",
+                            text = "按透明背景提取",
+                            color = Color(0xFFB02621),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier.noRippleClickable {
+                        whiteAreaLauncher.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*"))
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color(0xFFF6EFE8)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "二值化并提取白色区域",
                             color = Color(0xFFB02621),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
@@ -124,7 +151,7 @@ fun AddPatternScreen(
                     }
                 }
                 Text(
-                    text = "当前实现：按 alpha 提取基础轮廓并转成可切割 Path。后续可继续优化为更平滑的边缘追踪。",
+                    text = "白色区域模式会把接近白色或透明的区域转成可切割 Path。",
                     color = Color(0xFF8B837B),
                     fontSize = 12.sp
                 )

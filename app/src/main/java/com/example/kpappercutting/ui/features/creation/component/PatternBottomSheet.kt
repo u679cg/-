@@ -1,9 +1,10 @@
 package com.example.kpappercutting.ui.features.creation.component
 
 import android.graphics.Paint
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ fun PatternBottomSheet(
     customPatterns: List<CustomPattern>,
     onAddPatternClick: () -> Unit,
     onPatternSelected: (PatternSource) -> Unit,
+    onCustomPatternLongPress: (CustomPattern) -> Unit,
     onDismissRequest: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -108,7 +110,10 @@ fun PatternBottomSheet(
                         is PatternGridItem.SourceItem -> PatternSourceCard(
                             source = item.source,
                             enabled = item.enabled,
-                            onClick = { onPatternSelected(item.source) }
+                            onClick = { onPatternSelected(item.source) },
+                            onLongClick = {
+                                (item.source as? CustomPattern)?.let(onCustomPatternLongPress)
+                            }
                         )
                     }
                 }
@@ -148,11 +153,13 @@ private fun AddPatternCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PatternSourceCard(
     source: PatternSource,
     enabled: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     Surface(
         modifier = Modifier
@@ -163,7 +170,11 @@ private fun PatternSourceCard(
                 shape = RoundedCornerShape(18.dp),
                 clip = false
             )
-            .noRippleClickable(enabled = enabled, onClick = onClick),
+            .combinedClickable(
+                enabled = enabled,
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(18.dp),
         color = if (enabled) Color.White else Color(0xFFF7F7F7)
     ) {
@@ -222,6 +233,7 @@ private fun PatternBottomSheetPreview() {
             ),
             onAddPatternClick = {},
             onPatternSelected = {},
+            onCustomPatternLongPress = {},
             onDismissRequest = {}
         )
     }

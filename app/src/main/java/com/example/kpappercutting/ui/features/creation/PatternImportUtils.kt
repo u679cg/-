@@ -3,6 +3,7 @@ package com.example.kpappercutting.ui.features.creation
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Path
@@ -17,7 +18,9 @@ import kotlin.math.sqrt
 object PatternImportUtils {
     private const val MAX_BITMAP_SIDE = 160
     private const val ALPHA_THRESHOLD = 24
+    private const val WHITE_CHANNEL_THRESHOLD = 216
     private const val SIMPLIFY_EPSILON = 0.9f
+    private const val WHITE_SIMPLIFY_EPSILON = 1.4f
     private const val MIN_LOOP_POINTS = 3
     private const val POINT_KEY_SCALE = 1000f
 
@@ -28,11 +31,30 @@ object PatternImportUtils {
     ): Result<CustomPattern> {
         return runCatching {
             val bitmap = decodeBitmap(context.contentResolver, uri)
-            val normalizedPath = extractNormalizedPath(bitmap)
+            val normalizedPath = extractNormalizedPath(bitmap, FieldMode.ALPHA)
                 ?: error("未识别到可切割的非透明轮廓，请尝试换一张主体清晰且带透明背景的 PNG。")
             CustomPattern(
                 displayName = displayName,
                 uriString = uri.toString(),
+                normalizedPath = normalizedPath
+            )
+        }
+    }
+
+    fun importWhiteCutPattern(
+        bitmap: Bitmap,
+        uriString: String,
+        displayName: String
+    ): Result<CustomPattern> {
+        return runCatching {
+            val normalizedPath = extractNormalizedPath(
+                bitmap = bitmap.scaledForExtraction(),
+                fieldMode = FieldMode.WHITE_OR_TRANSPARENT
+            )
+                ?: error("未识别到可剪刻的白色镂空区域，请选择白色图案更清晰的图片。")
+            CustomPattern(
+                displayName = displayName,
+                uriString = uriString,
                 normalizedPath = normalizedPath
             )
         }
@@ -63,8 +85,23 @@ object PatternImportUtils {
         }
     }
 
-    private fun extractNormalizedPath(bitmap: Bitmap): Path? {
-        val field = buildAlphaField(bitmap)
+    private fun Bitmap.scaledForExtraction(): Bitmap {
+        val longestSide = max(width, height).coerceAtLeast(1)
+        if (longestSide <= MAX_BITMAP_SIDE) return this
+        val scale = MAX_BITMAP_SIDE.toFloat() / longestSide.toFloat()
+        return Bitmap.createScaledBitmap(
+            this,
+            (width * scale).toInt().coerceAtLeast(1),
+            (height * scale).toInt().coerceAtLeast(1),
+            true
+        )
+    }
+
+    private fun extractNormalizedPath(bitmap: Bitmap, fieldMode: FieldMode): Path? {
+        val field = when (fieldMode) {
+            FieldMode.ALPHA -> buildAlphaField(bitmap)
+            FieldMode.WHITE_OR_TRANSPARENT -> buildWhiteOrTransparentField(bitmap)
+        }
         val segments = marchingSquares(field)
         if (segments.isEmpty()) return null
 
@@ -76,7 +113,14 @@ object PatternImportUtils {
             fillType = Path.FillType.EVEN_ODD
         }
         contourLoops.sortedByDescending { abs(it.signedArea) }.forEach { loop ->
-            val simplified = simplifyClosedLoop(loop.points, SIMPLIFY_EPSILON)
+            val simplified = simplifyClosedLoop(
+                points = loop.points,
+                epsilon = if (fieldMode == FieldMode.WHITE_OR_TRANSPARENT) {
+                    WHITE_SIMPLIFY_EPSILON
+                } else {
+                    SIMPLIFY_EPSILON
+                }
+            )
             if (simplified.size >= MIN_LOOP_POINTS) {
                 appendSmoothClosedLoop(
                     target = contourPath,
@@ -109,6 +153,34 @@ object PatternImportUtils {
                     0f
                 } else {
                     bitmap.getPixel(x - 1, y - 1).ushr(24) / 255f
+                }
+            }
+        }
+    }
+
+    private fun buildWhiteOrTransparentField(bitmap: Bitmap): Array<FloatArray> {
+        val paddedHeight = bitmap.height + 2
+        val paddedWidth = bitmap.width + 2
+        return Array(paddedHeight) { y ->
+            FloatArray(paddedWidth) { x ->
+                if (x == 0 || y == 0 || x == paddedWidth - 1 || y == paddedHeight - 1) {
+                    0f
+                } else {
+                    val pixel = bitmap.getPixel(x - 1, y - 1)
+                    val alpha = Color.alpha(pixel)
+                    val red = Color.red(pixel)
+                    val green = Color.green(pixel)
+                    val blue = Color.blue(pixel)
+                    if (
+                        alpha <= ALPHA_THRESHOLD ||
+                        (red >= WHITE_CHANNEL_THRESHOLD &&
+                            green >= WHITE_CHANNEL_THRESHOLD &&
+                            blue >= WHITE_CHANNEL_THRESHOLD)
+                    ) {
+                        1f
+                    } else {
+                        0f
+                    }
                 }
             }
         }
@@ -365,6 +437,11 @@ object PatternImportUtils {
 
     private enum class Edge {
         TOP, RIGHT, BOTTOM, LEFT
+    }
+
+    private enum class FieldMode {
+        ALPHA,
+        WHITE_OR_TRANSPARENT
     }
 
     private data class Segment(

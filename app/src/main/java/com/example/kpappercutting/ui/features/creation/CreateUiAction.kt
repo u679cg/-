@@ -40,6 +40,7 @@ sealed interface CreateUiAction {
         val zoom: Float
     ) : CreateUiAction
     data class AddCustomPattern(val pattern: CustomPattern) : CreateUiAction
+    data class DeleteCustomPattern(val patternId: String) : CreateUiAction
     data object EndStroke : CreateUiAction
     data object ToggleFold : CreateUiAction
     data object ClearCanvas : CreateUiAction

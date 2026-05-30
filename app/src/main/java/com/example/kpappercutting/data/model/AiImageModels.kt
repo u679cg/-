@@ -6,6 +6,8 @@ data class AiImageGenerationResponse(
 )
 
 data class AiGeneratedImageResponse(
-    val b64Json: String
+    val b64Json: String,
+    val technique: String? = null,
+    val displayName: String? = null
 )
 

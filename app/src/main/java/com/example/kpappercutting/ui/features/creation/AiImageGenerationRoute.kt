@@ -95,12 +95,7 @@ fun AiImageGenerationRoute(
     }
 
     val selectedReferenceUri = selectedReferenceUriString?.let(Uri::parse)
-    val isImageToImage = selectedReferenceUri != null
-    val activeImage = if (isImageToImage) {
-        generatedImages.firstOrNull()
-    } else {
-        generatedImages.getOrNull(selectedImageIndex)
-    }
+    val activeImage = generatedImages.getOrNull(selectedImageIndex)
 
     AiImageGenerationScreen(
         title = title,
@@ -123,8 +118,8 @@ fun AiImageGenerationRoute(
         },
         onGenerate = {
             val trimmedPrompt = prompt.trim()
-            if (trimmedPrompt.isBlank()) {
-                Toast.makeText(context, "请先描述你的构思", Toast.LENGTH_SHORT).show()
+            if (trimmedPrompt.isBlank() && selectedReferenceUri == null) {
+                Toast.makeText(context, "请先描述你的构思，或选择一张参考图片", Toast.LENGTH_SHORT).show()
                 return@AiImageGenerationScreen
             }
             scope.launch {
@@ -133,7 +128,7 @@ fun AiImageGenerationRoute(
                 val result = withContext(Dispatchers.IO) {
                     repository.generate(
                         AiImageGenerationRequest(
-                            prompt = trimmedPrompt,
+                            prompt = trimmedPrompt.ifBlank { "将参考图片转绘成剪纸风格" },
                             referenceImageUri = selectedReferenceUri
                         )
                     )
@@ -142,7 +137,7 @@ fun AiImageGenerationRoute(
                 result.fold(
                     onSuccess = { images ->
                         generatedImages = images
-                        selectedImageIndex = if (images.size == 1) 0 else -1
+                        selectedImageIndex = if (images.isNotEmpty()) 0 else -1
                     },
                     onFailure = { throwable ->
                         Toast.makeText(
@@ -197,12 +192,7 @@ private fun AiImageGenerationScreen(
     onSave: () -> Unit,
     onUseForPaperCut: () -> Unit
 ) {
-    val isImageToImage = selectedReferenceUriString != null
-    val hasActionableImage = if (isImageToImage) {
-        generatedImages.isNotEmpty()
-    } else {
-        selectedImageIndex in generatedImages.indices
-    }
+    val hasActionableImage = selectedImageIndex in generatedImages.indices
 
     Scaffold(
         topBar = {
@@ -301,7 +291,6 @@ private fun AiImageGenerationScreen(
             Spacer(modifier = Modifier.height(34.dp))
             ResultPreviewGrid(
                 generatedImages = generatedImages,
-                isImageToImage = isImageToImage,
                 selectedImageIndex = selectedImageIndex,
                 onSelectImage = onSelectImage
             )
@@ -409,7 +398,7 @@ private fun PromptInputBox(
                 .fillMaxWidth()
                 .heightIn(min = 126.dp),
             placeholder = {
-                Text("例如：一只抱着锦鲤的小猫......", color = Color.Gray, fontSize = 14.sp)
+                Text("例如：一只抱着锦鲤的小猫；已选图片时可不填", color = Color.Gray, fontSize = 14.sp)
             },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
@@ -424,11 +413,10 @@ private fun PromptInputBox(
 @Composable
 private fun ResultPreviewGrid(
     generatedImages: List<GeneratedAiImage>,
-    isImageToImage: Boolean,
     selectedImageIndex: Int,
     onSelectImage: (Int) -> Unit
 ) {
-    val slotCount = if (isImageToImage) 1 else 2
+    val slotCount = 2
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -437,9 +425,9 @@ private fun ResultPreviewGrid(
         repeat(slotCount) { index ->
             AiImagePreviewSlot(
                 image = generatedImages.getOrNull(index),
-                isSelected = isImageToImage || selectedImageIndex == index,
+                isSelected = selectedImageIndex == index,
                 onClick = {
-                    if (!isImageToImage && generatedImages.getOrNull(index) != null) {
+                    if (generatedImages.getOrNull(index) != null) {
                         onSelectImage(index)
                     }
                 },
@@ -483,6 +471,20 @@ private fun AiImagePreviewSlot(
                     .clip(RoundedCornerShape(8.dp)),
                 contentScale = ContentScale.Crop
             )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(10.dp)
+                    .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = image.technique.displayName,
+                    color = PaperRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             if (isSelected) {
                 Box(
                     modifier = Modifier

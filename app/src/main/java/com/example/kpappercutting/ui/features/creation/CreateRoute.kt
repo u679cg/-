@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.createDraftShareUri
@@ -82,6 +83,7 @@ fun CreateRoute(
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
     val draftRepository = remember(context) { DraftRepository.getInstance(context) }
+    val customPatternRepository = remember(context) { CustomPatternRepository(context) }
     val foldSensorController = remember(context, viewModel) {
         FoldSensorController(context) { progress, returnedToNeutral ->
             viewModel.onAction(
@@ -109,6 +111,13 @@ fun CreateRoute(
 
     LaunchedEffect(isSavingDraft) {
         CreateSessionMemoryStore.isSavingDraft = isSavingDraft
+    }
+
+    LaunchedEffect(UserSession.currentUser?.id) {
+        val patterns = withContext(Dispatchers.IO) {
+            customPatternRepository.loadForCurrentUser()
+        }
+        viewModel.replaceCustomPatterns(patterns)
     }
 
     DisposableEffect(Unit) {
@@ -385,6 +394,15 @@ fun CreateRoute(
                             currentSubRoute = CreateSubRoute.AI_IMAGE
                         }
                     },
+                    onDeleteCustomPattern = { pattern ->
+                        coroutineScope.launch {
+                            withContext(Dispatchers.IO) {
+                                customPatternRepository.deleteForCurrentUser(pattern.id)
+                            }
+                            viewModel.onAction(CreateUiAction.DeleteCustomPattern(pattern.id))
+                            Toast.makeText(context, "图案已删除", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onMenuAction = { action ->
                         if (action == CreationMenuAction.INITIALIZE_CANVAS) {
                             viewModel.resetCanvas()
@@ -474,20 +492,30 @@ fun CreateRoute(
                     title = "AI 创作",
                     onBack = { currentSubRoute = CreateSubRoute.MAIN },
                     onUseForPaperCut = { image ->
-                        val applied = viewModel.engine.importSketchBitmap(
-                            bitmap = image.bitmap,
-                            clearExistingSketch = true
-                        )
-                        if (applied) {
-                            viewModel.persistSession()
-                            Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
-                            currentSubRoute = CreateSubRoute.MAIN
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "当前画布状态不支持导入，请先展开并退出折叠相关操作。",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                        coroutineScope.launch {
+                            val importResult = withContext(Dispatchers.IO) {
+                                PatternImportUtils.importWhiteCutPattern(
+                                    bitmap = image.bitmap,
+                                    uriString = image.cacheUriString,
+                                    displayName = "AI${image.technique.displayName}图案 ${viewModel.uiState.customPatterns.size + 1}"
+                                ).map { pattern ->
+                                    customPatternRepository.saveBitmapForCurrentUser(image.bitmap, pattern)
+                                }
+                            }
+                            importResult.fold(
+                                onSuccess = { pattern ->
+                                    viewModel.addAndPlaceCustomPattern(pattern)
+                                    Toast.makeText(context, "AI 图案已加入形状镂刻面板", Toast.LENGTH_SHORT).show()
+                                    currentSubRoute = CreateSubRoute.MAIN
+                                },
+                                onFailure = { throwable ->
+                                    Toast.makeText(
+                                        context,
+                                        throwable.message ?: "AI 图案提取失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            )
                         }
                     }
                 )
@@ -497,18 +525,31 @@ fun CreateRoute(
                 AddPatternScreen(
                     customPatterns = viewModel.uiState.customPatterns,
                     onBack = { currentSubRoute = CreateSubRoute.MAIN },
-                    onPatternImported = { uri ->
+                    onPatternImported = { uri, extractWhiteArea ->
                         coroutineScope.launch {
                             val importResult = withContext(Dispatchers.IO) {
-                                PatternImportUtils.importCustomPattern(
-                                    context = context,
-                                    uri = uri,
-                                    displayName = "自定义图案 ${viewModel.uiState.customPatterns.size + 1}"
-                                )
+                                if (extractWhiteArea) {
+                                    val bitmap = decodeBitmapFromUriString(context, uri.toString())
+                                        ?: error("图片读取失败")
+                                    PatternImportUtils.importWhiteCutPattern(
+                                        bitmap = bitmap,
+                                        uriString = uri.toString(),
+                                        displayName = "白区图案 ${viewModel.uiState.customPatterns.size + 1}"
+                                    )
+                                } else {
+                                    PatternImportUtils.importCustomPattern(
+                                        context = context,
+                                        uri = uri,
+                                        displayName = "自定义图案 ${viewModel.uiState.customPatterns.size + 1}"
+                                    )
+                                }
                             }
                             importResult.fold(
                                 onSuccess = { pattern ->
-                                    viewModel.onAction(CreateUiAction.AddCustomPattern(pattern))
+                                    val savedPattern = withContext(Dispatchers.IO) {
+                                        customPatternRepository.saveForCurrentUser(pattern)
+                                    }
+                                    viewModel.onAction(CreateUiAction.AddCustomPattern(savedPattern))
                                     Toast.makeText(context, "图案已导入并提取轮廓", Toast.LENGTH_SHORT).show()
                                 },
                                 onFailure = { throwable ->

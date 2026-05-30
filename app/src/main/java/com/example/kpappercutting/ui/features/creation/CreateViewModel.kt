@@ -76,6 +76,7 @@ class CreateViewModel : ViewModel() {
             is CreateUiAction.StartPatternPlacement -> startPatternPlacement(action.source)
             is CreateUiAction.UpdateActivePattern -> activePattern = action.pattern.fitsWithin()
             is CreateUiAction.AddCustomPattern -> customPatterns = customPatterns + action.pattern
+            is CreateUiAction.DeleteCustomPattern -> deleteCustomPattern(action.patternId)
             CreateUiAction.ToggleCreaseMode -> toggleCreaseMode()
             is CreateUiAction.StartCreaseEdit -> beginCreaseEditing(action.handle)
             is CreateUiAction.UpdateCreaseCenter -> updateCreaseCenter(
@@ -168,6 +169,31 @@ class CreateViewModel : ViewModel() {
             customPatterns = customPatterns,
             activePattern = activePattern
         )
+    }
+
+    fun replaceCustomPatterns(patterns: List<CustomPattern>) {
+        customPatterns = patterns
+        if (activePattern?.source is CustomPattern &&
+            patterns.none { it.id == activePattern?.source?.id }
+        ) {
+            activePattern = null
+        }
+        persistSession()
+        syncUiState()
+    }
+
+    fun addAndPlaceCustomPattern(pattern: CustomPattern) {
+        customPatterns = (customPatterns.filterNot { it.id == pattern.id } + pattern)
+        startPatternPlacement(pattern)
+        persistSession()
+        syncUiState()
+    }
+
+    private fun deleteCustomPattern(patternId: String) {
+        customPatterns = customPatterns.filterNot { it.id == patternId }
+        if (activePattern?.source?.id == patternId) {
+            activePattern = null
+        }
     }
 
     fun importDraftState(dto: PaperDraftStateDto) {

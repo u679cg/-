@@ -18,6 +18,21 @@ enum class AiImageGenerationMode {
     IMAGE_TO_IMAGE
 }
 
+enum class AiPaperCutTechnique(
+    val serverValue: String,
+    val displayName: String
+) {
+    YANG_CARVING("YANG_CARVING", "阳刻"),
+    YIN_CUT("YIN_CUT", "阴镂");
+
+    companion object {
+        fun fromServerValue(value: String?, index: Int): AiPaperCutTechnique {
+            return entries.firstOrNull { it.serverValue == value }
+                ?: if (index == 1) YIN_CUT else YANG_CARVING
+        }
+    }
+}
+
 data class AiImageGenerationRequest(
     val prompt: String,
     val referenceImageUri: Uri?
@@ -30,12 +45,13 @@ data class AiImageGenerationRequest(
         }
 
     val count: Int
-        get() = if (mode == AiImageGenerationMode.TEXT_TO_IMAGE) 2 else 1
+        get() = 2
 }
 
 data class GeneratedAiImage(
     val bitmap: Bitmap,
-    val cacheUriString: String
+    val cacheUriString: String,
+    val technique: AiPaperCutTechnique
 )
 
 class AiImageGenerationRepository(
@@ -63,11 +79,12 @@ class AiImageGenerationRepository(
 
             val body = response.body() ?: error("AI 生图响应为空")
             if (body.images.isEmpty()) error("AI 没有返回图片")
-            body.images.map { image ->
+            body.images.mapIndexed { index, image ->
                 val bitmap = decodeBase64Bitmap(image.b64Json)
                 GeneratedAiImage(
                     bitmap = bitmap,
-                    cacheUriString = saveBitmapToCache(bitmap).toString()
+                    cacheUriString = saveBitmapToCache(bitmap).toString(),
+                    technique = AiPaperCutTechnique.fromServerValue(image.technique, index)
                 )
             }
         }
