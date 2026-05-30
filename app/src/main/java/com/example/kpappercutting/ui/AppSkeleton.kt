@@ -149,6 +149,8 @@ fun AppSkeleton() {
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
         var hasUnreadNotifications by remember { mutableStateOf(false) }
         val isDraftSaving = CreateSessionMemoryStore.isSavingDraft
+        val blockingOverlayMessage = CreateSessionMemoryStore.blockingOverlayMessage
+            ?: if (isDraftSaving) "保存草稿中" else null
         val appScope = rememberCoroutineScope()
         val apiService = remember { ApiService.create() }
 
@@ -157,7 +159,9 @@ fun AppSkeleton() {
         val kePuViewModel: KePuViewModel = viewModel()
 
         StatusBarIconColorEffect(
-            useDarkIcons = !isDraftSaving && currentScreen != Screen.Profile && currentScreen != Screen.UserProfile
+            useDarkIcons = blockingOverlayMessage == null &&
+                currentScreen != Screen.Profile &&
+                currentScreen != Screen.UserProfile
         )
 
         val showBottomBar = currentScreen != Screen.Create &&
@@ -649,15 +653,15 @@ fun AppSkeleton() {
                 })
             }
 
-            if (isDraftSaving) {
-                DraftSavingOverlay()
+            blockingOverlayMessage?.let { message ->
+                DraftSavingOverlay(message = message)
             }
         }
     }
 }
 
 @Composable
-private fun DraftSavingOverlay() {
+private fun DraftSavingOverlay(message: String) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -683,7 +687,7 @@ private fun DraftSavingOverlay() {
             )
             Spacer(modifier = Modifier.height(18.dp))
             Text(
-                text = "保存草稿中",
+                text = message,
                 color = Color.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold

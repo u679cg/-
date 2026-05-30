@@ -5,18 +5,39 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.draft.PathDto
+import com.example.kpappercutting.data.model.RemoteCustomPatternDto
+import com.example.kpappercutting.data.network.ApiService
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.util.UUID
 
-class CustomPatternRepository(context: Context) {
+class CustomPatternRepository(
+    context: Context,
+    private val apiService: ApiService = ApiService.create()
+) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("custom_patterns", Context.MODE_PRIVATE)
     private val gson = Gson()
     private val patternRoot = File(appContext.filesDir, "custom_patterns").apply { mkdirs() }
 
-    fun loadForCurrentUser(): List<CustomPattern> {
+    suspend fun loadForCurrentUser(): List<CustomPattern> {
+        val userId = UserSession.currentUser?.id
+        if (userId != null) {
+            val remotePatterns = loadRemotePatterns(userId)
+            if (remotePatterns != null) {
+                saveStoredForCurrentUser(remotePatterns.mapNotNull { it.toStored() })
+                return remotePatterns
+            }
+        }
+        return loadLocalPatterns()
+    }
+
+    fun loadLocalPatterns(): List<CustomPattern> {
         val json = prefs.getString(userKey(), null) ?: return emptyList()
         val type = object : TypeToken<List<StoredCustomPattern>>() {}.type
         return runCatching {
@@ -34,19 +55,15 @@ class CustomPatternRepository(context: Context) {
         }.getOrElse { emptyList() }
     }
 
-    fun saveForCurrentUser(pattern: CustomPattern): CustomPattern {
+    suspend fun saveForCurrentUser(pattern: CustomPattern): CustomPattern {
         val persistedPattern = pattern.copy(
             uriString = persistImageUri(pattern.uriString, pattern.id),
             thumbnailUriString = persistImageUri(pattern.thumbnailUriString, "${pattern.id}_thumb")
         )
-        val stored = persistedPattern.toStored() ?: return persistedPattern
-        val existing = loadStoredForCurrentUser()
-            .filterNot { it.id == stored.id }
-        saveStoredForCurrentUser(existing + stored)
-        return persistedPattern
+        return saveLocalAndRemote(persistedPattern)
     }
 
-    fun saveBitmapForCurrentUser(
+    suspend fun saveBitmapForCurrentUser(
         bitmap: Bitmap,
         pattern: CustomPattern
     ): CustomPattern {
@@ -55,18 +72,67 @@ class CustomPatternRepository(context: Context) {
             uriString = imageUri,
             thumbnailUriString = imageUri
         )
-        val stored = persistedPattern.toStored() ?: return persistedPattern
-        val existing = loadStoredForCurrentUser()
-            .filterNot { it.id == stored.id }
-        saveStoredForCurrentUser(existing + stored)
-        return persistedPattern
+        return saveLocalAndRemote(persistedPattern, imageOverrideUriString = imageUri)
     }
 
-    fun deleteForCurrentUser(patternId: String) {
+    suspend fun deleteForCurrentUser(patternId: String) {
+        UserSession.currentUser?.id?.let { userId ->
+            runCatching { apiService.deleteCustomPattern(patternId, userId) }
+        }
         val remaining = loadStoredForCurrentUser().filterNot { it.id == patternId }
         saveStoredForCurrentUser(remaining)
         runCatching { File(patternRoot, "$patternId.png").delete() }
         runCatching { File(patternRoot, "${patternId}_thumb.png").delete() }
+    }
+
+    private suspend fun saveLocalAndRemote(
+        persistedPattern: CustomPattern,
+        imageOverrideUriString: String? = null
+    ): CustomPattern {
+        val stored = persistedPattern.toStored() ?: return persistedPattern
+        val existing = loadStoredForCurrentUser()
+            .filterNot { it.id == stored.id }
+        saveStoredForCurrentUser(existing + stored)
+
+        val userId = UserSession.currentUser?.id ?: return persistedPattern
+        val remotePattern = uploadRemotePattern(
+            userId = userId,
+            pattern = persistedPattern,
+            imageUriString = imageOverrideUriString ?: persistedPattern.uriString
+        ) ?: return persistedPattern
+        val remoteStored = remotePattern.toStored() ?: return remotePattern
+        saveStoredForCurrentUser(
+            loadStoredForCurrentUser()
+                .filterNot { it.id == remoteStored.id } + remoteStored
+        )
+        return remotePattern
+    }
+
+    private suspend fun loadRemotePatterns(userId: Long): List<CustomPattern>? {
+        return runCatching {
+            val response = apiService.listCustomPatterns(userId)
+            if (!response.isSuccessful) return null
+            response.body()?.mapNotNull { it.toCustomPattern() }
+        }.getOrNull()
+    }
+
+    private suspend fun uploadRemotePattern(
+        userId: Long,
+        pattern: CustomPattern,
+        imageUriString: String
+    ): CustomPattern? {
+        val pathDto = PathDto.fromPath(pattern.normalizedPath) ?: return null
+        return runCatching {
+            val response = apiService.saveCustomPattern(
+                userId = userId,
+                patternId = pattern.id.toRequestBody("text/plain".toMediaTypeOrNull()),
+                displayName = pattern.displayName.toRequestBody("text/plain".toMediaTypeOrNull()),
+                normalizedPathJson = gson.toJson(pathDto).toRequestBody("text/plain".toMediaTypeOrNull()),
+                image = buildImagePart(imageUriString)
+            )
+            if (!response.isSuccessful) return null
+            response.body()?.toCustomPattern()
+        }.getOrNull()
     }
 
     private fun loadStoredForCurrentUser(): List<StoredCustomPattern> {
@@ -104,6 +170,31 @@ class CustomPatternRepository(context: Context) {
         return Uri.fromFile(file).toString()
     }
 
+    private fun buildImagePart(uriString: String): MultipartBody.Part? {
+        val uri = Uri.parse(uriString)
+        val mimeType = appContext.contentResolver.getType(uri) ?: "image/png"
+        val extension = when {
+            mimeType.contains("webp") -> "webp"
+            mimeType.contains("jpeg") || mimeType.contains("jpg") -> "jpg"
+            else -> "png"
+        }
+        val sourceFile = if (uri.scheme == "file") {
+            File(requireNotNull(uri.path))
+        } else {
+            val file = File(patternRoot, "upload_${UUID.randomUUID()}.$extension")
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: return null
+            file
+        }
+        if (!sourceFile.exists()) return null
+        return MultipartBody.Part.createFormData(
+            name = "image",
+            filename = sourceFile.name,
+            body = sourceFile.asRequestBody(mimeType.toMediaTypeOrNull())
+        )
+    }
+
     private fun userKey(): String {
         val userId = UserSession.currentUser?.id?.toString() ?: "guest"
         return "patterns_user_$userId"
@@ -118,6 +209,21 @@ class CustomPatternRepository(context: Context) {
             thumbnailUriString = thumbnailUriString,
             normalizedPath = pathDto,
             createdAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun RemoteCustomPatternDto.toCustomPattern(): CustomPattern? {
+        val pathDto = runCatching {
+            gson.fromJson(normalizedPathJson, PathDto::class.java)
+        }.getOrNull() ?: return null
+        val image = ApiService.getFullImageUrl(imageUrl) ?: imageUrl
+        val thumbnail = ApiService.getFullImageUrl(thumbnailUrl) ?: image
+        return CustomPattern(
+            id = patternId,
+            displayName = displayName,
+            uriString = image,
+            thumbnailUriString = thumbnail,
+            normalizedPath = pathDto.toPath()
         )
     }
 

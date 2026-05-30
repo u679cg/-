@@ -20,7 +20,6 @@ object PatternImportUtils {
     private const val ALPHA_THRESHOLD = 24
     private const val WHITE_CHANNEL_THRESHOLD = 216
     private const val SIMPLIFY_EPSILON = 0.9f
-    private const val WHITE_SIMPLIFY_EPSILON = 1.4f
     private const val MIN_LOOP_POINTS = 3
     private const val POINT_KEY_SCALE = 1000f
 
@@ -47,10 +46,7 @@ object PatternImportUtils {
         displayName: String
     ): Result<CustomPattern> {
         return runCatching {
-            val normalizedPath = extractNormalizedPath(
-                bitmap = bitmap.scaledForExtraction(),
-                fieldMode = FieldMode.WHITE_OR_TRANSPARENT
-            )
+            val normalizedPath = extractNormalizedPath(bitmap, FieldMode.WHITE_OR_TRANSPARENT)
                 ?: error("未识别到可剪刻的白色镂空区域，请选择白色图案更清晰的图片。")
             CustomPattern(
                 displayName = displayName,
@@ -85,18 +81,6 @@ object PatternImportUtils {
         }
     }
 
-    private fun Bitmap.scaledForExtraction(): Bitmap {
-        val longestSide = max(width, height).coerceAtLeast(1)
-        if (longestSide <= MAX_BITMAP_SIDE) return this
-        val scale = MAX_BITMAP_SIDE.toFloat() / longestSide.toFloat()
-        return Bitmap.createScaledBitmap(
-            this,
-            (width * scale).toInt().coerceAtLeast(1),
-            (height * scale).toInt().coerceAtLeast(1),
-            true
-        )
-    }
-
     private fun extractNormalizedPath(bitmap: Bitmap, fieldMode: FieldMode): Path? {
         val field = when (fieldMode) {
             FieldMode.ALPHA -> buildAlphaField(bitmap)
@@ -113,14 +97,7 @@ object PatternImportUtils {
             fillType = Path.FillType.EVEN_ODD
         }
         contourLoops.sortedByDescending { abs(it.signedArea) }.forEach { loop ->
-            val simplified = simplifyClosedLoop(
-                points = loop.points,
-                epsilon = if (fieldMode == FieldMode.WHITE_OR_TRANSPARENT) {
-                    WHITE_SIMPLIFY_EPSILON
-                } else {
-                    SIMPLIFY_EPSILON
-                }
-            )
+            val simplified = simplifyClosedLoop(loop.points, SIMPLIFY_EPSILON)
             if (simplified.size >= MIN_LOOP_POINTS) {
                 appendSmoothClosedLoop(
                     target = contourPath,

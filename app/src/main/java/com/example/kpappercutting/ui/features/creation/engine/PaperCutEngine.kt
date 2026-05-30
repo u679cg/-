@@ -272,7 +272,7 @@ class PaperCutEngine {
             preFoldPaperPath
         }
         val draftFoldedBasePath = if (saveTraditionalFoldedBaseline) {
-            mainPath
+            foldedBasePath ?: createCanvasBoundaryPath(currentCanvasSpec)
         } else {
             foldedBasePath
         }

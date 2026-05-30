@@ -23,6 +23,7 @@ import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.data.model.InteractionNotification
 import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.model.RemoteCustomPatternDto
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
 import okhttp3.RequestBody // 确保引入这个
@@ -256,6 +257,25 @@ interface ApiService {
     @DELETE("api/drafts/{draftId}")
     suspend fun deleteDraft(
         @Path("draftId") draftId: String,
+        @Query("userId") userId: Long
+    ): Response<Map<String, Any>>
+
+    @GET("api/custom-patterns")
+    suspend fun listCustomPatterns(@Query("userId") userId: Long): Response<List<RemoteCustomPatternDto>>
+
+    @Multipart
+    @POST("api/custom-patterns")
+    suspend fun saveCustomPattern(
+        @Part("userId") userId: Long,
+        @Part("patternId") patternId: RequestBody,
+        @Part("displayName") displayName: RequestBody,
+        @Part("normalizedPathJson") normalizedPathJson: RequestBody,
+        @Part image: MultipartBody.Part?
+    ): Response<RemoteCustomPatternDto>
+
+    @DELETE("api/custom-patterns/{patternId}")
+    suspend fun deleteCustomPattern(
+        @Path("patternId") patternId: String,
         @Query("userId") userId: Long
     ): Response<Map<String, Any>>
 

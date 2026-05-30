@@ -123,6 +123,7 @@ fun CreateRoute(
     DisposableEffect(Unit) {
         onDispose {
             CreateSessionMemoryStore.isSavingDraft = false
+            CreateSessionMemoryStore.blockingOverlayMessage = null
         }
     }
 
@@ -493,29 +494,34 @@ fun CreateRoute(
                     onBack = { currentSubRoute = CreateSubRoute.MAIN },
                     onUseForPaperCut = { image ->
                         coroutineScope.launch {
-                            val importResult = withContext(Dispatchers.IO) {
-                                PatternImportUtils.importWhiteCutPattern(
-                                    bitmap = image.bitmap,
-                                    uriString = image.cacheUriString,
-                                    displayName = "AI${image.technique.displayName}图案 ${viewModel.uiState.customPatterns.size + 1}"
-                                ).map { pattern ->
-                                    customPatternRepository.saveBitmapForCurrentUser(image.bitmap, pattern)
+                            CreateSessionMemoryStore.blockingOverlayMessage = "载入画布中"
+                            try {
+                                val importResult = withContext(Dispatchers.IO) {
+                                    PatternImportUtils.importWhiteCutPattern(
+                                        bitmap = image.bitmap,
+                                        uriString = image.cacheUriString,
+                                        displayName = "AI${image.technique.displayName}图案 ${viewModel.uiState.customPatterns.size + 1}"
+                                    ).map { pattern ->
+                                        customPatternRepository.saveBitmapForCurrentUser(image.bitmap, pattern)
+                                    }
                                 }
+                                importResult.fold(
+                                    onSuccess = { pattern ->
+                                        viewModel.addAndPlaceCustomPattern(pattern)
+                                        Toast.makeText(context, "AI 图案已加入形状镂刻面板", Toast.LENGTH_SHORT).show()
+                                        currentSubRoute = CreateSubRoute.MAIN
+                                    },
+                                    onFailure = { throwable ->
+                                        Toast.makeText(
+                                            context,
+                                            throwable.message ?: "AI 图案提取失败",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                            } finally {
+                                CreateSessionMemoryStore.blockingOverlayMessage = null
                             }
-                            importResult.fold(
-                                onSuccess = { pattern ->
-                                    viewModel.addAndPlaceCustomPattern(pattern)
-                                    Toast.makeText(context, "AI 图案已加入形状镂刻面板", Toast.LENGTH_SHORT).show()
-                                    currentSubRoute = CreateSubRoute.MAIN
-                                },
-                                onFailure = { throwable ->
-                                    Toast.makeText(
-                                        context,
-                                        throwable.message ?: "AI 图案提取失败",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-                            )
                         }
                     }
                 )
