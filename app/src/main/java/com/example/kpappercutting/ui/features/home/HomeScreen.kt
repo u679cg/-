@@ -101,7 +101,7 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(20.dp))
 
         // 2. 红色主横幅 (非遗剪纸 正在新生)
-        PromotionCard()
+        PromotionCard(bannerUrls = uiState.bannerUrls)
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -415,16 +415,12 @@ fun TopSearchBar(
 }
 
 @Composable
-fun PromotionCard() {
-    val banners = listOf(
-        R.drawable.banner_1,
-        R.drawable.banner_1,
-        R.drawable.banner_1
-    )
+fun PromotionCard(bannerUrls: List<String> = emptyList()) {
+    val pageCount = bannerUrls.size.takeIf { it > 0 } ?: 1
     var savedPage by rememberSaveable { mutableStateOf(0) }
     val pagerState = rememberPagerState(
-        initialPage = savedPage.coerceIn(0, banners.lastIndex),
-        pageCount = { banners.size }
+        initialPage = savedPage.coerceIn(0, pageCount - 1),
+        pageCount = { pageCount }
     )
     val scope = rememberCoroutineScope()
 
@@ -432,13 +428,13 @@ fun PromotionCard() {
         savedPage = pagerState.currentPage
     }
 
-    LaunchedEffect(pagerState, banners.size) {
-        if (banners.size <= 1) return@LaunchedEffect
+    LaunchedEffect(pagerState, pageCount) {
+        if (pageCount <= 1) return@LaunchedEffect
 
         while (true) {
             delay(3500)
             if (!pagerState.isScrollInProgress) {
-                val nextPage = (pagerState.currentPage + 1) % banners.size
+                val nextPage = (pagerState.currentPage + 1) % pageCount
                 pagerState.animateScrollToPage(nextPage)
             }
         }
@@ -456,13 +452,23 @@ fun PromotionCard() {
                 .clip(RoundedCornerShape(20.dp))
                 .background(CreamYellow)
         ) { page ->
-            Image(
-                painter = painterResource(id = banners[page]),
-                contentDescription = "Promotion banner ${page + 1}",
-                modifier = Modifier
-                    .fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
+            val remoteUrl = bannerUrls.getOrNull(page)
+            if (remoteUrl != null) {
+                AsyncImage(
+                    model = remoteUrl,
+                    contentDescription = "Promotion banner ${page + 1}",
+                    error = painterResource(id = R.drawable.banner_1),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.banner_1),
+                    contentDescription = "Promotion banner ${page + 1}",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -471,7 +477,7 @@ fun PromotionCard() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            banners.forEachIndexed { index, _ ->
+            repeat(pageCount) { index ->
                 val isSelected = index == pagerState.currentPage
                 val indicatorWidth = animateDpAsState(
                     targetValue = if (isSelected) 16.dp else 6.dp,

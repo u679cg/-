@@ -16,6 +16,7 @@ class HomeViewModel : ViewModel() {
         private set
 
     init {
+        refreshBanners()
         refreshOfficialInfo()
     }
 
@@ -46,6 +47,23 @@ class HomeViewModel : ViewModel() {
                     isLoadingOfficialInfo = false,
                     officialInfoError = "官方资讯暂不可用"
                 )
+            }
+        }
+    }
+
+    fun refreshBanners() {
+        viewModelScope.launch {
+            try {
+                val response = api.getOperationBanners("HOME")
+                if (response.isSuccessful) {
+                    uiState = uiState.copy(
+                        bannerUrls = response.body()
+                            .orEmpty()
+                            .mapNotNull { it.fullImageUrl }
+                    )
+                }
+            } catch (_: Exception) {
+                uiState = uiState.copy(bannerUrls = emptyList())
             }
         }
     }

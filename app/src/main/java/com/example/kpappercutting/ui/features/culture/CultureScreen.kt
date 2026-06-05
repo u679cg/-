@@ -54,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
@@ -104,14 +105,26 @@ private fun CultureScreenContent(
             .fillMaxSize()
             .background(BackgroundCream)
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.culture_header),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth(),
-            contentScale = ContentScale.FillWidth
-        )
+        if (uiState.bannerUrl != null) {
+            AsyncImage(
+                model = uiState.bannerUrl,
+                contentDescription = null,
+                error = painterResource(id = R.drawable.culture_header),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
+        } else {
+            Image(
+                painter = painterResource(id = R.drawable.culture_header),
+                contentDescription = null,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                contentScale = ContentScale.FillWidth
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -168,6 +181,7 @@ private fun CultureScreenContent(
 @Composable
 private fun CultureHeader(
     modifier: Modifier = Modifier,
+    bannerUrl: String? = null,
     headerHeight: androidx.compose.ui.unit.Dp = 200.dp
 ) {
     Box(
@@ -176,14 +190,26 @@ private fun CultureHeader(
             .height(headerHeight)
             .clipToBounds()
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.culture_header),
-            contentDescription = "剪纸文化艺术头图",
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter),
-            contentScale = ContentScale.FillWidth
-        )
+        if (bannerUrl != null) {
+            AsyncImage(
+                model = bannerUrl,
+                contentDescription = "剪纸文化艺术头图",
+                error = painterResource(id = R.drawable.culture_header),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter),
+                contentScale = ContentScale.FillWidth
+            )
+        } else {
+            Image(
+                painter = painterResource(id = R.drawable.culture_header),
+                contentDescription = "剪纸文化艺术头图",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter),
+                contentScale = ContentScale.FillWidth
+            )
+        }
     }
 }
 

@@ -25,6 +25,7 @@ import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.LoginRequest
 import com.example.kpappercutting.data.model.OfficialInfoItem
+import com.example.kpappercutting.data.model.OperationBanner
 import com.example.kpappercutting.data.model.InteractionNotification
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.PostPageResponse
@@ -200,6 +201,9 @@ interface ApiService {
 
     @GET("api/official-info/home")
     suspend fun getHomeOfficialInfo(): Response<List<OfficialInfoItem>>
+
+    @GET("api/operation-banners")
+    suspend fun getOperationBanners(@Query("placement") placement: String): Response<List<OperationBanner>>
 
     @GET("api/official-info/{infoId}")
     suspend fun getOfficialInfoDetail(@Path("infoId") infoId: Long): Response<OfficialInfoItem>

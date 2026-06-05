@@ -7,6 +7,7 @@ import com.example.kpappercutting.data.model.OfficialInfoItem
 data class HomeUiState(
     val isLoading: Boolean = false,
     val quickActions: List<String> = emptyList(),
+    val bannerUrls: List<String> = emptyList(),
     val isLoadingOfficialInfo: Boolean = false,
     val officialInfoItems: List<OfficialInfoItem> = emptyList(),
     val selectedOfficialInfoCategory: String = OfficialInfoCategories.first().key,
