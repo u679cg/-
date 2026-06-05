@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+
+    <!-- 外部书托 / 底座，保持原轮廓 -->
+    <path
+        android:fillColor="#8A8A8A"
+        android:pathData="M0.626,3.311L2.149,3.311L2.149,15.673L17.814,15.673L17.814,3.311L19.374,3.311C19.72,3.311 20,3.672 20,4.117L20,19.194C20,19.639 19.72,20 19.374,20L0.626,20C0.28,20 0,19.639 0,19.194L0,4.117C0,3.672 0.28,3.311 0.626,3.311Z" />
+
+    <!-- 左侧填充书页 -->
+    <path
+        android:fillColor="#8A8A8A"
+        android:pathData="M2.983,2.083C2.983,2.083 5.439,0.843 7.512,0.843C8.306,0.843 9.042,1.027 9.564,1.529L9.564,13.628C7.711,12.236 4.277,13.527 2.983,14.097Z" />
+
+    <!-- 右侧填充书页 -->
+    <path
+        android:fillColor="#8A8A8A"
+        android:pathData="M10.399,1.529C10.922,1.027 11.657,0.843 12.451,0.843C14.524,0.843 16.98,2.083 16.98,2.083L16.98,14.097C15.687,13.527 12.252,12.235 10.399,13.628Z" />
+
+</vector>

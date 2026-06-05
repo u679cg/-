@@ -64,11 +64,13 @@ fun SteeringBottomBar(current: Screen, onSelect: (Screen) -> Unit) {
                 SmallNavItem(
                     label = "首页",
                     iconResId= R.drawable.ic_home,
+                    selectedIconResId = R.drawable.ic_home2,
                     selected = current == Screen.Home,
                     onClick = { onSelect(Screen.Home) })
                 SmallNavItem(
                     label = "文化",
                     iconResId = R.drawable.ic_culture,
+                    selectedIconResId = R.drawable.ic_culture2,
                     selected = current == Screen.Culture,
                     onClick = { onSelect(Screen.Culture) })
 
@@ -78,10 +80,14 @@ fun SteeringBottomBar(current: Screen, onSelect: (Screen) -> Unit) {
                 SmallNavItem(
                     label = "社区",
                     iconResId = R.drawable.ic_community,
-                    selected = current == Screen.Community, onClick = { onSelect(Screen.Community) })
+                    selectedIconResId = R.drawable.ic_community2,
+                    selected = current == Screen.Community,
+                    onClick = { onSelect(Screen.Community) }
+                )
                 SmallNavItem(
                     label = "我的",
                     iconResId = R.drawable.ic_profile,
+                    selectedIconResId = R.drawable.ic_profile2,
                     selected = current == Screen.Profile,
                     onClick = { onSelect(Screen.Profile) })
             }
@@ -117,12 +123,19 @@ fun CreateNavButton(
 @Composable
 private fun SmallNavItem(
     label: String,
-    iconResId: Int, //接收图标资源ID
+    iconResId: Int,
+    selectedIconResId: Int? = null,
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    // 选中时的颜色与未选中时的颜色
     val itemColor = if (selected) colorResource(id = R.color.primary) else Color.Gray
+
+    val finalIconResId = if (selected && selectedIconResId != null) {
+        selectedIconResId
+    } else {
+        iconResId
+    }
+
     Column(
         modifier = Modifier
             .clickable { onClick() }
@@ -131,12 +144,12 @@ private fun SmallNavItem(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            painter = painterResource(id =iconResId),
+            painter = painterResource(id = finalIconResId),
             contentDescription = label,
             tint = itemColor,
-            modifier = Modifier.size(24.dp)//控制图标大小
-
+            modifier = Modifier.size(24.dp)
         )
+
         Text(
             text = label,
             fontSize = 12.sp,
@@ -159,7 +172,6 @@ fun SteeringBottomBarPreviewLight() {
 @Composable
 fun SteeringBottomBarPreviewDark() {
     KPappercuttingTheme() {
-        SteeringBottomBar(current = Screen.Create, onSelect = {})
+        SteeringBottomBar(current = Screen.Profile, onSelect = {})
     }
 }
-
