@@ -8,10 +8,12 @@ import com.example.kpappercutting.data.model.UserProfile
 
 object UserSession {
     var currentUser by mutableStateOf<UserProfile?>(null)
+    var authToken by mutableStateOf<String?>(null)
 
-    val isLoggedIn: Boolean get() = currentUser != null
+    val isLoggedIn: Boolean get() = currentUser != null && !authToken.isNullOrBlank()
 
     fun logout() {
         currentUser = null
+        authToken = null
     }
 }

@@ -15,6 +15,10 @@ class PrefsHelper(context: Context) {
         prefs.edit().putString("current_user", json).apply()
     }
 
+    fun saveToken(token: String) {
+        prefs.edit().putString("auth_token", token).apply()
+    }
+
     // 获取用户信息
     fun getUser(): UserProfile? {
         val json = prefs.getString("current_user", null) ?: return null
@@ -23,6 +27,10 @@ class PrefsHelper(context: Context) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    fun getToken(): String? {
+        return prefs.getString("auth_token", null)?.takeIf { it.isNotBlank() }
     }
 
     // 退出登录时清除

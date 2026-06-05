@@ -16,14 +16,19 @@ class LoginViewModel : ViewModel() {
             try {
                 val response = apiService.login(mapOf("username" to user, "password" to pass))
                 if (response.isSuccessful) {
-                    val userProfile = response.body()
+                    val authResponse = response.body()
+                    val userProfile = authResponse?.user
+                    val token = authResponse?.token
 
                     // 1. 存内存
                     UserSession.currentUser = userProfile
+                    UserSession.authToken = token
 
                     // 2. 存磁盘
-                    if (userProfile != null) {
-                        PrefsHelper(context).saveUser(userProfile)
+                    if (userProfile != null && !token.isNullOrBlank()) {
+                        val prefsHelper = PrefsHelper(context)
+                        prefsHelper.saveUser(userProfile)
+                        prefsHelper.saveToken(token)
                     }
 
                     onSuccess()

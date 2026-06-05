@@ -19,13 +19,18 @@ class RegisterViewModel : ViewModel() {
                 val response = apiService.register(newUser)
 
                 if (response.isSuccessful) {
-                    val savedUser = response.body()
+                    val authResponse = response.body()
+                    val savedUser = authResponse?.user
+                    val token = authResponse?.token
                     // 1. 存入内存
                     UserSession.currentUser = savedUser
+                    UserSession.authToken = token
 
                     // 2. 存入磁盘（持久化）
-                    if (savedUser != null) {
-                        PrefsHelper(context).saveUser(savedUser)
+                    if (savedUser != null && !token.isNullOrBlank()) {
+                        val prefsHelper = PrefsHelper(context)
+                        prefsHelper.saveUser(savedUser)
+                        prefsHelper.saveToken(token)
                     }
 
                     onSuccess()

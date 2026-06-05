@@ -99,12 +99,14 @@ fun AppSkeleton() {
     var isAuthenticated by remember {
         // 如果内存里没有，但磁盘里有，就恢复内存并标记已登录
         val cachedUser = prefsHelper.getUser()
+        val cachedToken = prefsHelper.getToken()
         if (UserSession.currentUser == null && cachedUser != null) {
             UserSession.currentUser = cachedUser
-            mutableStateOf(true)
-        } else {
-            mutableStateOf(UserSession.isLoggedIn)
         }
+        if (UserSession.authToken.isNullOrBlank() && !cachedToken.isNullOrBlank()) {
+            UserSession.authToken = cachedToken
+        }
+        mutableStateOf(UserSession.isLoggedIn)
     }
     // 新增：门外的状态，决定是看登录页还是注册页
     var isRegistering by remember { mutableStateOf(false) }

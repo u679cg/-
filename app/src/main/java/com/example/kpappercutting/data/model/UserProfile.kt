@@ -35,6 +35,11 @@ data class UserProfile(
         get() = ApiService.getFullImageUrl(backgroundUrl)
 }
 
+data class AuthResponse(
+    val token: String = "",
+    val user: UserProfile = UserProfile()
+)
+
 data class FollowResponse(
     val isFollowing: Boolean = false,
     val followerCount: Int = 0,

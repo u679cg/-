@@ -5,6 +5,8 @@ package com.example.kpappercutting.data.network
 
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.AiImageGenerationResponse
+import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.AuthResponse
 import com.example.kpappercutting.data.model.CreateCommentRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
@@ -39,10 +41,10 @@ import java.util.concurrent.TimeUnit
 
 interface ApiService {
     @POST("api/auth/login")
-    suspend fun login(@Body credentials: Map<String, String>): Response<UserProfile>
+    suspend fun login(@Body credentials: Map<String, String>): Response<AuthResponse>
 
     @POST("api/auth/register")
-    suspend fun register(@Body user: UserProfile): Response<UserProfile>
+    suspend fun register(@Body user: UserProfile): Response<AuthResponse>
 
     @PUT("api/auth/update")
     suspend fun updateProfile(@Body user: UserProfile): Response<UserProfile>
@@ -302,6 +304,18 @@ interface ApiService {
                 .connectTimeout(30, TimeUnit.SECONDS) // 连接超时
                 .readTimeout(180, TimeUnit.SECONDS)    // 读取超时
                 .writeTimeout(60, TimeUnit.SECONDS)   // 写入超时（上传大文件关键）
+                .addInterceptor { chain ->
+                    val original = chain.request()
+                    val token = UserSession.authToken
+                    val request = if (token.isNullOrBlank()) {
+                        original
+                    } else {
+                        original.newBuilder()
+                            .header("Authorization", "Bearer $token")
+                            .build()
+                    }
+                    chain.proceed(request)
+                }
                 .build()
 
             return Retrofit.Builder()
