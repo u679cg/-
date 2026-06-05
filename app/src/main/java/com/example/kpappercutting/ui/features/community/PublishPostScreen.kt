@@ -242,7 +242,7 @@ fun PublishPostScreen(
                     Icon(
                         imageVector = Icons.Outlined.Share,
                         contentDescription = null,
-                        tint = Color(0xFFB02621),
+                        tint = PaperRed,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(Modifier.width(8.dp))
@@ -273,7 +273,7 @@ fun PublishPostScreen(
                 Icon(
                     imageVector = Icons.Outlined.LocationOn,
                     contentDescription = null,
-                    tint = Color(0xFFB02621),
+                    tint = PaperRed,
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(Modifier.width(8.dp))

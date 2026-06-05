@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +58,7 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
+import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -304,7 +303,7 @@ private fun UserProfileContent(
                         .height(160.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = Color(0xFFB02621))
+                    CircularProgressIndicator(color = PaperRed)
                 }
             }
         } else if (errorMessage != null && posts.isEmpty()) {
@@ -360,7 +359,7 @@ private fun UserProfileListMessage(
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = onClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621))
+                    colors = ButtonDefaults.buttonColors(containerColor = PaperRed)
                 ) {
                     Text(text = buttonText, color = Color.White)
                 }
@@ -383,9 +382,9 @@ private fun UserProfileLoadMoreFooter(
         contentAlignment = Alignment.Center
     ) {
         when {
-            isLoadingMore -> CircularProgressIndicator(color = Color(0xFFB02621), modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            isLoadingMore -> CircularProgressIndicator(color = PaperRed, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
             loadMoreError != null -> TextButton(onClick = onRetry) {
-                Text(text = "$loadMoreError，点击重试", color = Color(0xFFB02621))
+                Text(text = "$loadMoreError，点击重试", color = PaperRed)
             }
             !hasMore -> Text(text = "没有更多了", color = Color.Gray, fontSize = 12.sp)
         }
@@ -494,7 +493,7 @@ private fun UserProfileHeader(
                         onClick = onToggleFollow,
                         enabled = !isFollowUpdating,
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (user.isFollowing) Color.White.copy(alpha = 0.22f) else Color(0xFFB02621),
+                            containerColor = if (user.isFollowing) Color.White.copy(alpha = 0.22f) else PaperRed,
                             contentColor = Color.White,
                             disabledContainerColor = Color.White.copy(alpha = 0.16f),
                             disabledContentColor = Color.White.copy(alpha = 0.7f)

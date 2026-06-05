@@ -53,6 +53,7 @@ import com.example.kpappercutting.R
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.ambientShadow
+import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.launch
 
 @Composable
@@ -109,21 +110,21 @@ fun FollowListScreen(
             )
             Spacer(Modifier.weight(1f))
             TextButton(onClick = viewModel::refresh) {
-                Text("刷新", color = Color(0xFFB02621), fontSize = 14.sp)
+                Text("刷新", color = PaperRed, fontSize = 14.sp)
             }
         }
 
         TabRow(
             selectedTabIndex = pagerState.currentPage,
             containerColor = Color.Transparent,
-            contentColor = Color(0xFFB02621),
+            contentColor = PaperRed,
             divider = {},
             indicator = { tabPositions ->
                 TabRowDefaults.SecondaryIndicator(
                     modifier = Modifier
                         .tabIndicatorOffset(tabPositions[pagerState.currentPage])
                         .padding(horizontal = 64.dp),
-                    color = Color(0xFFB02621),
+                    color = PaperRed,
                     height = 3.dp
                 )
             }
@@ -199,7 +200,7 @@ private fun FollowUserList(
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             isLoading -> CircularProgressIndicator(
-                color = Color(0xFFB02621),
+                color = PaperRed,
                 modifier = Modifier.align(Alignment.Center)
             )
 
@@ -297,7 +298,7 @@ private fun FollowUserRow(
                     onClick = onToggleFollow,
                     enabled = !isUpdating,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (user.isFollowing) Color(0xFFF4E8E2) else Color(0xFFB02621),
+                        containerColor = if (user.isFollowing) Color(0xFFF4E8E2) else PaperRed,
                         contentColor = if (user.isFollowing) Color(0xFF8A3A32) else Color.White,
                         disabledContainerColor = Color(0xFFE6E0DC),
                         disabledContentColor = Color.Gray

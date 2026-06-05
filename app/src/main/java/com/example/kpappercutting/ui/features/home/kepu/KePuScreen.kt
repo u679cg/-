@@ -85,6 +85,7 @@ import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.ambientShadow
 import com.example.kpappercutting.ui.noRippleClickable
+import com.example.kpappercutting.ui.theme.PaperRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,7 +120,7 @@ fun KePuScreen(
                 title = {
                     Text(
                         "科普",
-                        color = Color(0xFFB02621),
+                        color = PaperRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
                     )
@@ -171,7 +172,7 @@ fun KePuScreen(
                         .fillMaxWidth(if (uiState.totalCount > 0) uiState.readCount.toFloat() / uiState.totalCount else 0f)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(Color(0xFFB02621))
+                        .background(PaperRed)
                 )
             }
 
@@ -186,7 +187,7 @@ fun KePuScreen(
             when {
                 isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = Color(0xFFB02621))
+                        CircularProgressIndicator(color = PaperRed)
                     }
                 }
 
@@ -264,7 +265,7 @@ fun KePuCollectionScreen(
                 title = {
                     Text(
                         "我的收集",
-                        color = Color(0xFFB02621),
+                        color = PaperRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp
                     )
@@ -281,7 +282,7 @@ fun KePuCollectionScreen(
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             if (isLoading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = Color(0xFFB02621))
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center), color = PaperRed)
             } else {
                 BoxWithConstraints(
                     modifier = Modifier
@@ -350,16 +351,16 @@ private fun CategoryTabs(
             val active = category == selected
             Surface(
                 modifier = Modifier.noRippleClickable { onSelect(category) },
-                shape = RoundedCornerShape(999.dp),
-                color = if (active) Color(0xFFB02621) else Color(0xFFFFF4E6),
-                border = BorderStroke(1.dp, if (active) Color(0xFFB02621) else Color(0xFFFFE0A3))
+                shape = RoundedCornerShape(10.dp),
+                color = if (active) PaperRed else Color(0xFFFFF4E6),
+                border = BorderStroke(1.dp, if (active) PaperRed else Color(0xFFFFE0A3))
             ) {
                 Text(
                     text = category,
                     color = if (active) Color.White else Color(0xFF8B5A2B),
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
                 )
             }
         }
@@ -391,7 +392,7 @@ fun KnowledgeCard(
         ) {
             Text(
                 text = "福",
-                color = if (isDone) Color(0xFFD6C8B8) else Color(0xFFB02621),
+                color = if (isDone) Color(0xFFD6C8B8) else PaperRed,
                 fontSize = 36.sp,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
@@ -439,7 +440,7 @@ private fun SubmissionColumn(
             SectionHeader(title = "制作栏", subtitle = "${submissionList.size} 条投稿", modifier = Modifier.weight(1f))
             Button(
                 onClick = onCreate,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -500,7 +501,7 @@ private fun KnowledgeCollectionCard(item: KnowledgeItem) {
                 modifier = Modifier.size(56.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("福", color = Color(0xFFB02621), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("福", color = PaperRed, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.width(14.dp))
@@ -540,7 +541,7 @@ private fun KnowledgeSubmissionCard(item: KnowledgeSubmissionItem) {
 private fun StatusChip(status: String) {
     val (text, bg, fg) = when (status) {
         "ADOPTED" -> Triple("已采纳", Color(0xFFE3F5DE), Color(0xFF26713B))
-        "REJECTED" -> Triple("未采纳", Color(0xFFFFE4DC), Color(0xFFB02621))
+        "REJECTED" -> Triple("未采纳", Color(0xFFFFE4DC), PaperRed)
         else -> Triple("待审核", Color(0xFFFFF1C9), Color(0xFF986300))
     }
     Surface(shape = RoundedCornerShape(999.dp), color = bg) {
@@ -579,7 +580,7 @@ fun KnowledgeDetailDialog(
                     modifier = Modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(item.title, color = Color(0xFFB02621), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+                    Text(item.title, color = PaperRed, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
                     Column(
                         modifier = Modifier
                             .height(210.dp)
@@ -600,7 +601,7 @@ fun KnowledgeDetailDialog(
                         )
                         if (explanation.isNotBlank() && answerSubmitted) {
                             Spacer(modifier = Modifier.height(10.dp))
-                            Text(explanation, color = if (answerCorrect) Color(0xFF26713B) else Color(0xFFB02621), fontSize = 13.sp, lineHeight = 19.sp)
+                            Text(explanation, color = if (answerCorrect) Color(0xFF26713B) else PaperRed, fontSize = 13.sp, lineHeight = 19.sp)
                         }
                         Spacer(modifier = Modifier.height(14.dp))
                         if (!answerCorrect) {
@@ -614,7 +615,7 @@ fun KnowledgeDetailDialog(
                                     }
                                 },
                                 enabled = selectedAnswer.isNotBlank(),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                                colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text("提交答案")
@@ -633,7 +634,7 @@ fun KnowledgeDetailDialog(
                                         }
                                     },
                                     enabled = !collecting && !item.isCollected,
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(if (item.isCollected) "已收集" else "收集")
@@ -712,9 +713,9 @@ private fun AnswerOptionRow(
         modifier = Modifier.fillMaxWidth().noRippleClickable { if (enabled) onClick() },
         shape = RoundedCornerShape(12.dp),
         color = if (selected) Color(0xFFFFEFE7) else Color.White,
-        border = BorderStroke(1.dp, if (selected) Color(0xFFB02621) else Color(0xFFE8D8C5))
+        border = BorderStroke(1.dp, if (selected) PaperRed else Color(0xFFE8D8C5))
     ) {
-        Text(label, color = if (selected) Color(0xFFB02621) else Color(0xFF5D4037), fontSize = 14.sp, modifier = Modifier.padding(12.dp))
+        Text(label, color = if (selected) PaperRed else Color(0xFF5D4037), fontSize = 14.sp, modifier = Modifier.padding(12.dp))
     }
 }
 
@@ -747,7 +748,7 @@ private fun KnowledgeSubmitDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("上传科普", color = Color(0xFFB02621), fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("上传科普", color = PaperRed, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") }
                 }
                 CategoryTabs(categories = DefaultKnowledgeCategories, selected = category, onSelect = { category = it })
@@ -793,7 +794,7 @@ private fun KnowledgeSubmitDialog(
                         onSubmit(category, title, content, questionType, questionText, optionsJson, answer, explanation, imageUris)
                     },
                     enabled = !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                    colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isSubmitting) {
@@ -821,7 +822,7 @@ private fun FormField(
         minLines = minLines,
         modifier = Modifier.fillMaxWidth(),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Color(0xFFB02621),
+            focusedBorderColor = PaperRed,
             unfocusedBorderColor = Color(0xFFE8D8C5),
             focusedContainerColor = Color.White,
             unfocusedContainerColor = Color.White
@@ -835,8 +836,8 @@ private fun QuestionTypeChip(text: String, selected: Boolean, onClick: () -> Uni
     Surface(
         modifier = Modifier.noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(999.dp),
-        color = if (selected) Color(0xFFB02621) else Color.White,
-        border = BorderStroke(1.dp, if (selected) Color(0xFFB02621) else Color(0xFFE8D8C5))
+        color = if (selected) PaperRed else Color.White,
+        border = BorderStroke(1.dp, if (selected) PaperRed else Color(0xFFE8D8C5))
     ) {
         Text(text, color = if (selected) Color.White else Color(0xFF8B5A2B), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
     }

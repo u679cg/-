@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.theme.PaperRed
 
 /**
  * 获取 App 缓存目录的实际大小并格式化为字符串
@@ -104,7 +105,7 @@ fun SettingsScreen(
         Button(
             onClick = onLogout,
             modifier = Modifier.fillMaxWidth().padding(32.dp).height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+            colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
             shape = RoundedCornerShape(12.dp)
         ) {
             Text("退出登录", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)

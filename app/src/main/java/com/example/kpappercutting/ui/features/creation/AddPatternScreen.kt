@@ -36,6 +36,7 @@ import androidx.compose.ui.res.painterResource
 import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.noRippleClickable
+import com.example.kpappercutting.ui.theme.PaperRed
 
 @Composable
 fun AddPatternScreen(
@@ -123,7 +124,7 @@ fun AddPatternScreen(
                     ) {
                         Text(
                             text = "按透明背景提取",
-                            color = Color(0xFFB02621),
+                            color = PaperRed,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -144,7 +145,7 @@ fun AddPatternScreen(
                     ) {
                         Text(
                             text = "二值化并提取白色区域",
-                            color = Color(0xFFB02621),
+                            color = PaperRed,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )

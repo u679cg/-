@@ -48,6 +48,7 @@ import com.example.kpappercutting.data.draft.DraftRepository
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
+import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -338,8 +339,20 @@ fun ProfileHeaderSection(
                 StatItem(uiState.likedCount.toString(), "获赞")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onNavigateToEdit, colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.2f)), modifier = Modifier.height(32.dp)) {
-                    Text("编辑资料", fontSize = 12.sp, color = Color.White)
+                Button(
+                    onClick = onNavigateToEdit,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White.copy(alpha = 0.2f)
+                    ),
+                    modifier = Modifier.height(32.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                ) {
+                    Text(
+                        text = "编辑资料",
+                        fontSize = 12.sp,
+                        color = Color.White,
+                        lineHeight = 12.sp
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(modifier = Modifier.size(32.dp).clip(CircleShape).clickable { onNavigateToSettings() }, color = Color.White.copy(alpha = 0.2f)) {
@@ -370,7 +383,7 @@ fun ProfileContentSection(
             indicator = { tabPositions ->
                 TabRowDefaults.SecondaryIndicator(
                     modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTabIndex]).padding(horizontal = 60.dp),
-                    color = Color(0xFFB02621), height = 2.dp
+                    color = PaperRed, height = 2.dp
                 )
             },
             divider = {}

@@ -34,6 +34,8 @@ import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.LocalDateTime
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.theme.PaperRed
+
 @Composable
 fun ChallengeScreen(
     onBack: () -> Unit,
@@ -121,7 +123,7 @@ fun ChallengeScreen(
                             },
                             enabled = canAttempt && !uiState.isAttempting,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFB02621),
+                                containerColor = PaperRed,
                                 disabledContainerColor = Color(0xFFC9C0B8)
                             ),
                             shape = RoundedCornerShape(50),
@@ -174,7 +176,7 @@ fun ChallengeScreen(
                     modifier = Modifier.padding(bottom = 16.dp)
                 ) {
                     Surface(
-                        color = Color(0xFFB02621),
+                        color = PaperRed,
                         shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
@@ -190,7 +192,7 @@ fun ChallengeScreen(
                     ) {
                         Text(
                             text = deadlineText,
-                            color = Color(0xFFB02621),
+                            color = PaperRed,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -201,7 +203,7 @@ fun ChallengeScreen(
                     text = challenge?.title ?: "暂无主题挑战",
                     fontSize = 36.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFB02621),
+                    color = PaperRed,
                     letterSpacing = 0.sp,
                     modifier = Modifier.padding(bottom = 24.dp)
                 )
@@ -276,7 +278,7 @@ fun ChallengeScreen(
                                     modifier = Modifier.fillMaxWidth().height(160.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(color = Color(0xFFB02621))
+                                    CircularProgressIndicator(color = PaperRed)
                                 }
                             } else {
                                 ChallengeBody(challenge = challenge, errorMessage = uiState.errorMessage)
@@ -315,7 +317,7 @@ private fun ChallengeBody(challenge: ChallengeDto?, errorMessage: String) {
         "灵感素材",
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFFB02621),
+        color = PaperRed,
         modifier = Modifier.padding(bottom = 16.dp)
     )
 
@@ -372,10 +374,10 @@ private fun SectionTitle(text: String) {
             modifier = Modifier
                 .width(3.dp)
                 .height(22.dp)
-                .background(Color(0xFFB02621))
+                .background(PaperRed)
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB02621))
+        Text(text, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = PaperRed)
     }
 }
 

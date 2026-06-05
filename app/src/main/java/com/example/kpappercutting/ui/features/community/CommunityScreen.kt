@@ -38,6 +38,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
+import com.example.kpappercutting.ui.theme.PaperRed
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -57,13 +58,13 @@ fun CommunityScreen(
             TabRow(
                 selectedTabIndex = uiState.selectedTabIndex,
                 containerColor = Color.Transparent,
-                contentColor = Color(0xFFB02621),
+                contentColor = PaperRed,
                 divider = {},
                 indicator = { tabPositions ->
                     if (uiState.selectedTabIndex < tabPositions.size) {
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTabIndex]).padding(horizontal = 60.dp),
-                            color = Color(0xFFB02621), height = 3.dp
+                            color = PaperRed, height = 3.dp
                         )
                     }
                 }
@@ -113,7 +114,7 @@ fun CommunityScreen(
             FloatingActionButton(
                 onClick = onNavigateToPublish,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 32.dp).size(56.dp),
-                shape = CircleShape, containerColor = Color(0xFFB02621), contentColor = Color.White
+                shape = CircleShape, containerColor = PaperRed, contentColor = Color.White
             ) {
                 Icon(Icons.Default.Add, contentDescription = "发布", modifier = Modifier.size(30.dp))
             }
@@ -393,7 +394,7 @@ fun PostItemCard(
                         InteractionButton(
                             icon = if (post.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
                             count = post.likeCount.toString(),
-                            textColor = if (post.isLiked) Color(0xFFB02621) else Color(0xFF9E9E9E),
+                            textColor = if (post.isLiked) PaperRed else Color(0xFF9E9E9E),
                             onClick = onLikeClick
                         )
                     }

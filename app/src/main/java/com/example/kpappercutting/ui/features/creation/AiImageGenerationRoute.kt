@@ -16,16 +16,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -244,8 +248,16 @@ private fun AiImageGenerationScreen(
                 OutlinedButton(
                     onClick = onChooseImage,
                     enabled = !isGenerating,
-                    shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(1.dp, PaperRed)
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, PaperRed),
+                    contentPadding = PaddingValues(
+                        horizontal = 14.dp,
+                        vertical = 6.dp
+                    ),
+                    modifier = Modifier.defaultMinSize(
+                        minWidth = 1.dp,
+                        minHeight = 1.dp
+                    )
                 ) {
                     Text(
                         text = if (selectedReferenceUriString == null) "选择图片" else "重新选择",
@@ -360,37 +372,50 @@ private fun PromptInputBox(
             .padding(horizontal = 4.dp, vertical = 6.dp)
     ) {
         selectedReferenceUriString?.let { uriString ->
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(128.dp)
-                    .padding(8.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.42f))
+                    .padding(
+                        start = 8.dp,
+                        top = 14.dp,
+                        end = 14.dp,
+                        bottom = 8.dp
+                    )
+                    .size(128.dp)
             ) {
                 AsyncImage(
                     model = Uri.parse(uriString),
                     contentDescription = "参考图片",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.42f)),
                     contentScale = ContentScale.Crop
                 )
-                IconButton(
-                    onClick = onRemoveImage,
+
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .size(28.dp)
-                        .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(999.dp))
+                        .offset(x = 10.dp, y = (-10).dp)
+                        .size(20.dp)
+                        .background(
+                            color = Color.White.copy(alpha = 0.9f),
+                            shape = CircleShape
+                        )
+                        .border(1.dp, Color(0xFF555555), CircleShape)
+                        .clickable(onClick = onRemoveImage),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "移除图片",
-                        tint = PaperRed,
-                        modifier = Modifier.size(16.dp)
+                        tint = Color(0xFF555555),
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
         }
+
         TextField(
             value = prompt,
             onValueChange = onPromptChange,
@@ -398,7 +423,11 @@ private fun PromptInputBox(
                 .fillMaxWidth()
                 .heightIn(min = 126.dp),
             placeholder = {
-                Text("例如：一只抱着锦鲤的小猫；已选图片时可不填", color = Color.Gray, fontSize = 14.sp)
+                Text(
+                    text = "例如：一只抱着锦鲤的小猫；已选图片时可不填",
+                    color = Color.Gray,
+                    fontSize = 14.sp
+                )
             },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,

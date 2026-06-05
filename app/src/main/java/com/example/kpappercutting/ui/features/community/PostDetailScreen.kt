@@ -363,7 +363,7 @@ fun PostDetailScreen(
                             .graphicsLayer { alpha = if (isEditing) 1f else 0f },
                         contentPadding = PaddingValues(horizontal = 0.dp)
                     ) {
-                        Text("发送", color = Color(0xFFB02621), fontWeight = FontWeight.Bold)
+                        Text("发送", color = PaperRed, fontWeight = FontWeight.Bold)
                     }
 
                     Row(
@@ -376,7 +376,7 @@ fun PostDetailScreen(
                         DetailActionButton(
                             icon = if (postFromState.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
                             count = postFromState.likeCount.toString(),
-                            tint = if (postFromState.isLiked) Color(0xFFB02621) else Color(0xFF777777),
+                            tint = if (postFromState.isLiked) PaperRed else Color(0xFF777777),
                             onClick = { viewModel.toggleLike(postFromState) }
                         )
                         DetailActionButton(

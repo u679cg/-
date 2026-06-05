@@ -51,6 +51,7 @@ import com.example.kpappercutting.ui.features.creation.scaleUniform
 import com.example.kpappercutting.ui.features.creation.withCenter
 import com.example.kpappercutting.ui.features.creation.withSize
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
+import com.example.kpappercutting.ui.theme.PaperRed
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -359,7 +360,7 @@ fun PaperCanvas(
                         center = center
                     )
                     drawCircle(
-                        color = Color(0xFFB02621).copy(alpha = 0.95f),
+                        color = PaperRed.copy(alpha = 0.95f),
                         radius = uiState.selectedEraserSize.strokeWidth / 2f,
                         center = center,
                         style = Stroke(width = 2f)

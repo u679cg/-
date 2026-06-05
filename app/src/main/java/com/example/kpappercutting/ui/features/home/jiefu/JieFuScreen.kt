@@ -36,6 +36,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.FortuneCardDto
+import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -98,7 +99,7 @@ fun JieFuScreen(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Text(
                             "揭福",
-                            color = Color(0xFFB02621),
+                            color = PaperRed,
                             fontWeight = FontWeight.Bold,
                             fontSize = 20.sp,
                             modifier = Modifier.padding(end = 48.dp)
@@ -185,7 +186,7 @@ fun JieFuScreen(
                             )
                         },
                         enabled = !uiState.isCollecting,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                        colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.height(44.dp) // 按钮也稍微精致一点
                     ) {
@@ -294,7 +295,7 @@ fun CardFaceDown(text: String) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(20.dp),
-        color = Color(0xFFB02621),
+        color = PaperRed,
         border = BorderStroke(2.dp, Color(0xFFD9A05B))
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -326,7 +327,7 @@ fun CardFaceUp(card: FortuneCardDto) {
             Box(
                 modifier = Modifier
                     .size(80.dp) // 图案再调小一点
-                    .background(Color(0xFFB02621), RoundedCornerShape(12.dp)),
+                    .background(PaperRed, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 if (card.fullPatternImageUrl != null) {
@@ -351,12 +352,12 @@ fun CardFaceUp(card: FortuneCardDto) {
                 fontSize = 14.sp, // 字体稍微减小
                 maxLines = 1,     // 绝不换行
                 overflow = TextOverflow.Ellipsis,
-                color = Color(0xFFB02621),
+                color = PaperRed,
                 fontWeight = FontWeight.Bold
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Text("宜：${card.suitableEvents}", fontSize = 12.sp, color = Color(0xFFB02621), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("宜：${card.suitableEvents}", fontSize = 12.sp, color = PaperRed, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -367,7 +368,7 @@ fun SlotItem(card: FortuneCardDto) {
         modifier = Modifier
             .aspectRatio(0.72f)
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFB02621)),
+            .background(PaperRed),
         contentAlignment = Alignment.Center
     ) {
         if (card.fullPatternImageUrl != null) {

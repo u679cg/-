@@ -1,17 +1,24 @@
 package com.example.kpappercutting.ui.features.profile
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
+import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.theme.PaperRed
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -29,10 +36,16 @@ fun EditProfileScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("编辑资料") },
+                modifier = Modifier.padding(horizontal = 16.dp),
+                title = { Text("编辑资料",fontSize = 18.sp, fontWeight = FontWeight.Bold,color = Color(0xFF5D4037),modifier = Modifier.padding(start = 16.dp))},
                 navigationIcon = {
                     // --- 修复点 1：取消按钮必须调用 onBack() ---
-                    TextButton(onClick = onBack) { Text("取消", color = MaterialTheme.colorScheme.error) }
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_back),
+                        contentDescription = "返回",
+                        modifier = Modifier.size(20.dp).clickable { onBack() },
+                        tint = Color(0xFF5D4037)
+                    )
                 },
                 actions = {
                     // --- 修复点 2：保存按钮 ---
@@ -60,7 +73,15 @@ fun EditProfileScreen(onBack: () -> Unit) {
                                 Toast.makeText(context, "网络错误", Toast.LENGTH_SHORT).show()
                             }
                         }
-                    }) { Text("保存") }
+                    },
+                        modifier = Modifier
+                            .width(64.dp)
+                            .height(30.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) {
+                        Text("保存")
+                    }
                 }
             )
         }

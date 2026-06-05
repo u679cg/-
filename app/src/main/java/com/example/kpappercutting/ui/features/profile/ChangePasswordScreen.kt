@@ -23,6 +23,7 @@ import com.example.kpappercutting.data.model.ChangePasswordRequest
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
 import com.example.kpappercutting.R
+import com.example.kpappercutting.ui.theme.PaperRed
 
 @Composable
 fun ChangePasswordScreen(onBack: () -> Unit) {
@@ -88,7 +89,7 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621)),
+                colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text("提交修改", color = Color.White)
