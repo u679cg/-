@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
-import com.example.kpappercutting.data.model.UserProfile
+import com.example.kpappercutting.data.model.RegisterRequest
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
 
@@ -15,8 +15,7 @@ class RegisterViewModel : ViewModel() {
     fun register(context: Context, user: String, pass: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
         viewModelScope.launch {
             try {
-                val newUser = UserProfile(username = user, password = pass)
-                val response = apiService.register(newUser)
+                val response = apiService.register(RegisterRequest(username = user, password = pass))
 
                 if (response.isSuccessful) {
                     val authResponse = response.body()

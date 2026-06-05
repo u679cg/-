@@ -5,9 +5,8 @@ import com.example.kpappercutting.data.network.ApiService
 
 data class UserProfile(
     val id: Long = 0,
-//    用于注册和登录的数据传输，账号和密码 ---
+//    用户资料不保存密码；密码只在登录、注册、改密请求 DTO 中短暂携带。
     val username: String = "",
-    val password: String = "",
 //    昵称
     val nickname: String = "",
 
@@ -38,6 +37,22 @@ data class UserProfile(
 data class AuthResponse(
     val token: String = "",
     val user: UserProfile = UserProfile()
+)
+
+data class LoginRequest(
+    val username: String,
+    val password: String
+)
+
+data class RegisterRequest(
+    val username: String,
+    val password: String,
+    val nickname: String = ""
+)
+
+data class ChangePasswordRequest(
+    val oldPassword: String,
+    val newPassword: String
 )
 
 data class FollowResponse(

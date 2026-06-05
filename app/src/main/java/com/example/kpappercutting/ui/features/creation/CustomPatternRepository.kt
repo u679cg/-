@@ -3,6 +3,7 @@ package com.example.kpappercutting.ui.features.creation
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import com.example.kpappercutting.data.SecureKeyValueStore
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.draft.PathDto
 import com.example.kpappercutting.data.model.RemoteCustomPatternDto
@@ -21,7 +22,8 @@ class CustomPatternRepository(
     private val apiService: ApiService = ApiService.create()
 ) {
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("custom_patterns", Context.MODE_PRIVATE)
+    private val securePrefs = SecureKeyValueStore(appContext, "secure_custom_patterns")
+    private val legacyPrefs = appContext.getSharedPreferences("custom_patterns", Context.MODE_PRIVATE)
     private val gson = Gson()
     private val patternRoot = File(appContext.filesDir, "custom_patterns").apply { mkdirs() }
 
@@ -38,7 +40,7 @@ class CustomPatternRepository(
     }
 
     fun loadLocalPatterns(): List<CustomPattern> {
-        val json = prefs.getString(userKey(), null) ?: return emptyList()
+        val json = readStoredJson() ?: return emptyList()
         val type = object : TypeToken<List<StoredCustomPattern>>() {}.type
         return runCatching {
             gson.fromJson<List<StoredCustomPattern>>(json, type)
@@ -136,7 +138,7 @@ class CustomPatternRepository(
     }
 
     private fun loadStoredForCurrentUser(): List<StoredCustomPattern> {
-        val json = prefs.getString(userKey(), null) ?: return emptyList()
+        val json = readStoredJson() ?: return emptyList()
         val type = object : TypeToken<List<StoredCustomPattern>>() {}.type
         return runCatching {
             gson.fromJson<List<StoredCustomPattern>>(json, type)
@@ -144,9 +146,18 @@ class CustomPatternRepository(
     }
 
     private fun saveStoredForCurrentUser(patterns: List<StoredCustomPattern>) {
-        prefs.edit()
-            .putString(userKey(), gson.toJson(patterns))
-            .apply()
+        val key = userKey()
+        securePrefs.putString(key, gson.toJson(patterns))
+        legacyPrefs.edit().remove(key).apply()
+    }
+
+    private fun readStoredJson(): String? {
+        val key = userKey()
+        securePrefs.getString(key)?.let { return it }
+        val legacyJson = legacyPrefs.getString(key, null) ?: return null
+        securePrefs.putString(key, legacyJson)
+        legacyPrefs.edit().remove(key).apply()
+        return legacyJson
     }
 
     private fun persistImageUri(uriString: String, nameHint: String): String {

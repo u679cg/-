@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.ChangePasswordRequest
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
 import com.example.kpappercutting.R
@@ -74,12 +75,9 @@ fun ChangePasswordScreen(onBack: () -> Unit) {
                         return@Button
                     }
                     scope.launch {
-                        val body = mapOf(
-                            "userId" to UserSession.currentUser!!.id.toString(),
-                            "oldPassword" to oldPwd,
-                            "newPassword" to newPwd
+                        val response = apiService.changePassword(
+                            ChangePasswordRequest(oldPassword = oldPwd, newPassword = newPwd)
                         )
-                        val response = apiService.changePassword(body)
                         if (response.isSuccessful) {
                             Toast.makeText(context, "修改成功", Toast.LENGTH_SHORT).show()
                             onBack()

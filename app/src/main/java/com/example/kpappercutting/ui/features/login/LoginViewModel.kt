@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.LoginRequest
 import com.example.kpappercutting.data.network.ApiService
 import kotlinx.coroutines.launch
 
@@ -14,7 +15,7 @@ class LoginViewModel : ViewModel() {
     fun login(context: Context, user: String, pass: String, onSuccess: () -> Unit) {
         viewModelScope.launch {
             try {
-                val response = apiService.login(mapOf("username" to user, "password" to pass))
+                val response = apiService.login(LoginRequest(username = user, password = pass))
                 if (response.isSuccessful) {
                     val authResponse = response.body()
                     val userProfile = authResponse?.user

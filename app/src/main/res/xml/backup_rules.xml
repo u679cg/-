@@ -6,8 +6,10 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+   <exclude domain="sharedpref" path="secure_user_prefs.xml"/>
+   <exclude domain="sharedpref" path="user_prefs.xml"/>
+   <exclude domain="sharedpref" path="secure_custom_patterns.xml"/>
+   <exclude domain="sharedpref" path="custom_patterns.xml"/>
+   <exclude domain="sharedpref" path="secure_draft_index.xml"/>
+   <exclude domain="database" path="paper_drafts.db"/>
 </full-backup-content>

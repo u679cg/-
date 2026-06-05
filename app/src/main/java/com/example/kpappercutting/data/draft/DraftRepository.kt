@@ -3,6 +3,7 @@ package com.example.kpappercutting.data.draft
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.example.kpappercutting.data.SecureKeyValueStore
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.util.toCenteredScreenSquare
@@ -25,14 +26,15 @@ class DraftRepository private constructor(
 ) {
     private val appContext = context.applicationContext
     private val draftsRoot = File(appContext.filesDir, DRAFTS_DIR)
+    private val secureIndexStore = SecureKeyValueStore(appContext, "secure_draft_index")
 
     suspend fun listDrafts(): List<DraftEntity> {
-        val userId = UserSession.currentUser?.id ?: return draftDao.getAll()
+        val userId = UserSession.currentUser?.id ?: return draftDao.getAll().map { it.toPlainEntity() }
         return runCatching {
             val response = apiService.listDrafts(userId)
             if (!response.isSuccessful) return@runCatching emptyList()
             val entities = response.body().orEmpty().map { it.toEntity() }
-            entities.forEach { draftDao.upsert(it) }
+            entities.forEach { draftDao.upsert(it.toSecureEntity()) }
             entities
         }.getOrElse {
             emptyList()
@@ -63,7 +65,7 @@ class DraftRepository private constructor(
         title: String? = null,
         thumbnail: Bitmap? = null
     ): DraftEntity {
-        val existing = requireNotNull(draftDao.getById(draftId)) {
+        val existing = requireNotNull(draftDao.getById(draftId)?.toPlainEntity()) {
             "Draft $draftId does not exist"
         }
         val now = System.currentTimeMillis()
@@ -82,7 +84,7 @@ class DraftRepository private constructor(
         draftId: String,
         title: String
     ): DraftEntity {
-        val existing = requireNotNull(draftDao.getById(draftId)) {
+        val existing = requireNotNull(draftDao.getById(draftId)?.toPlainEntity()) {
             "Draft $draftId does not exist"
         }
         val resolvedTitle = title.trim().takeIf { it.isNotBlank() } ?: existing.title
@@ -96,7 +98,7 @@ class DraftRepository private constructor(
                 throw IllegalStateException("服务器草稿重命名失败：${response.code()}")
             }
             val remoteEntity = requireNotNull(response.body()).toEntity()
-            draftDao.upsert(remoteEntity)
+            draftDao.upsert(remoteEntity.toSecureEntity())
             return remoteEntity
         }
         val entity = existing.copy(
@@ -154,7 +156,7 @@ class DraftRepository private constructor(
             canvasMode = state.selectedCanvasMode.name,
             isFolded = state.isFolded
         )
-        draftDao.upsert(entity)
+        draftDao.upsert(entity.toSecureEntity())
         UserSession.currentUser?.id?.let { userId ->
             val remoteEntity = uploadDraft(
                 userId = userId,
@@ -162,14 +164,14 @@ class DraftRepository private constructor(
                 draftFile = draftFile,
                 thumbnailFile = thumbnailFile
             )
-            draftDao.upsert(remoteEntity)
+            draftDao.upsert(remoteEntity.toSecureEntity())
             return remoteEntity
         }
         return entity
     }
 
     suspend fun openDraft(draftId: String): PaperDraftStateDto {
-        val entity = draftDao.getById(draftId)
+        val entity = draftDao.getById(draftId)?.toPlainEntity()
         val draftFile = UserSession.currentUser?.id?.let { userId ->
             downloadDraftFile(userId = userId, draftId = draftId)
         } ?: run {
@@ -191,7 +193,7 @@ class DraftRepository private constructor(
     }
 
     suspend fun prepareDraftForSharing(draftId: String): DraftSharePackage {
-        val entity = requireNotNull(draftDao.getById(draftId)) {
+        val entity = requireNotNull(draftDao.getById(draftId)?.toPlainEntity()) {
             "Draft $draftId does not exist"
         }
         val draftDir = File(draftsRoot, draftId).apply { mkdirs() }
@@ -229,7 +231,7 @@ class DraftRepository private constructor(
                 throw IllegalStateException("服务器草稿删除失败：${response.code()}")
             }
         }
-        val entity = draftDao.getById(draftId)
+        val entity = draftDao.getById(draftId)?.toPlainEntity()
         draftDao.deleteById(draftId)
         val draftDir = entity?.draftFilePath
             ?.takeUnless { it.startsWith("http") }
@@ -319,6 +321,26 @@ class DraftRepository private constructor(
             foldMode = foldMode,
             canvasMode = canvasMode,
             isFolded = isFolded
+        )
+    }
+
+    private fun DraftEntity.toSecureEntity(): DraftEntity {
+        return copy(
+            title = secureIndexStore.encryptText(title),
+            thumbnailPath = secureIndexStore.encryptText(thumbnailPath),
+            draftFilePath = secureIndexStore.encryptText(draftFilePath),
+            foldMode = secureIndexStore.encryptText(foldMode),
+            canvasMode = secureIndexStore.encryptText(canvasMode)
+        )
+    }
+
+    private fun DraftEntity.toPlainEntity(): DraftEntity {
+        return copy(
+            title = secureIndexStore.decryptText(title),
+            thumbnailPath = secureIndexStore.decryptText(thumbnailPath),
+            draftFilePath = secureIndexStore.decryptText(draftFilePath),
+            foldMode = secureIndexStore.decryptText(foldMode),
+            canvasMode = secureIndexStore.decryptText(canvasMode)
         )
     }
 

@@ -22,12 +22,15 @@ import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.KnowledgeOpenResponse
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
+import com.example.kpappercutting.data.model.LoginRequest
 import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.data.model.InteractionNotification
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.PostPageResponse
 import com.example.kpappercutting.data.model.RemoteCustomPatternDto
+import com.example.kpappercutting.data.model.RegisterRequest
 import com.example.kpappercutting.data.model.UserProfile
+import com.example.kpappercutting.data.model.ChangePasswordRequest
 import okhttp3.MultipartBody
 import okhttp3.RequestBody // 确保引入这个
 import okhttp3.ResponseBody
@@ -42,10 +45,10 @@ import java.util.concurrent.TimeUnit
 
 interface ApiService {
     @POST("api/auth/login")
-    suspend fun login(@Body credentials: Map<String, String>): Response<AuthResponse>
+    suspend fun login(@Body credentials: LoginRequest): Response<AuthResponse>
 
     @POST("api/auth/register")
-    suspend fun register(@Body user: UserProfile): Response<AuthResponse>
+    suspend fun register(@Body request: RegisterRequest): Response<AuthResponse>
 
     @PUT("api/auth/update")
     suspend fun updateProfile(@Body user: UserProfile): Response<UserProfile>
@@ -61,7 +64,7 @@ interface ApiService {
 
     //前端网络层 —— 增加请求定义
     @POST("api/auth/change-password")
-    suspend fun changePassword(@Body request: Map<String, String>): Response<Map<String, String>>
+    suspend fun changePassword(@Body request: ChangePasswordRequest): Response<Map<String, String>>
 
     // 动态图片上传
     @Multipart
