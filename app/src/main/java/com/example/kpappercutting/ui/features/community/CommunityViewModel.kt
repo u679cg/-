@@ -44,7 +44,7 @@ class CommunityViewModel : ViewModel() {
 
     init {
         refreshPostCategories()
-        refreshPosts()
+        loadInitialPosts()
     }
 
     fun refreshPostCategories() {
@@ -63,23 +63,91 @@ class CommunityViewModel : ViewModel() {
         }
     }
 
-    fun refreshPosts() {
-        if (uiState.isRefreshing) return
+    fun loadInitialPosts() {
+        if (uiState.isInitialLoading) return
         viewModelScope.launch {
-            uiState = uiState.copy(isRefreshing = true)
+            uiState = uiState.copy(
+                isInitialLoading = true,
+                errorMessage = null,
+                loadMoreError = null,
+                nextPage = 0,
+                hasMore = true
+            )
             try {
-                repository.fetchPosts(UserSession.currentUser?.id)?.let { posts ->
-                    val refreshedPostIds = posts.map { it.id }.toSet()
-                    uiState = uiState.copy(
-                        postList = posts,
-                        postOverrides = uiState.postOverrides.filterKeys { it !in refreshedPostIds }
-                    )
-                    dataVersion++
+                val page = repository.fetchPosts(UserSession.currentUser?.id, page = 0, size = POST_PAGE_SIZE)
+                if (page != null) {
+                    replacePosts(page.items, page.hasMore)
+                } else {
+                    uiState = uiState.copy(errorMessage = "动态加载失败，请检查网络后重试")
+                }
+            } finally {
+                uiState = uiState.copy(isInitialLoading = false)
+            }
+        }
+    }
+
+    fun refreshPosts() {
+        if (uiState.isRefreshing || uiState.isInitialLoading) return
+        viewModelScope.launch {
+            uiState = uiState.copy(isRefreshing = true, errorMessage = null, loadMoreError = null)
+            try {
+                val page = repository.fetchPosts(UserSession.currentUser?.id, page = 0, size = POST_PAGE_SIZE)
+                if (page != null) {
+                    replacePosts(page.items, page.hasMore)
+                } else if (uiState.postList.isEmpty()) {
+                    uiState = uiState.copy(errorMessage = "动态刷新失败，请检查网络后重试")
                 }
             } finally {
                 uiState = uiState.copy(isRefreshing = false)
             }
         }
+    }
+
+    fun loadMorePosts() {
+        if (
+            uiState.isInitialLoading ||
+            uiState.isRefreshing ||
+            uiState.isLoadingMore ||
+            !uiState.hasMore
+        ) return
+
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoadingMore = true, loadMoreError = null)
+            try {
+                val page = repository.fetchPosts(
+                    viewerId = UserSession.currentUser?.id,
+                    page = uiState.nextPage,
+                    size = POST_PAGE_SIZE
+                )
+                if (page != null) {
+                    val mergedPosts = (uiState.postList + page.items).distinctBy { it.id }
+                    uiState = uiState.copy(
+                        postList = mergedPosts,
+                        postOverrides = uiState.postOverrides.filterKeys { id -> mergedPosts.any { it.id == id } },
+                        hasMore = page.hasMore,
+                        nextPage = page.page + 1
+                    )
+                    dataVersion++
+                } else {
+                    uiState = uiState.copy(loadMoreError = "加载更多失败")
+                }
+            } finally {
+                uiState = uiState.copy(isLoadingMore = false)
+            }
+        }
+    }
+
+    private fun replacePosts(posts: List<Post>, hasMore: Boolean) {
+        val refreshedPostIds = posts.map { it.id }.toSet()
+        uiState = uiState.copy(
+            postList = posts,
+            postOverrides = uiState.postOverrides.filterKeys { it !in refreshedPostIds },
+            hasMore = hasMore,
+            nextPage = 1,
+            errorMessage = null,
+            loadMoreError = null
+        )
+        dataVersion++
     }
 
     fun resolvePost(post: Post): Post {
@@ -358,8 +426,16 @@ data class CommunityUiState(
     val postList: List<Post> = emptyList(),
     val postOverrides: Map<Long, Post> = emptyMap(),
     val categoryOptions: List<String> = DefaultPostCategoryOptions,
-    val isRefreshing: Boolean = false
+    val isInitialLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val errorMessage: String? = null,
+    val loadMoreError: String? = null,
+    val hasMore: Boolean = true,
+    val nextPage: Int = 0
 )
+
+private const val POST_PAGE_SIZE = 20
 
 val DefaultPostCategoryOptions = listOf(
     "窗花",

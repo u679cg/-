@@ -12,6 +12,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,8 +48,6 @@ import com.example.kpappercutting.data.draft.DraftRepository
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
-import com.example.kpappercutting.ui.theme.PaperRed
-import com.example.kpappercutting.ui.theme.ProfileDarkBg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -183,7 +182,7 @@ fun ProfileScreen(
         ) {
             Box(modifier = Modifier
                 .fillMaxSize()
-                .background(ProfileDarkBg)
+                .background(ProfileDarkBgColor)
                 .clickable { backgroundLauncher.launch("image/*") }
             ) {
                 if (uiState.backgroundUrl.isNotEmpty()) {
@@ -362,6 +361,7 @@ fun ProfileContentSection(
 ) {
     val uiState = viewModel.uiState
     val tabs = listOf("作品", "我的喜欢")
+    val listState = rememberLazyListState()
     Column(modifier = Modifier.fillMaxSize()) {
         TabRow(
             selectedTabIndex = uiState.selectedTabIndex,
@@ -386,10 +386,66 @@ fun ProfileContentSection(
         Box(modifier = Modifier.fillMaxSize()) {
             val currentList = if (uiState.selectedTabIndex == 0) viewModel.userPosts else viewModel.likedPosts
             val shouldShowDraftBox = uiState.selectedTabIndex == 0 && drafts.isNotEmpty()
-            if (currentList.isEmpty() && !shouldShowDraftBox) {
-                Text("暂无数据", modifier = Modifier.align(Alignment.Center).padding(top = 100.dp), color = Color.Gray)
+            val isInitialLoading = if (uiState.selectedTabIndex == 0) {
+                viewModel.userPostsInitialLoading
+            } else {
+                viewModel.likedPostsInitialLoading
+            }
+            val errorMessage = if (uiState.selectedTabIndex == 0) {
+                viewModel.userPostsError
+            } else {
+                viewModel.likedPostsError
+            }
+            val isLoadingMore = if (uiState.selectedTabIndex == 0) {
+                viewModel.userPostsLoadingMore
+            } else {
+                viewModel.likedPostsLoadingMore
+            }
+            val loadMoreError = if (uiState.selectedTabIndex == 0) {
+                viewModel.userPostsLoadMoreError
+            } else {
+                viewModel.likedPostsLoadMoreError
+            }
+            val hasMore = if (uiState.selectedTabIndex == 0) {
+                viewModel.userPostsHasMore
+            } else {
+                viewModel.likedPostsHasMore
+            }
+            val shouldLoadMore by remember(listState, currentList.size, uiState.selectedTabIndex) {
+                derivedStateOf {
+                    val layoutInfo = listState.layoutInfo
+                    val totalItems = layoutInfo.totalItemsCount
+                    val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                    currentList.isNotEmpty() && totalItems > 0 && lastVisibleIndex >= totalItems - 3
+                }
+            }
+
+            LaunchedEffect(shouldLoadMore, hasMore, isLoadingMore, loadMoreError, currentList.size, uiState.selectedTabIndex) {
+                if (shouldLoadMore && hasMore && !isLoadingMore && loadMoreError == null) {
+                    viewModel.loadMoreCurrentTab()
+                }
+            }
+
+            if (isInitialLoading && currentList.isEmpty() && !shouldShowDraftBox) {
+                CircularProgressIndicator(
+                    color = ProfilePaperRed,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else if (errorMessage != null && currentList.isEmpty() && !shouldShowDraftBox) {
+                ProfileListMessage(
+                    text = errorMessage,
+                    buttonText = "重试",
+                    onClick = viewModel::retryCurrentTab,
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else if (currentList.isEmpty() && !shouldShowDraftBox) {
+                ProfileListMessage(
+                    text = "暂无数据",
+                    modifier = Modifier.align(Alignment.Center)
+                )
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     // 底部内边距留出底部导航栏的空间
                     contentPadding = PaddingValues(bottom = 100.dp, start = 16.dp, end = 16.dp, top = 16.dp),
@@ -412,8 +468,63 @@ fun ProfileContentSection(
                             onLikeClick = { onToggleLike(resolvedPost) }
                         )
                     }
+                    item(key = "load_more") {
+                        ProfileLoadMoreFooter(
+                            isLoadingMore = isLoadingMore,
+                            loadMoreError = loadMoreError,
+                            hasMore = hasMore,
+                            onRetry = viewModel::loadMoreCurrentTab
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProfileListMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    buttonText: String? = null,
+    onClick: () -> Unit = {}
+) {
+    Column(
+        modifier = modifier.padding(top = 100.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(text = text, color = Color.Gray)
+        if (buttonText != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = ProfilePaperRed)
+            ) {
+                Text(text = buttonText, color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileLoadMoreFooter(
+    isLoadingMore: Boolean,
+    loadMoreError: String?,
+    hasMore: Boolean,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoadingMore -> CircularProgressIndicator(color = ProfilePaperRed, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            loadMoreError != null -> TextButton(onClick = onRetry) {
+                Text(text = "$loadMoreError，点击重试", color = ProfilePaperRed)
+            }
+            !hasMore -> Text(text = "没有更多了", color = Color.Gray, fontSize = 12.sp)
         }
     }
 }
@@ -469,7 +580,7 @@ private fun DraftBoxEntryCard(
             }
             Text(
                 text = "进入",
-                color = PaperRed,
+                color = ProfilePaperRed,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -494,6 +605,9 @@ private fun DraftEntity.toDraftImageModel(context: android.content.Context): Ima
         .diskCacheKey(cacheKey)
         .build()
 }
+
+private val ProfilePaperRed = Color(0xFFAE2524)
+private val ProfileDarkBgColor = Color(0xFF5D4E44)
 
 @Composable
 fun StatItem(count: String, label: String, onClick: (() -> Unit)? = null) {

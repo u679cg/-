@@ -25,6 +25,7 @@ import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.model.OfficialInfoItem
 import com.example.kpappercutting.data.model.InteractionNotification
 import com.example.kpappercutting.data.model.Post
+import com.example.kpappercutting.data.model.PostPageResponse
 import com.example.kpappercutting.data.model.RemoteCustomPatternDto
 import com.example.kpappercutting.data.model.UserProfile
 import okhttp3.MultipartBody
@@ -106,20 +107,28 @@ interface ApiService {
     suspend fun reportPost(@Body request: CreatePostReportRequest): Response<Map<String, Any>>
 
     @GET("api/posts/all")
-    suspend fun getAllPosts(@Query("viewerId") viewerId: Long?): Response<List<Post>>
+    suspend fun getAllPosts(
+        @Query("viewerId") viewerId: Long?,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): Response<PostPageResponse>
 
     @GET("api/posts/search")
     suspend fun searchPosts(
         @Query("keyword") keyword: String,
-        @Query("viewerId") viewerId: Long?
-    ): Response<List<Post>>
+        @Query("viewerId") viewerId: Long?,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): Response<PostPageResponse>
 
     // 【新增】获取个人作品
     @GET("api/posts/user/{userId}")
     suspend fun getUserPosts(
         @Path("userId") userId: Long,
-        @Query("viewerId") viewerId: Long?
-    ): Response<List<Post>>
+        @Query("viewerId") viewerId: Long?,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): Response<PostPageResponse>
 
     @POST("api/posts/like")
     suspend fun toggleLike(@Body body: Map<String, Long>): Response<Map<String, Any>>
@@ -127,8 +136,10 @@ interface ApiService {
     @GET("api/posts/liked/{userId}")
     suspend fun getLikedPosts(
         @Path("userId") userId: Long,
-        @Query("viewerId") viewerId: Long?
-    ): Response<List<Post>>
+        @Query("viewerId") viewerId: Long?,
+        @Query("page") page: Int,
+        @Query("size") size: Int
+    ): Response<PostPageResponse>
 
     @GET("api/challenges/current")
     suspend fun getCurrentChallenge(@Query("userId") userId: Long?): Response<CurrentChallengeResponse>

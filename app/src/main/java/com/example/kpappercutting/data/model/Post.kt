@@ -37,3 +37,12 @@ data class Post(
             return paths.mapNotNull { ApiService.getFullImageUrl(it) }
         }
 }
+
+data class PostPageResponse(
+    val items: List<Post> = emptyList(),
+    val page: Int = 0,
+    val size: Int = 20,
+    val totalElements: Long = 0,
+    val totalPages: Int = 0,
+    val hasMore: Boolean = false
+)

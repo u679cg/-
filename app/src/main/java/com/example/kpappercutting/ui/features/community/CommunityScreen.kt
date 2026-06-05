@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +38,6 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
-import com.example.kpappercutting.ui.ambientShadow
-import com.example.kpappercutting.ui.theme.PaperRed
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -95,7 +94,14 @@ fun CommunityScreen(
                             onNavigateToDetail = onNavigateToDetail,
                             onOpenDraftPost = onOpenDraftPost,
                             onAuthorClick = onAuthorClick,
-                            scrollState = viewModel.listState // 传递状态，滚动状态保留
+                            scrollState = viewModel.listState, // 传递状态，滚动状态保留
+                            isInitialLoading = uiState.isInitialLoading,
+                            errorMessage = uiState.errorMessage,
+                            isLoadingMore = uiState.isLoadingMore,
+                            loadMoreError = uiState.loadMoreError,
+                            hasMore = uiState.hasMore,
+                            onRetry = viewModel::loadInitialPosts,
+                            onLoadMore = viewModel::loadMorePosts
                         )
                     }
                     1 -> MarketPlaceholder()
@@ -122,15 +128,58 @@ fun TrendsList(
     onNavigateToDetail: (Post) -> Unit, // 【新增参数】
     onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit,
-    scrollState: LazyListState // 【新增参数】滚动状态保留
+    scrollState: LazyListState, // 【新增参数】滚动状态保留
+    isInitialLoading: Boolean = false,
+    errorMessage: String? = null,
+    isLoadingMore: Boolean = false,
+    loadMoreError: String? = null,
+    hasMore: Boolean = false,
+    onRetry: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
+    val shouldLoadMore by remember(scrollState, posts.size) {
+        derivedStateOf {
+            val layoutInfo = scrollState.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            posts.isNotEmpty() && totalItems > 0 && lastVisibleIndex >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore, hasMore, isLoadingMore, loadMoreError, posts.size) {
+        if (shouldLoadMore && hasMore && !isLoadingMore && loadMoreError == null) {
+            onLoadMore()
+        }
+    }
+
+    when {
+        isInitialLoading && posts.isEmpty() -> {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CommunityPaperRed)
+            }
+            return
+        }
+        errorMessage != null && posts.isEmpty() -> {
+            PostListMessage(
+                text = errorMessage,
+                buttonText = "重试",
+                onClick = onRetry
+            )
+            return
+        }
+        posts.isEmpty() -> {
+            PostListMessage(text = "暂无动态")
+            return
+        }
+    }
+
     LazyColumn(
         state = scrollState,// 【关键修复】：指定 state 为我们传入的持久化状态，滚动状态保留
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(posts) { post ->
+        items(posts, key = { it.id }) { post ->
             // 【修改点】：为卡片绑定点击跳转逻辑，传递 Modifier.clickable,
             PostItemCard(
                 post = post,
@@ -140,7 +189,60 @@ fun TrendsList(
                 onLikeClick = { viewModel.toggleLike(post) }
             )
         }
+        item(key = "load_more") {
+            LoadMoreFooter(
+                isLoadingMore = isLoadingMore,
+                loadMoreError = loadMoreError,
+                hasMore = hasMore,
+                onRetry = onLoadMore
+            )
+        }
         item { Spacer(modifier = Modifier.height(100.dp)) }
+    }
+}
+
+@Composable
+private fun PostListMessage(
+    text: String,
+    buttonText: String? = null,
+    onClick: () -> Unit = {}
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = text, color = Color(0xFF8A7A68), fontSize = 15.sp)
+            if (buttonText != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = CommunityPaperRed)
+                ) {
+                    Text(text = buttonText, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadMoreFooter(
+    isLoadingMore: Boolean,
+    loadMoreError: String?,
+    hasMore: Boolean,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoadingMore -> CircularProgressIndicator(color = CommunityPaperRed, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            loadMoreError != null -> TextButton(onClick = onRetry) {
+                Text(text = "$loadMoreError，点击重试", color = CommunityPaperRed)
+            }
+            !hasMore -> Text(text = "没有更多了", color = Color(0xFFB7A99A), fontSize = 12.sp)
+        }
     }
 }
 
@@ -158,7 +260,7 @@ fun PostItemCard(
 ) {
     Card(
         // 【修改点】：将外层 modifier 融入到 Card 的 modifier 链中
-        modifier = modifier.fillMaxWidth().ambientShadow(elevation = 1.dp, shape = RoundedCornerShape(8.dp)),
+        modifier = modifier.fillMaxWidth().shadow(elevation = 1.dp, shape = RoundedCornerShape(8.dp)),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -309,11 +411,11 @@ private fun DraftPostTag(onClick: (() -> Unit)?) {
         ),
         shape = RoundedCornerShape(2.dp),
         color = Color.Transparent,
-        border = BorderStroke(0.5.dp, PaperRed)
+        border = BorderStroke(0.5.dp, CommunityPaperRed)
     ) {
         Text(
             text = "草稿",
-            color = PaperRed,
+            color = CommunityPaperRed,
             fontSize = 10.sp,
             fontWeight = FontWeight.Normal,
             lineHeight = 10.sp,
@@ -453,5 +555,7 @@ fun MarketPlaceholder() {
         Text(text = "云市板块开发中...", color = Color.Gray)
     }
 }
+
+private val CommunityPaperRed = Color(0xFFAE2524)
 
 

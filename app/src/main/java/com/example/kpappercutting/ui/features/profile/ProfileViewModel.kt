@@ -21,6 +21,30 @@ class ProfileViewModel : ViewModel() {
     var likedPosts by mutableStateOf<List<Post>>(emptyList())
         private set
 
+    var userPostsInitialLoading by mutableStateOf(false)
+        private set
+    var likedPostsInitialLoading by mutableStateOf(false)
+        private set
+    var userPostsLoadingMore by mutableStateOf(false)
+        private set
+    var likedPostsLoadingMore by mutableStateOf(false)
+        private set
+    var userPostsError by mutableStateOf<String?>(null)
+        private set
+    var likedPostsError by mutableStateOf<String?>(null)
+        private set
+    var userPostsLoadMoreError by mutableStateOf<String?>(null)
+        private set
+    var likedPostsLoadMoreError by mutableStateOf<String?>(null)
+        private set
+    var userPostsHasMore by mutableStateOf(true)
+        private set
+    var likedPostsHasMore by mutableStateOf(true)
+        private set
+
+    private var userPostsNextPage = 0
+    private var likedPostsNextPage = 0
+
     // 3. 当前选中的 Tab 索引 (0: 作品, 1: 我的喜欢)
     var selectedTabIndex by mutableStateOf(0)
         private set
@@ -110,13 +134,29 @@ class ProfileViewModel : ViewModel() {
     fun loadUserWorks() {
         val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
+            userPostsInitialLoading = userPosts.isEmpty()
+            userPostsError = null
+            userPostsLoadMoreError = null
             try {
-                val response = apiService.getUserPosts(userId, userId)
+                val response = apiService.getUserPosts(userId, userId, page = 0, size = POST_PAGE_SIZE)
                 if (response.isSuccessful) {
-                    userPosts = response.body() ?: emptyList()
+                    response.body()?.let { page ->
+                        userPosts = page.items
+                        userPostsHasMore = page.hasMore
+                        userPostsNextPage = page.page + 1
+                    } ?: run {
+                        userPosts = emptyList()
+                        userPostsHasMore = false
+                        userPostsNextPage = 0
+                    }
+                } else {
+                    userPostsError = "作品加载失败: ${response.code()}"
                 }
             } catch (e: Exception) {
+                userPostsError = "作品加载失败，请检查网络后重试"
                 e.printStackTrace()
+            } finally {
+                userPostsInitialLoading = false
             }
         }
     }
@@ -127,14 +167,100 @@ class ProfileViewModel : ViewModel() {
     fun loadLikedPosts() {
         val userId = UserSession.currentUser?.id ?: return
         viewModelScope.launch {
+            likedPostsInitialLoading = likedPosts.isEmpty()
+            likedPostsError = null
+            likedPostsLoadMoreError = null
             try {
-                val response = apiService.getLikedPosts(userId, userId)
+                val response = apiService.getLikedPosts(userId, userId, page = 0, size = POST_PAGE_SIZE)
                 if (response.isSuccessful) {
-                    likedPosts = response.body() ?: emptyList()
+                    response.body()?.let { page ->
+                        likedPosts = page.items
+                        likedPostsHasMore = page.hasMore
+                        likedPostsNextPage = page.page + 1
+                    } ?: run {
+                        likedPosts = emptyList()
+                        likedPostsHasMore = false
+                        likedPostsNextPage = 0
+                    }
+                } else {
+                    likedPostsError = "喜欢列表加载失败: ${response.code()}"
                 }
             } catch (e: Exception) {
+                likedPostsError = "喜欢列表加载失败，请检查网络后重试"
                 e.printStackTrace()
+            } finally {
+                likedPostsInitialLoading = false
+            }
+        }
+    }
+
+    fun loadMoreCurrentTab() {
+        if (selectedTabIndex == 0) {
+            loadMoreUserWorks()
+        } else {
+            loadMoreLikedPosts()
+        }
+    }
+
+    fun retryCurrentTab() {
+        if (selectedTabIndex == 0) {
+            loadUserWorks()
+        } else {
+            loadLikedPosts()
+        }
+    }
+
+    private fun loadMoreUserWorks() {
+        val userId = UserSession.currentUser?.id ?: return
+        if (userPostsLoadingMore || !userPostsHasMore) return
+        viewModelScope.launch {
+            userPostsLoadingMore = true
+            userPostsLoadMoreError = null
+            try {
+                val response = apiService.getUserPosts(userId, userId, page = userPostsNextPage, size = POST_PAGE_SIZE)
+                if (response.isSuccessful) {
+                    response.body()?.let { page ->
+                        userPosts = (userPosts + page.items).distinctBy { it.id }
+                        userPostsHasMore = page.hasMore
+                        userPostsNextPage = page.page + 1
+                    }
+                } else {
+                    userPostsLoadMoreError = "加载更多失败"
+                }
+            } catch (e: Exception) {
+                userPostsLoadMoreError = "加载更多失败"
+                e.printStackTrace()
+            } finally {
+                userPostsLoadingMore = false
+            }
+        }
+    }
+
+    private fun loadMoreLikedPosts() {
+        val userId = UserSession.currentUser?.id ?: return
+        if (likedPostsLoadingMore || !likedPostsHasMore) return
+        viewModelScope.launch {
+            likedPostsLoadingMore = true
+            likedPostsLoadMoreError = null
+            try {
+                val response = apiService.getLikedPosts(userId, userId, page = likedPostsNextPage, size = POST_PAGE_SIZE)
+                if (response.isSuccessful) {
+                    response.body()?.let { page ->
+                        likedPosts = (likedPosts + page.items).distinctBy { it.id }
+                        likedPostsHasMore = page.hasMore
+                        likedPostsNextPage = page.page + 1
+                    }
+                } else {
+                    likedPostsLoadMoreError = "加载更多失败"
+                }
+            } catch (e: Exception) {
+                likedPostsLoadMoreError = "加载更多失败"
+                e.printStackTrace()
+            } finally {
+                likedPostsLoadingMore = false
             }
         }
     }
 }
+
+private const val POST_PAGE_SIZE = 20

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,8 +31,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,8 +60,6 @@ import com.example.kpappercutting.data.model.Post
 import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.ui.features.community.PostItemCard
-import com.example.kpappercutting.ui.theme.ProfileDarkBg
-import com.example.kpappercutting.ui.theme.KPappercuttingTheme
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -81,6 +82,11 @@ fun UserProfileScreen(
     var displayUser by remember(user.id) { mutableStateOf(user) }
     var posts by remember(user.id) { mutableStateOf<List<Post>>(emptyList()) }
     var isLoading by remember(user.id) { mutableStateOf(true) }
+    var errorMessage by remember(user.id) { mutableStateOf<String?>(null) }
+    var isLoadingMore by remember(user.id) { mutableStateOf(false) }
+    var loadMoreError by remember(user.id) { mutableStateOf<String?>(null) }
+    var hasMore by remember(user.id) { mutableStateOf(true) }
+    var nextPage by remember(user.id) { mutableStateOf(0) }
     var isFollowUpdating by remember(user.id) { mutableStateOf(false) }
     val resolvedPosts = remember(posts, postRefreshKey) {
         posts.map(resolvePost).filterPublished()
@@ -88,6 +94,8 @@ fun UserProfileScreen(
 
     LaunchedEffect(user.id, currentUserId, postRefreshKey) {
         isLoading = true
+        errorMessage = null
+        loadMoreError = null
         displayUser = user
         try {
             val userResponse = apiService.getUserProfile(user.id, currentUserId)
@@ -95,14 +103,55 @@ fun UserProfileScreen(
                 userResponse.body()?.let { displayUser = it }
             }
 
-            val response = apiService.getUserPosts(user.id, currentUserId)
+            val response = apiService.getUserPosts(user.id, currentUserId, page = 0, size = USER_PROFILE_POST_PAGE_SIZE)
             if (response.isSuccessful) {
-                posts = response.body()?.filterPublished()?.map(resolvePost) ?: emptyList()
+                response.body()?.let { page ->
+                    posts = page.items.filterPublished().map(resolvePost)
+                    hasMore = page.hasMore
+                    nextPage = page.page + 1
+                } ?: run {
+                    posts = emptyList()
+                    hasMore = false
+                    nextPage = 0
+                }
+            } else {
+                errorMessage = "作品加载失败: ${response.code()}"
             }
         } catch (e: Exception) {
+            errorMessage = "作品加载失败，请检查网络后重试"
             e.printStackTrace()
         } finally {
             isLoading = false
+        }
+    }
+
+    fun loadMorePosts() {
+        if (isLoadingMore || !hasMore) return
+        scope.launch {
+            isLoadingMore = true
+            loadMoreError = null
+            try {
+                val response = apiService.getUserPosts(
+                    userId = user.id,
+                    viewerId = currentUserId,
+                    page = nextPage,
+                    size = USER_PROFILE_POST_PAGE_SIZE
+                )
+                if (response.isSuccessful) {
+                    response.body()?.let { page ->
+                        posts = (posts + page.items.filterPublished().map(resolvePost)).distinctBy { it.id }
+                        hasMore = page.hasMore
+                        nextPage = page.page + 1
+                    }
+                } else {
+                    loadMoreError = "加载更多失败"
+                }
+            } catch (e: Exception) {
+                loadMoreError = "加载更多失败"
+                e.printStackTrace()
+            } finally {
+                isLoadingMore = false
+            }
         }
     }
 
@@ -110,6 +159,34 @@ fun UserProfileScreen(
         displayUser = displayUser,
         posts = resolvedPosts,
         isLoading = isLoading,
+        errorMessage = errorMessage,
+        isLoadingMore = isLoadingMore,
+        loadMoreError = loadMoreError,
+        hasMore = hasMore,
+        onRetry = {
+            isLoading = true
+            errorMessage = null
+            scope.launch {
+                try {
+                    val response = apiService.getUserPosts(user.id, currentUserId, page = 0, size = USER_PROFILE_POST_PAGE_SIZE)
+                    if (response.isSuccessful) {
+                        response.body()?.let { page ->
+                            posts = page.items.filterPublished().map(resolvePost)
+                            hasMore = page.hasMore
+                            nextPage = page.page + 1
+                        }
+                    } else {
+                        errorMessage = "作品加载失败: ${response.code()}"
+                    }
+                } catch (e: Exception) {
+                    errorMessage = "作品加载失败，请检查网络后重试"
+                    e.printStackTrace()
+                } finally {
+                    isLoading = false
+                }
+            }
+        },
+        onLoadMore = ::loadMorePosts,
         onBack = onBack,
         onNavigateToDetail = onNavigateToDetail,
         onAuthorClick = onAuthorClick,
@@ -159,6 +236,12 @@ private fun UserProfileContent(
     displayUser: UserProfile,
     posts: List<Post>,
     isLoading: Boolean,
+    errorMessage: String?,
+    isLoadingMore: Boolean,
+    loadMoreError: String?,
+    hasMore: Boolean,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
     onBack: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
     onAuthorClick: (UserProfile) -> Unit,
@@ -168,7 +251,24 @@ private fun UserProfileContent(
     isFollowUpdating: Boolean,
     onToggleFollow: () -> Unit
 ) {
+    val listState = rememberLazyListState()
+    val shouldLoadMore by remember(listState, posts.size) {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val totalItems = layoutInfo.totalItemsCount
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            posts.isNotEmpty() && totalItems > 0 && lastVisibleIndex >= totalItems - 3
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore, hasMore, isLoadingMore, loadMoreError, posts.size) {
+        if (shouldLoadMore && hasMore && !isLoadingMore && loadMoreError == null) {
+            onLoadMore()
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFFDF8F2)),
@@ -207,19 +307,20 @@ private fun UserProfileContent(
                     CircularProgressIndicator(color = Color(0xFFB02621))
                 }
             }
+        } else if (errorMessage != null && posts.isEmpty()) {
+            item {
+                UserProfileListMessage(
+                    text = errorMessage,
+                    buttonText = "重试",
+                    onClick = onRetry
+                )
+            }
         } else if (posts.isEmpty()) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("暂无作品", color = Color.Gray)
-                }
+                UserProfileListMessage(text = "暂无作品")
             }
         } else {
-            items(posts) { post ->
+            items(posts, key = { it.id }) { post ->
                 PostItemCard(
                     post = post,
                     modifier = Modifier
@@ -229,6 +330,64 @@ private fun UserProfileContent(
                     onLikeClick = { onToggleLike(post) }
                 )
             }
+            item(key = "load_more") {
+                UserProfileLoadMoreFooter(
+                    isLoadingMore = isLoadingMore,
+                    loadMoreError = loadMoreError,
+                    hasMore = hasMore,
+                    onRetry = onLoadMore
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserProfileListMessage(
+    text: String,
+    buttonText: String? = null,
+    onClick: () -> Unit = {}
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text, color = Color.Gray)
+            if (buttonText != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB02621))
+                ) {
+                    Text(text = buttonText, color = Color.White)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UserProfileLoadMoreFooter(
+    isLoadingMore: Boolean,
+    loadMoreError: String?,
+    hasMore: Boolean,
+    onRetry: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            isLoadingMore -> CircularProgressIndicator(color = Color(0xFFB02621), modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+            loadMoreError != null -> TextButton(onClick = onRetry) {
+                Text(text = "$loadMoreError，点击重试", color = Color(0xFFB02621))
+            }
+            !hasMore -> Text(text = "没有更多了", color = Color.Gray, fontSize = 12.sp)
         }
     }
 }
@@ -258,7 +417,7 @@ private fun UserProfileHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(headerImageHeight)
-                .background(ProfileDarkBg)
+                .background(UserProfileDarkBg)
         ) {
             AsyncImage(
                 model = user.fullBackgroundUrl,
@@ -470,11 +629,17 @@ private fun UserProfileScreenPreview() {
         )
     )
 
-    KPappercuttingTheme {
+    MaterialTheme {
         UserProfileContent(
             displayUser = previewUser,
             posts = previewPosts,
             isLoading = false,
+            errorMessage = null,
+            isLoadingMore = false,
+            loadMoreError = null,
+            hasMore = false,
+            onRetry = {},
+            onLoadMore = {},
             onBack = {},
             onNavigateToDetail = {},
             onAuthorClick = {},
@@ -486,3 +651,6 @@ private fun UserProfileScreenPreview() {
         )
     }
 }
+
+private const val USER_PROFILE_POST_PAGE_SIZE = 20
+private val UserProfileDarkBg = Color(0xFF5D4E44)
