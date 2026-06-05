@@ -16,6 +16,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.CreateCommentRequest
+import com.example.kpappercutting.data.model.CreateCommentReportRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.Post
@@ -278,17 +279,42 @@ class CommunityViewModel : ViewModel() {
     var currentComments = mutableStateListOf<Comment>()
         private set
 
+    var loadedCommentsPostId by mutableStateOf<Long?>(null)
+        private set
+
+    var replyTarget by mutableStateOf<CommentReplyTarget?>(null)
+        private set
+
     fun loadComments(postId: Long) {
         viewModelScope.launch {
-            val res = apiService.getComments(postId)
+            val res = apiService.getComments(postId, UserSession.currentUser?.id)
             if (res.isSuccessful) {
                 currentComments.clear()
                 res.body()?.let { currentComments.addAll(it) }
+                loadedCommentsPostId = postId
             }
         }
     }
 
-    fun addComment(postId: Long, content: String, onSuccess: () -> Unit) {
+    fun startReply(comment: Comment) {
+        replyTarget = CommentReplyTarget(
+            commentId = comment.id,
+            parentCommentId = comment.parentId ?: comment.id,
+            nickname = comment.author.nickname
+        )
+    }
+
+    fun clearReplyTarget() {
+        replyTarget = null
+    }
+
+    fun addComment(
+        postId: Long,
+        content: String,
+        parentCommentId: Long? = null,
+        replyToCommentId: Long? = null,
+        onSuccess: () -> Unit
+    ) {
         val userId = UserSession.currentUser?.id ?: run {
             Log.e("Comment", "用户未登录")
             return
@@ -296,25 +322,60 @@ class CommunityViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                // --- 修改这里：不再使用 mapOf，改用 CreateCommentRequest ---
                 val request = CreateCommentRequest(
                     postId = postId,
                     userId = userId,
-                    content = content
+                    content = content,
+                    parentCommentId = parentCommentId,
+                    replyToCommentId = replyToCommentId
                 )
 
                 val res = apiService.createComment(request)
-                // -----------------------------------------------------
 
                 if (res.isSuccessful) {
                     loadComments(postId)
                     refreshPosts() // 刷新动态列表以更新评论数
+                    clearReplyTarget()
                     onSuccess()
                 } else {
                     Log.e("CommentError", "服务器返回错误: ${res.code()}")
                 }
             } catch (e: Exception) {
                 Log.e("CommentError", "请求异常: ${e.message}")
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun toggleCommentLike(comment: Comment) {
+        val index = currentComments.indexOfFirst { it.id == comment.id }
+        if (index == -1) return
+        val previous = currentComments[index]
+        currentComments[index] = previous.copy(
+            isLiked = !previous.isLiked,
+            likeCount = if (previous.isLiked) {
+                (previous.likeCount - 1).coerceAtLeast(0)
+            } else {
+                previous.likeCount + 1
+            }
+        )
+        viewModelScope.launch {
+            try {
+                val res = apiService.toggleCommentLike(comment.id)
+                if (res.isSuccessful) {
+                    val isNowLiked = res.body()?.get("status") == "liked"
+                    val newCount = (res.body()?.get("count") as? Number)?.toInt() ?: currentComments[index].likeCount
+                    currentComments[index] = currentComments[index].copy(
+                        isLiked = isNowLiked,
+                        likeCount = newCount
+                    )
+                } else {
+                    currentComments[index] = previous
+                }
+            } catch (e: Exception) {
+                currentComments.indexOfFirst { it.id == comment.id }
+                    .takeIf { it >= 0 }
+                    ?.let { currentComments[it] = previous }
                 e.printStackTrace()
             }
         }
@@ -352,6 +413,39 @@ class CommunityViewModel : ViewModel() {
                     description = description
                 )
                 val res = apiService.reportPost(request)
+                if (res.isSuccessful) {
+                    onSuccess()
+                } else {
+                    onError("举报提交失败: ${res.code()}")
+                }
+            } catch (e: Exception) {
+                onError("连接服务器失败，请稍后再试")
+                e.printStackTrace()
+            }
+        }
+    }
+
+    fun reportComment(
+        commentId: Long,
+        reason: String,
+        description: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        if (UserSession.currentUser?.id == null) {
+            onError("请先登录后再举报")
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val res = apiService.reportComment(
+                    CreateCommentReportRequest(
+                        commentId = commentId,
+                        reason = reason,
+                        description = description
+                    )
+                )
                 if (res.isSuccessful) {
                     onSuccess()
                 } else {
@@ -433,6 +527,12 @@ data class CommunityUiState(
     val loadMoreError: String? = null,
     val hasMore: Boolean = true,
     val nextPage: Int = 0
+)
+
+data class CommentReplyTarget(
+    val commentId: Long,
+    val parentCommentId: Long,
+    val nickname: String
 )
 
 private const val POST_PAGE_SIZE = 20

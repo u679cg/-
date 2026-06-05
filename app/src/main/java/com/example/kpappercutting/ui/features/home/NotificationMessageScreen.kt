@@ -2,9 +2,12 @@ package com.example.kpappercutting.ui.features.home
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -35,12 +38,17 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun NotificationMessageScreen(
     onBack: () -> Unit,
-    onReadStateChanged: () -> Unit = {}
+    onReadStateChanged: () -> Unit = {},
+    onNotificationClick: (InteractionNotification) -> Unit = {}
 ) {
     val context = LocalContext.current
     val apiService = remember { ApiService.create() }
     var messages by remember { mutableStateOf<List<InteractionNotification>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var selectedFilter by remember { mutableStateOf(NotificationFilter.All) }
+    val visibleMessages = messages.filter { message ->
+        selectedFilter.matches(message.type)
+    }
 
     LaunchedEffect(UserSession.currentUser?.id) {
         val userId = UserSession.currentUser?.id ?: return@LaunchedEffect
@@ -97,6 +105,30 @@ fun NotificationMessageScreen(
             )
         }
 
+        if (!isLoading && messages.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NotificationFilter.entries.forEach { filter ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(filter.label, fontSize = 12.sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PaperRed.copy(alpha = 0.12f),
+                            selectedLabelColor = PaperRed,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF6E5C50)
+                        )
+                    )
+                }
+            }
+        }
+
         when {
             isLoading -> {
                 Box(
@@ -116,13 +148,25 @@ fun NotificationMessageScreen(
                 }
             }
 
+            visibleMessages.isEmpty() -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("当前分类暂无消息", color = Color(0xFF8A7A68), fontSize = 15.sp)
+                }
+            }
+
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    items(messages, key = { it.id }) { message ->
-                        NotificationMessageItem(message = message)
+                    items(visibleMessages, key = { it.id }) { message ->
+                        NotificationMessageItem(
+                            message = message,
+                            onClick = { onNotificationClick(message) }
+                        )
                     }
                 }
             }
@@ -131,11 +175,15 @@ fun NotificationMessageScreen(
 }
 
 @Composable
-private fun NotificationMessageItem(message: InteractionNotification) {
+private fun NotificationMessageItem(
+    message: InteractionNotification,
+    onClick: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
+            .clickable(enabled = message.postId != null, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -184,10 +232,29 @@ private fun NotificationMessageItem(message: InteractionNotification) {
 
 private fun messageText(message: InteractionNotification): String {
     val date = formatMessageDate(message.createTime)
-    return if (message.type == "COMMENT") {
-        "评论了你：${message.commentContent.orEmpty()} $date"
-    } else {
-        "赞了你的作品 $date"
+    return when (message.type) {
+        "COMMENT" -> "评论了你的作品：${message.commentContent.orEmpty()} $date"
+        "COMMENT_REPLY" -> "回复了你：${message.commentContent.orEmpty()} $date"
+        "COMMENT_LIKE" -> "赞了你的评论 $date"
+        else -> "赞了你的作品 $date"
+    }
+}
+
+private enum class NotificationFilter(val label: String) {
+    All("全部"),
+    PostLike("作品赞"),
+    Comment("评论"),
+    Reply("回复"),
+    CommentLike("评论赞");
+
+    fun matches(type: String): Boolean {
+        return when (this) {
+            All -> true
+            PostLike -> type == "LIKE"
+            Comment -> type == "COMMENT"
+            Reply -> type == "COMMENT_REPLY"
+            CommentLike -> type == "COMMENT_LIKE"
+        }
     }
 }
 

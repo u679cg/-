@@ -8,6 +8,7 @@ import com.example.kpappercutting.data.model.AiImageGenerationResponse
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.AuthResponse
 import com.example.kpappercutting.data.model.CreateCommentRequest
+import com.example.kpappercutting.data.model.CreateCommentReportRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.CurrentChallengeResponse
@@ -81,7 +82,10 @@ interface ApiService {
 
     // 评论相关接口定义
     @GET("api/comments/post/{postId}")
-    suspend fun getComments(@Path("postId") postId: Long): Response<List<Comment>>
+    suspend fun getComments(
+        @Path("postId") postId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<List<Comment>>
 
 //    @POST("api/comments/create")
 //    suspend fun createComment(@Body body: Map<String, Any>): Response<Comment>
@@ -89,6 +93,9 @@ interface ApiService {
     // createComment 方法
     @POST("api/comments/create")
     suspend fun createComment(@Body request: CreateCommentRequest): Response<Any>
+
+    @POST("api/comments/{commentId}/like")
+    suspend fun toggleCommentLike(@Path("commentId") commentId: Long): Response<Map<String, Any>>
 
     @DELETE("api/comments/{commentId}")
     suspend fun deleteComment(@Path("commentId") commentId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
@@ -106,8 +113,17 @@ interface ApiService {
     @DELETE("api/posts/{postId}")
     suspend fun deletePost(@Path("postId") postId: Long, @Query("userId") userId: Long): Response<Map<String, Any>>
 
+    @GET("api/posts/{postId}")
+    suspend fun getPostDetail(
+        @Path("postId") postId: Long,
+        @Query("viewerId") viewerId: Long?
+    ): Response<Post>
+
     @POST("api/reports/posts")
     suspend fun reportPost(@Body request: CreatePostReportRequest): Response<Map<String, Any>>
+
+    @POST("api/reports/comments")
+    suspend fun reportComment(@Body request: CreateCommentReportRequest): Response<Map<String, Any>>
 
     @GET("api/posts/all")
     suspend fun getAllPosts(

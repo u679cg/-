@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,7 @@ import com.example.kpappercutting.data.model.UserProfile
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.R
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,12 +67,20 @@ fun PostDetailScreen(
     viewModel: CommunityViewModel,
     onBack: () -> Unit,
     onOpenDraftPost: (Post) -> Unit = {},
+    targetCommentId: Long? = null,
     onAuthorClick: (UserProfile) -> Unit
 ) {
     // 实时获取最新状态
     val postFromState = viewModel.resolvePost(post)
     var commentText by remember { mutableStateOf("") }
     val comments = viewModel.currentComments
+    val topLevelComments = comments.filter { it.parentId == null }
+    val repliesByParentId = comments.filter { it.parentId != null }.groupBy { it.parentId }
+    val displayedComments = topLevelComments.flatMap { comment ->
+        listOf(comment) + repliesByParentId[comment.id].orEmpty()
+    }
+    val listState = rememberLazyListState()
+    val replyTarget = viewModel.replyTarget
     val currentUserId = UserSession.currentUser?.id
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -80,9 +90,26 @@ fun PostDetailScreen(
     var previewImages by remember { mutableStateOf<List<String>?>(null) }
     var previewStartIndex by remember { mutableIntStateOf(0) }
     var showReportSheet by remember { mutableStateOf(false) }
+    var reportCommentTarget by remember { mutableStateOf<Comment?>(null) }
+    var highlightedCommentId by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(post.id) {
+        viewModel.clearReplyTarget()
         viewModel.loadComments(post.id)
+    }
+
+    LaunchedEffect(targetCommentId, displayedComments.size, viewModel.loadedCommentsPostId) {
+        val targetId = targetCommentId ?: return@LaunchedEffect
+        if (viewModel.loadedCommentsPostId != post.id) return@LaunchedEffect
+        val targetIndex = displayedComments.indexOfFirst { it.id == targetId }
+        if (targetIndex >= 0) {
+            listState.animateScrollToItem((targetIndex + 1).coerceAtLeast(0))
+            highlightedCommentId = targetId
+            delay(1600)
+            if (highlightedCommentId == targetId) highlightedCommentId = null
+        } else {
+            Toast.makeText(context, "目标评论已被删除", Toast.LENGTH_SHORT).show()
+        }
     }
 
     // 整个页面的根容器
@@ -179,6 +206,7 @@ fun PostDetailScreen(
         ) { paddingValues ->
             // 列表内容
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
@@ -215,14 +243,23 @@ fun PostDetailScreen(
                         }
                     }
                 } else {
-                    items(comments) { comment ->
+                    items(displayedComments, key = { it.id }) { comment ->
                         CommentItem(
                             comment = comment,
+                            isReply = comment.parentId != null,
+                            isHighlighted = highlightedCommentId == comment.id,
                             isMine = comment.author.id == currentUserId,
+                            onReply = {
+                                viewModel.startReply(comment)
+                                focusRequester.requestFocus()
+                                keyboardController?.show()
+                            },
+                            onLike = { viewModel.toggleCommentLike(comment) },
+                            onReport = { reportCommentTarget = comment },
                             onDelete = { viewModel.deleteComment(comment.id, postFromState.id) }
                         )
                         HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(start = if (comment.parentId == null) 16.dp else 64.dp, end = 16.dp),
                             thickness = 0.5.dp,
                             color = Color(0xFFF0F0F0)
                         )
@@ -291,7 +328,11 @@ fun PostDetailScreen(
                                 contentAlignment = Alignment.CenterStart
                             ) {
                                 if (commentText.isBlank()) {
-                                    Text("发表你的评论...", color = Color.Gray, fontSize = 14.sp)
+                                    Text(
+                                        text = replyTarget?.let { "回复 @${it.nickname}" } ?: "发表你的评论...",
+                                        color = Color.Gray,
+                                        fontSize = 14.sp
+                                    )
                                 }
                                 innerTextField()
                             }
@@ -301,7 +342,13 @@ fun PostDetailScreen(
                     TextButton(
                         onClick = {
                             if (commentText.isNotBlank()) {
-                                viewModel.addComment(postFromState.id, commentText) {
+                                val target = replyTarget
+                                viewModel.addComment(
+                                    postId = postFromState.id,
+                                    content = commentText,
+                                    parentCommentId = target?.parentCommentId,
+                                    replyToCommentId = target?.commentId
+                                ) {
                                     commentText = ""
                                     focusManager.clearFocus()
                                     keyboardController?.hide()
@@ -369,6 +416,27 @@ fun PostDetailScreen(
                         description = description,
                         onSuccess = {
                             showReportSheet = false
+                            Toast.makeText(context, "举报已提交，我们会尽快复审", Toast.LENGTH_SHORT).show()
+                        },
+                        onError = { message ->
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            )
+        }
+
+        reportCommentTarget?.let { comment ->
+            ReportCommentSheet(
+                comment = comment,
+                onDismissRequest = { reportCommentTarget = null },
+                onSubmit = { reason, description ->
+                    viewModel.reportComment(
+                        commentId = comment.id,
+                        reason = reason,
+                        description = description,
+                        onSuccess = {
+                            reportCommentTarget = null
                             Toast.makeText(context, "举报已提交，我们会尽快复审", Toast.LENGTH_SHORT).show()
                         },
                         onError = { message ->
@@ -532,6 +600,135 @@ private fun ReportPostSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ReportCommentSheet(
+    comment: Comment,
+    onDismissRequest: () -> Unit,
+    onSubmit: (reason: String, description: String) -> Unit
+) {
+    val reasons = listOf("垃圾广告", "违法违规", "恶意攻击", "引战刷屏", "不友善内容", "其他")
+    var selectedReason by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        containerColor = Color(0xFFFFFBF7),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp, bottom = 8.dp)
+                    .width(42.dp)
+                    .height(5.dp)
+                    .background(Color(0xFFD7D0C9), CircleShape)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+        ) {
+            Text("举报评论", color = Color(0xFF2A211D), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("请选择最符合的原因，平台会结合评论上下文进行复审。", color = Color(0xFF7D6E66), fontSize = 13.sp)
+            Spacer(modifier = Modifier.height(16.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = BackgroundCream,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, Color(0xFFE8D9CC))
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(comment.author.nickname, color = Color(0xFF5D4E44), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(comment.content, color = Color(0xFF4D4038), fontSize = 13.sp, maxLines = 4)
+                }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Text("举报原因", color = Color(0xFF2A211D), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                reasons.forEach { reason ->
+                    FilterChip(
+                        selected = selectedReason == reason,
+                        onClick = { selectedReason = reason },
+                        label = { Text(reason) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PaperRed.copy(alpha = 0.12f),
+                            selectedLabelColor = PaperRed,
+                            containerColor = Color.White,
+                            labelColor = Color(0xFF5D4E44)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selectedReason == reason,
+                            borderColor = Color(0xFFE8D9CC),
+                            selectedBorderColor = PaperRed
+                        )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it.take(500) },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 4,
+                maxLines = 6,
+                placeholder = { Text("补充说明（选填）", color = Color(0xFF9D9188)) },
+                supportingText = { Text("${description.length}/500") },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PaperRed,
+                    unfocusedBorderColor = Color(0xFFE1D3C6),
+                    focusedTextColor = Color(0xFF2A211D),
+                    unfocusedTextColor = Color(0xFF2A211D),
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White
+                ),
+                shape = RoundedCornerShape(16.dp)
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(
+                    onClick = onDismissRequest,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF5D4E44)),
+                    border = BorderStroke(1.dp, Color(0xFFE1D3C6))
+                ) {
+                    Text("取消")
+                }
+                Button(
+                    onClick = { onSubmit(selectedReason, description) },
+                    enabled = selectedReason.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFFE1D3C6),
+                        disabledContentColor = Color(0xFF9D9188)
+                    )
+                ) {
+                    Text("提交举报")
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
 @Composable
 private fun DetailActionButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -619,13 +816,20 @@ private fun ImagePreviewDialog(
 @Composable
 fun CommentItem(
     comment: Comment,
+    isReply: Boolean,
+    isHighlighted: Boolean,
     isMine: Boolean,
+    onReply: () -> Unit,
+    onLike: () -> Unit,
+    onReport: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val containerColor = if (isHighlighted) Color(0xFFFFF1D6) else Color.Transparent
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .background(containerColor)
+            .padding(start = if (isReply) 64.dp else 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp),
         verticalAlignment = Alignment.Top
     ) {
         AsyncImage(
@@ -668,17 +872,57 @@ fun CommentItem(
                             modifier = Modifier.size(16.dp)
                         )
                     }
+                } else {
+                    IconButton(onClick = onReport, modifier = Modifier.size(24.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Flag,
+                            contentDescription = "举报评论",
+                            tint = Color.LightGray,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
 
             Text(
-                text = comment.content,
+                text = comment.replyToUser?.takeIf { isReply }?.let { "回复 @${it.nickname}：${comment.content}" } ?: comment.content,
                 fontSize = 14.sp,
                 color = Color(0xFF333333),
                 modifier = Modifier.padding(top = 4.dp),
                 lineHeight = 20.sp
             )
 
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onReply,
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                ) {
+                    Text("回复", color = Color(0xFF777777), fontSize = 12.sp)
+                }
+                TextButton(
+                    onClick = onLike,
+                    modifier = Modifier.height(28.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                ) {
+                    Icon(
+                        imageVector = if (comment.isLiked) Icons.Outlined.ThumbUp else Icons.Outlined.ThumbUpOffAlt,
+                        contentDescription = null,
+                        tint = if (comment.isLiked) PaperRed else Color(0xFF777777),
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(3.dp))
+                    Text(
+                        text = comment.likeCount.toString(),
+                        color = if (comment.isLiked) PaperRed else Color(0xFF777777),
+                        fontSize = 12.sp
+                    )
+                }
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ data class InteractionNotification(
     val postId: Long?,
     val postImageUrl: String?,
     val commentId: Long?,
+    val parentCommentId: Long? = null,
     val commentContent: String?,
     val isRead: Boolean,
     val createTime: String

@@ -138,6 +138,7 @@ fun AppSkeleton() {
         var selectedPatternData by remember { mutableStateOf<CulturePattern?>(null) }
         var selectedOfficialInfo by remember { mutableStateOf<OfficialInfoItem?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
+        var selectedTargetCommentId by remember { mutableStateOf<Long?>(null) }
         var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
@@ -256,6 +257,12 @@ fun AppSkeleton() {
             selectedFollowListUser = user
             selectedFollowListTab = tab
             navigateTo(Screen.FollowList)
+        }
+
+        fun navigateToPostDetail(post: Post, targetCommentId: Long? = null) {
+            selectedPost = post
+            selectedTargetCommentId = targetCommentId
+            navigateTo(Screen.PostDetail)
         }
 
         fun openTechniqueVideo(technique: CultureTechnique) {
@@ -392,10 +399,7 @@ fun AppSkeleton() {
                             )
                             Screen.Search -> SearchPostScreen(
                                 onBack = ::navigateBack,
-                                onNavigateToDetail = { post ->
-                                    selectedPost = post
-                                    navigateTo(Screen.PostDetail)
-                                },
+                                onNavigateToDetail = { post -> navigateToPostDetail(post) },
                                 onAuthorClick = ::navigateToUserProfile,
                                 onOpenDraftPost = { post ->
                                     val draftUrl = post.draftUrl
@@ -434,7 +438,7 @@ fun AppSkeleton() {
                                     pendingPublishDraftUri = null
                                     navigateTo(Screen.PublishPost)
                                 },
-                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onNavigateToDetail = { post -> navigateToPostDetail(post) },
                                 onOpenDraftPost = { post ->
                                     val draftUrl = post.draftUrl
                                     if (draftUrl.isNullOrBlank()) {
@@ -481,6 +485,7 @@ fun AppSkeleton() {
                                             navigateTo(Screen.Create)
                                         }
                                     },
+                                    targetCommentId = selectedTargetCommentId,
                                     onAuthorClick = ::navigateToUserProfile
                                 )
                             }
@@ -494,7 +499,7 @@ fun AppSkeleton() {
                                     }
                                 },
                                 onNavigateToDraftBox = { navigateTo(Screen.DraftBox) },
-                                onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                onNavigateToDetail = { post -> navigateToPostDetail(post) },
                                 onToggleLike = { post -> communityViewModel.toggleLike(post) },
                                 refreshKey = communityViewModel.dataVersion + relationRefreshKey
                             )
@@ -515,13 +520,34 @@ fun AppSkeleton() {
                                 onBack = ::navigateBack,
                                 onReadStateChanged = {
                                     hasUnreadNotifications = false
+                                },
+                                onNotificationClick = { message ->
+                                    val postId = message.postId
+                                    if (postId == null) {
+                                        Toast.makeText(context, "这条消息缺少作品信息", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        appScope.launch {
+                                            runCatching {
+                                                apiService.getPostDetail(postId, UserSession.currentUser?.id)
+                                            }.onSuccess { response ->
+                                                val post = response.body()
+                                                if (response.isSuccessful && post != null) {
+                                                    navigateToPostDetail(post, message.commentId ?: message.parentCommentId)
+                                                } else {
+                                                    Toast.makeText(context, "作品已下架或不存在", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }.onFailure {
+                                                Toast.makeText(context, "打开消息失败，请稍后重试", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
                                 }
                             )
                             Screen.UserProfile -> selectedUserProfile?.let { user ->
                                 UserProfileScreen(
                                     user = user,
                                     onBack = ::navigateBack,
-                                    onNavigateToDetail = { post -> selectedPost = post; navigateTo(Screen.PostDetail) },
+                                    onNavigateToDetail = { post -> navigateToPostDetail(post) },
                                     onAuthorClick = ::navigateToUserProfile,
                                     onNavigateToFollowList = ::navigateToFollowList,
                                     onToggleLike = { post -> communityViewModel.toggleLike(post) },
