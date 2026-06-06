@@ -25,10 +25,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.R
@@ -39,6 +43,11 @@ import com.example.kpappercutting.data.model.FortuneCardDto
 import com.example.kpappercutting.ui.theme.PaperRed
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import kotlin.math.roundToInt
+
+private val BASE_CARD_WIDTH: Dp = 180.dp
+private val BASE_CARD_HEIGHT: Dp = 250.dp
+private const val BASE_CARD_ASPECT_RATIO = 180f / 250f
 
 enum class CardState {
     FACE_DOWN,
@@ -62,6 +71,8 @@ fun JieFuScreen(
     val userId = UserSession.currentUser?.id ?: 0L
     var cardState by remember { mutableStateOf(CardState.FACE_DOWN) }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
+    val collectedCardBounds = remember { mutableStateMapOf<Long, FortuneCardBounds>() }
+    var popupCard by remember { mutableStateOf<FortunePopupState?>(null) }
 
     val rotationAnim = remember { Animatable(0f) }
     val coroutineScope = rememberCoroutineScope()
@@ -92,37 +103,38 @@ fun JieFuScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text(
-                            "揭福",
-                            color = PaperRed,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            modifier = Modifier.padding(end = 48.dp)
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painter = painterResource(id = R.drawable.ic_back), contentDescription = "返回", tint = Color.Gray)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
-        },
-        containerColor = Color(0xFFFCF9F2)
-    ) { paddingValues ->
-        // 使用 Column 自顶向下布局，不再使用 weight 居中，确保上方元素不动！
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = paddingValues.calculateTopPadding()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "揭福",
+                                color = PaperRed,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                modifier = Modifier.padding(end = 48.dp)
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(painter = painterResource(id = R.drawable.ic_back), contentDescription = "返回", tint = Color.Gray)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                )
+            },
+            containerColor = Color(0xFFFCF9F2)
+        ) { paddingValues ->
+            // 使用 Column 自顶向下布局，不再使用 weight 居中，确保上方元素不动！
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = paddingValues.calculateTopPadding()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
 
             // 1. 卡牌与顶部标题栏的固定间距（你可以在这里微调上移的高度）
             Spacer(modifier = Modifier.height(20.dp))
@@ -158,8 +170,8 @@ fun JieFuScreen(
                     CardFaceDown(
                         text = when {
                             uiState.isLoading -> "加载今日福运"
-                            todayCard == null -> "暂时没有今日信息"
-                            else -> "点击揭开今日福运"
+                            todayCard == null -> "暂时没有福运"
+                            else -> "揭开今日福运"
                         }
                     )
                 } else {
@@ -226,32 +238,65 @@ fun JieFuScreen(
                             .background(Color(0xFFE0E0E0))
                     )
 
-                    // 抽屉内部内容区域 (增加左右留白，增加元素间距，制造呼吸感)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 32.dp, end = 32.dp, top = 8.dp, bottom = 0.dp)
-                    ) {
-                        Text(
-                            text = "我的剪纸历（${collectedCards.size}）",
-                            fontSize = 17.sp,
-                            color = Color(0xFF333333),
-                            modifier = Modifier.padding(bottom = 20.dp)
-                        )
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val horizontalPadding = when {
+                                maxWidth < 360.dp -> 20.dp
+                                maxWidth < 430.dp -> 28.dp
+                                else -> 36.dp
+                            }
+                            val cardMinWidth = when {
+                                maxWidth < 360.dp -> 76.dp
+                                maxWidth < 430.dp -> 88.dp
+                                else -> 104.dp
+                            }
+                            val gridGap = when {
+                                maxWidth < 360.dp -> 12.dp
+                                maxWidth < 430.dp -> 16.dp
+                                else -> 20.dp
+                            }
 
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp), // 间距拉大，卡槽变小，增加呼吸感
-                            verticalArrangement = Arrangement.spacedBy(20.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(collectedCards, key = { it.id }) { card ->
-                                SlotItem(card)
+                            // 抽屉内部内容区域，根据屏幕宽度调整留白、卡片宽度和列数
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = horizontalPadding, end = horizontalPadding, top = 8.dp, bottom = 0.dp)
+                            ) {
+                                Text(
+                                    text = "我的剪纸历（${collectedCards.size}）",
+                                    fontSize = 17.sp,
+                                    color = Color(0xFF333333),
+                                    modifier = Modifier.padding(bottom = gridGap)
+                                )
+
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = cardMinWidth),
+                                    horizontalArrangement = Arrangement.spacedBy(gridGap),
+                                    verticalArrangement = Arrangement.spacedBy(gridGap),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    items(collectedCards, key = { it.id }) { card ->
+                                        SlotItem(
+                                            card = card,
+                                            isSelectedForPopup = popupCard?.card?.id == card.id,
+                                            onBoundsChanged = { bounds -> collectedCardBounds[card.id] = bounds },
+                                            onClick = {
+                                                val bounds = collectedCardBounds[card.id] ?: return@SlotItem
+                                                popupCard = FortunePopupState(card, bounds)
+                                            }
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        popupCard?.let { state ->
+            FortuneCardPopupOverlay(
+                state = state,
+                onClosed = { popupCard = null }
+            )
         }
     }
 }
@@ -313,8 +358,19 @@ fun CardFaceDown(text: String) {
 
 @Composable
 fun CardFaceUp(card: FortuneCardDto) {
+    FortuneCardFaceBase(
+        card = card,
+        modifier = Modifier.fillMaxSize()
+    )
+}
+
+@Composable
+private fun FortuneCardFaceBase(
+    card: FortuneCardDto,
+    modifier: Modifier = Modifier
+) {
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         shape = RoundedCornerShape(20.dp),
         color = Color.White,
         shadowElevation = 6.dp
@@ -322,11 +378,11 @@ fun CardFaceUp(card: FortuneCardDto) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(12.dp)
+            modifier = Modifier.padding(20.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(80.dp) // 图案再调小一点
+                    .size(120.dp)
                     .background(PaperRed, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
@@ -342,57 +398,215 @@ fun CardFaceUp(card: FortuneCardDto) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(card.lunarDate, fontSize = 12.sp, color = Color.Gray)
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             // 解决换行问题：强行限制 1 行，并根据宽度自适应
             Text(
                 text = "【${card.solarTerm}】",
-                fontSize = 14.sp, // 字体稍微减小
-                maxLines = 1,     // 绝不换行
+                fontSize = 16.sp,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = PaperRed,
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
-            Text("宜：${card.suitableEvents}", fontSize = 12.sp, color = PaperRed, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                "宜：${card.suitableEvents}",
+                fontSize = 12.sp,
+                color = PaperRed,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
-fun SlotItem(card: FortuneCardDto) {
+private fun ScaledFortuneCardFace(
+    card: FortuneCardDto,
+    width: Dp,
+    modifier: Modifier = Modifier
+) {
+    val scale = width / BASE_CARD_WIDTH
+    val height = width / BASE_CARD_ASPECT_RATIO
+
     Box(
-        modifier = Modifier
-            .aspectRatio(0.72f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(PaperRed),
+        modifier = modifier.size(width = width, height = height),
         contentAlignment = Alignment.Center
     ) {
-        if (card.fullPatternImageUrl != null) {
-            AsyncImage(
-                model = card.fullPatternImageUrl,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        }
-        Surface(
-            color = Color(0xCCB02621),
-            shape = RoundedCornerShape(999.dp)
+        Box(
+            modifier = Modifier
+                .size(width = BASE_CARD_WIDTH, height = BASE_CARD_HEIGHT)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
         ) {
-            Text(
-                text = card.solarTerm.ifBlank { "已集" },
-                color = Color.White,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            FortuneCardFaceBase(
+                card = card,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
+}
+
+@Composable
+fun SlotItem(
+    card: FortuneCardDto,
+    isSelectedForPopup: Boolean,
+    onBoundsChanged: (FortuneCardBounds) -> Unit,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .onGloballyPositioned { coordinates ->
+                val position = coordinates.positionInRoot()
+                val size = coordinates.size
+                onBoundsChanged(
+                    FortuneCardBounds(
+                        centerX = position.x + size.width / 2f,
+                        centerY = position.y + size.height / 2f,
+                        width = size.width.toFloat(),
+                        height = size.height.toFloat()
+                    )
+                )
+            }
+            .graphicsLayer { alpha = if (isSelectedForPopup) 0f else 1f }
+            .clickable(onClick = onClick)
+    ) {
+        CollectedCardImage(
+            card = card,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun CollectedCardImage(
+    card: FortuneCardDto,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = PaperRed,
+        shadowElevation = 4.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (card.fullPatternImageUrl != null) {
+                AsyncImage(
+                    model = card.fullPatternImageUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Text("图案", color = Color.White, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FortuneCardPopupOverlay(
+    state: FortunePopupState,
+    onClosed: () -> Unit
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val progress = remember(state.card.id, state.origin) { Animatable(0f) }
+    val pulse = remember(state.card.id, state.origin) { Animatable(1f) }
+    var closing by remember(state.card.id, state.origin) { mutableStateOf(false) }
+    var arrived by remember(state.card.id, state.origin) { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(state.card.id, state.origin) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 360, easing = LinearEasing)
+        )
+        arrived = true
+    }
+
+    LaunchedEffect(arrived, closing) {
+        if (arrived && !closing) {
+            while (true) {
+                pulse.animateTo(1.1f, animationSpec = tween(820, easing = FastOutSlowInEasing))
+                pulse.animateTo(1f, animationSpec = tween(820, easing = FastOutSlowInEasing))
+            }
+        } else {
+            pulse.animateTo(1f, animationSpec = tween(120, easing = FastOutSlowInEasing))
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.34f * progress.value))
+            .clickable {
+                if (closing) return@clickable
+                closing = true
+                coroutineScope.launch {
+                    progress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 360, easing = LinearEasing)
+                    )
+                    onClosed()
+                }
+            }
+    ) {
+        val screenWidthPx = with(density) { maxWidth.toPx() }
+        val screenHeightPx = with(density) { maxHeight.toPx() }
+        val targetWidthPx = screenWidthPx * 0.5f
+        val cardWidthPx = lerp(state.origin.width, targetWidthPx, progress.value)
+        val cardHeightPx = cardWidthPx / BASE_CARD_ASPECT_RATIO
+        val centerX = lerp(state.origin.centerX, screenWidthPx / 2f, progress.value)
+        val centerY = lerp(state.origin.centerY, screenHeightPx / 2f, progress.value)
+        val cardWidthDp = with(density) { cardWidthPx.toDp() }
+        val cardHeightDp = with(density) { cardHeightPx.toDp() }
+
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        x = (centerX - cardWidthPx / 2f).roundToInt(),
+                        y = (centerY - cardHeightPx / 2f).roundToInt()
+                    )
+                }
+                .size(width = cardWidthDp, height = cardHeightDp)
+                .graphicsLayer {
+                    val popupPulse = if (arrived && !closing) pulse.value else 1f
+                    scaleX = popupPulse
+                    scaleY = popupPulse
+                }
+        ) {
+            ScaledFortuneCardFace(
+                card = state.card,
+                width = cardWidthDp,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+    }
+}
+
+data class FortuneCardBounds(
+    val centerX: Float,
+    val centerY: Float,
+    val width: Float,
+    val height: Float
+)
+
+data class FortunePopupState(
+    val card: FortuneCardDto,
+    val origin: FortuneCardBounds
+)
+
+private fun lerp(start: Float, stop: Float, fraction: Float): Float {
+    return start + (stop - start) * fraction
 }
 
 private fun fortunePrefs(context: Context) = context.getSharedPreferences("fortune_prefs", Context.MODE_PRIVATE)
