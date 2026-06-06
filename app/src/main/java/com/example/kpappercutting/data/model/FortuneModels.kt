@@ -8,7 +8,8 @@ data class FortuneCardDto(
     val patternImageUrl: String,
     val lunarDate: String,
     val solarTerm: String,
-    val suitableEvents: String
+    val suitableEvents: String,
+    val status: String = "PUBLISHED"
 ) {
     val fullPatternImageUrl: String?
         get() = ApiService.getFullImageUrl(patternImageUrl)
