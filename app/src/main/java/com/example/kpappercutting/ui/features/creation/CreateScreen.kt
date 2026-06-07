@@ -29,18 +29,19 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,7 +79,6 @@ import com.example.kpappercutting.ui.features.creation.component.PatternBottomSh
 import com.example.kpappercutting.ui.features.creation.engine.PaperCutEngine
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PaperRed
-import kotlin.math.roundToInt
 
 @Composable
 fun CreateScreen(
@@ -146,7 +146,7 @@ fun CreateScreen(
                             isEraserSliderVisible = !isEraserSliderVisible
                         } else {
                             isColorPaletteVisible = false
-                            isEraserSliderVisible = true
+                            isEraserSliderVisible = false
                             onAction(CreateUiAction.SelectTool(EditTool.ERASER))
                         }
                     },
@@ -204,7 +204,7 @@ fun CreateScreen(
                         .then(
                             panelPlacementModifier(
                                 anchorBounds = eraserAnchorBounds,
-                                panelWidth = 214.dp,
+                                panelWidth = 200.dp,
                                 placeOnStartSide = true
                             )
                         ),
@@ -212,9 +212,12 @@ fun CreateScreen(
                     enter = fadeIn() + slideInVertically(initialOffsetY = { -it / 6 }) + scaleIn(initialScale = 0.97f),
                     exit = fadeOut() + slideOutVertically(targetOffsetY = { -it / 8 }) + scaleOut(targetScale = 0.97f)
                 ) {
-                    EraserSizeSliderCard(
+                    EraserSizeCircleCard(
                         selectedSize = uiState.selectedEraserSize,
-                        onSelectSize = { onAction(CreateUiAction.SelectEraserSize(it)) }
+                        onSelectSize = { onAction(CreateUiAction.SelectEraserSize(it)) },
+                        onClearSketch = {
+                            onAction(CreateUiAction.ClearCanvas(clearSketchOnly = true))
+                        }
                     )
                 }
 
@@ -238,7 +241,6 @@ fun CreateScreen(
                         selectedColor = uiState.selectedPaperColor,
                         onSelectColor = { color ->
                             onAction(CreateUiAction.SelectPaperColor(color))
-                            isColorPaletteVisible = false
                         }
                     )
                 }
@@ -333,9 +335,9 @@ fun CreateScreen(
         if (isClearConfirmDialogVisible) {
             ClearCanvasConfirmDialog(
                 onDismiss = { isClearConfirmDialogVisible = false },
-                onConfirm = {
+                onConfirm = { clearSketchOnly ->
                     isClearConfirmDialogVisible = false
-                    onAction(CreateUiAction.ClearCanvas)
+                    onAction(CreateUiAction.ClearCanvas(clearSketchOnly = clearSketchOnly))
                 }
             )
         }
@@ -382,13 +384,33 @@ private fun DeletePatternConfirmDialog(
 @Composable
 private fun ClearCanvasConfirmDialog(
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: (clearSketchOnly: Boolean) -> Unit
 ) {
+    var clearSketchOnly by rememberSaveable { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = BackgroundCream,
         title = { Text("是否清空画布？") },
-        text = { Text("清空后当前画布内容将被移除。") },
+        text = {
+            Column {
+                Text("不勾选将清空画布；勾选后仅清空草图层。")
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { clearSketchOnly = !clearSketchOnly }
+                        .padding(end = 8.dp)
+                ) {
+                    Checkbox(
+                        checked = clearSketchOnly,
+                        onCheckedChange = { clearSketchOnly = it }
+                    )
+                    Text("只清空草图层")
+                }
+            }
+        },
         confirmButton = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -406,7 +428,7 @@ private fun ClearCanvasConfirmDialog(
                     Text("否")
                 }
                 Button(
-                    onClick = onConfirm,
+                    onClick = { onConfirm(clearSketchOnly) },
                     modifier = Modifier.weight(1f),
                     border = BorderStroke(1.dp, PaperRed),
                     colors = ButtonDefaults.buttonColors(
@@ -941,63 +963,113 @@ private fun ColorPaperStrip(
 }
 
 @Composable
-private fun EraserSizeSliderCard(
+private fun EraserSizeCircleCard(
     selectedSize: EraserSize,
-    onSelectSize: (EraserSize) -> Unit
+    onSelectSize: (EraserSize) -> Unit,
+    onClearSketch: () -> Unit
 ) {
-    val sliderValue = selectedSize.ordinal.toFloat()
-    val panelShape = RoundedCornerShape(20.dp)
+    val panelShape = RoundedCornerShape(28.dp)
+    val density = LocalDensity.current
+    val maxCircleSize = with(density) {
+        EraserSize.entries.maxOf { it.strokeWidth * 2f }.toDp()
+    }
+    val itemSize = maxCircleSize.coerceAtMost(36.dp)
 
     Surface(
         modifier = Modifier
-            .width(214.dp)
+            .width(200.dp)
             .ambientShadow(
-                elevation = 12.dp,
+                elevation = 16.dp,
                 shape = panelShape
             ),
-        shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.96f)
+        shape = panelShape,
+        color = Color.White
     ) {
         Column(
-            modifier = Modifier
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "橡皮大小",
-                color = Color(0xFF6A6A6A),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Slider(
-                value = sliderValue,
-                onValueChange = { raw ->
-                    val index = raw.roundToInt().coerceIn(0, EraserSize.entries.lastIndex)
-                    onSelectSize(EraserSize.entries[index])
-                },
-                modifier = Modifier.width(180.dp),
-                valueRange = 0f..EraserSize.entries.lastIndex.toFloat(),
-                steps = EraserSize.entries.size - 2,
-                colors = SliderDefaults.colors(
-                    thumbColor = PaperRed,
-                    activeTrackColor = PaperRed,
-                    inactiveTrackColor = Color(0xFFE7E1DA)
-                )
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 EraserSize.entries.forEach { size ->
+                    EraserSizeCircleOption(
+                        size = size,
+                        itemSize = itemSize,
+                        selected = size == selectedSize,
+                        onClick = { onSelectSize(size) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0xFFEDEDED))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .noRippleClickable(onClick = onClearSketch),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = Color(0xFF3A3A3A),
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = size.label,
-                        modifier = Modifier.weight(1f),
-                        color = if (size == selectedSize) PaperRed else Color(0xFF9A9A9A),
+                        text = "清空涂鸦",
+                        color = Color(0xFF222222),
                         fontSize = 12.sp,
-                        fontWeight = if (size == selectedSize) FontWeight.SemiBold else FontWeight.Normal
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EraserSizeCircleOption(
+    size: EraserSize,
+    itemSize: Dp,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val density = LocalDensity.current
+    val circleSize = with(density) { (size.strokeWidth * 2f).toDp() }.coerceAtMost(itemSize)
+    val eraserYellow = Color(PatternDefaults.PREVIEW_COLOR)
+
+    Box(
+        modifier = Modifier
+            .size(itemSize)
+            .clip(CircleShape)
+            .noRippleClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(circleSize)
+                .ambientShadow(
+                    elevation = if (selected) 5.dp else 2.dp,
+                    shape = CircleShape,
+                    clip = false
+                )
+                .clip(CircleShape)
+                .background(eraserYellow.copy(alpha = if (selected) 1f else 0.32f))
+        )
     }
 }
 

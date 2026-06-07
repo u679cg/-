@@ -103,10 +103,14 @@ class CreateViewModel : ViewModel() {
                     engine.toggleFold()
                 }
             }
-            CreateUiAction.ClearCanvas -> {
-                clearCreaseFoldSequence()
-                activePattern = null
-                engine.clearCanvasPreservingFoldSelection()
+            is CreateUiAction.ClearCanvas -> {
+                if (action.clearSketchOnly) {
+                    engine.clearSketchLayer()
+                } else {
+                    clearCreaseFoldSequence()
+                    activePattern = null
+                    engine.clearCanvasPreservingFoldSelection()
+                }
             }
             CreateUiAction.DeleteActivePattern -> activePattern = null
             CreateUiAction.ConfirmActivePattern -> confirmActivePattern()

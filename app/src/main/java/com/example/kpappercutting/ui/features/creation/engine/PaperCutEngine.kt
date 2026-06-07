@@ -561,6 +561,24 @@ class PaperCutEngine {
         }
     }
 
+    fun clearSketchLayer() {
+        sketchBitmap?.eraseColor(Color.TRANSPARENT)
+        preFoldSketchBitmap = null
+        foldedBaseSketchBitmap = null
+        manualUnfoldedSketchBitmap = null
+        manualFoldedCompositeBitmap = null
+        manualFoldStack.replaceAll { record ->
+            record.copy(
+                unfoldedSketchBitmap = null,
+                foldedCompositeBitmap = null
+            )
+        }
+        loadedBitmap = null
+        syncManualFoldTopFields()
+        saveSnapshot()
+        bumpRenderVersion()
+    }
+
     fun resetAll() {
         selectedTool = EditTool.SCISSORS
 //        selectedShape = PaperShape.SQUARE

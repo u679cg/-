@@ -43,7 +43,7 @@ sealed interface CreateUiAction {
     data class DeleteCustomPattern(val patternId: String) : CreateUiAction
     data object EndStroke : CreateUiAction
     data object ToggleFold : CreateUiAction
-    data object ClearCanvas : CreateUiAction
+    data class ClearCanvas(val clearSketchOnly: Boolean = false) : CreateUiAction
     data object DeleteActivePattern : CreateUiAction
     data object ConfirmActivePattern : CreateUiAction
     data object Undo : CreateUiAction
