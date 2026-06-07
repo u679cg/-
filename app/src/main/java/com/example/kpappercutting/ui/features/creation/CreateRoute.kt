@@ -168,6 +168,14 @@ fun CreateRoute(
         }
     }
 
+    fun requestBackFromMainCanvas() {
+        if (viewModel.uiState.hasUnsavedCanvasChanges) {
+            isExitDraftDialogVisible = true
+        } else {
+            onBack()
+        }
+    }
+
     fun saveCurrentDraft(title: String?, exitAfterSave: Boolean, saveAsCopy: Boolean) {
         if (isSavingDraft) return
         isSavingDraft = true
@@ -197,6 +205,7 @@ fun CreateRoute(
                 onSuccess = { entity ->
                     currentDraftId = entity.draftId
                     loadedInitialDraftId = entity.draftId
+                    viewModel.markCanvasClean()
                     viewModel.persistSession()
                     Toast.makeText(context, "草稿已保存", Toast.LENGTH_SHORT).show()
                     if (exitAfterSave) {
@@ -246,6 +255,7 @@ fun CreateRoute(
                 onSuccess = { (entity, sharePackage) ->
                     currentDraftId = entity.draftId
                     loadedInitialDraftId = entity.draftId
+                    viewModel.markCanvasClean()
                     viewModel.persistSession()
                     isSavingDraft = false
                     onShareEditableDraft(
@@ -270,7 +280,7 @@ fun CreateRoute(
             return@BackHandler
         }
         if (currentSubRoute == CreateSubRoute.MAIN) {
-            isExitDraftDialogVisible = true
+            requestBackFromMainCanvas()
         } else {
             currentSubRoute = CreateSubRoute.MAIN
         }
@@ -339,6 +349,7 @@ fun CreateRoute(
             )
             if (applied) {
                 CreateSessionMemoryStore.pendingAiImportUriString = null
+                viewModel.markCanvasChanged()
                 viewModel.persistSession()
                 Toast.makeText(context, "AI 结果已附着到创作画布", Toast.LENGTH_SHORT).show()
                 return@LaunchedEffect
@@ -504,7 +515,7 @@ fun CreateRoute(
                             onMenuAction(action)
                         }
                     },
-                    onBack = { isExitDraftDialogVisible = true }
+                    onBack = ::requestBackFromMainCanvas
                 )
 
                 if (isExitDraftDialogVisible) {

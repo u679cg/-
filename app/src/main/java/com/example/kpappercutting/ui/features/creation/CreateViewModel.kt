@@ -31,6 +31,7 @@ class CreateViewModel : ViewModel() {
     private var foldInteractionState: FoldInteractionState = FoldInteractionState.Idle
     private var creaseFoldSequence: List<ManualCreaseStep> = emptyList()
     private var appliedCreaseFoldSteps: Int = 0
+    private var hasManualCanvasChanges: Boolean = false
 
     var uiState by mutableStateOf(CreateUiState())
         private set
@@ -53,6 +54,7 @@ class CreateViewModel : ViewModel() {
     }
 
     fun onAction(action: CreateUiAction) {
+        val editRevisionBefore = engine.editRevision
         when (action) {
             is CreateUiAction.SelectShape -> updatePaperShape(action.shape)
             is CreateUiAction.SelectCreationMode -> updatePaperShape(
@@ -117,6 +119,14 @@ class CreateViewModel : ViewModel() {
             CreateUiAction.Undo -> engine.undo()
             CreateUiAction.Redo -> engine.redo()
         }
+        val actionChangedCanvas = when (action) {
+            CreateUiAction.ConfirmActivePattern,
+            CreateUiAction.EndStroke -> editRevisionBefore != engine.editRevision
+            else -> false
+        }
+        if (actionChangedCanvas) {
+            markCanvasChanged()
+        }
         syncUiState()
     }
 
@@ -155,6 +165,7 @@ class CreateViewModel : ViewModel() {
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
         applyTraditionalCanvasSpecToEngine()
+        markCanvasClean(sync = false)
         syncUiState()
     }
 
@@ -219,8 +230,25 @@ class CreateViewModel : ViewModel() {
             FoldInteractionState.Idle
         }
         activePattern = null
+        markCanvasClean(sync = false)
         persistSession()
         syncUiState()
+    }
+
+    fun markCanvasClean(sync: Boolean = true) {
+        hasManualCanvasChanges = false
+        if (sync) {
+            syncUiState()
+        }
+    }
+
+    fun markCanvasChanged() {
+        hasManualCanvasChanges = true
+        syncUiState()
+    }
+
+    private fun hasUnsavedCanvasChanges(): Boolean {
+        return hasManualCanvasChanges
     }
 
     private fun selectTraditionalFoldTechnique(technique: FoldTechniqueOption) {
@@ -307,6 +335,7 @@ class CreateViewModel : ViewModel() {
             canApplyNextCreaseFoldStep = appliedCreaseFoldSteps < creaseFoldSequence.size,
             canExpandCreaseFoldStep = appliedCreaseFoldSteps > 0,
             canExpand = engine.canExpand || engine.isManualCreaseFolded(),
+            hasUnsavedCanvasChanges = hasUnsavedCanvasChanges(),
             renderVersion = engine.renderVersion
         )
     }

@@ -179,6 +179,7 @@ class PaperCutEngine {
 
     private val undoStack = mutableListOf<HistorySnapshot>()
     private val redoStack = mutableListOf<HistorySnapshot>()
+    private var editRevisionInternal = 0
 
     private var lastPointerX = 0f
     private var lastPointerY = 0f
@@ -225,6 +226,9 @@ class PaperCutEngine {
 
     val canRedo: Boolean
         get() = redoStack.isNotEmpty()
+
+    val editRevision: Int
+        get() = editRevisionInternal
 
     val canExpand: Boolean
         get() = foldMode != FoldMode.NONE && isFolded
@@ -954,6 +958,7 @@ class PaperCutEngine {
         val current = undoStack.removeAt(undoStack.lastIndex)
         redoStack += current
         restoreSnapshot(undoStack.last())
+        editRevisionInternal++
         bumpRenderVersion()
     }
 
@@ -965,6 +970,7 @@ class PaperCutEngine {
             selectedCanvasMode = snapshot.selectedCanvasMode
         )
         restoreSnapshot(snapshot)
+        editRevisionInternal++
         bumpRenderVersion()
     }
 
@@ -1770,6 +1776,7 @@ class PaperCutEngine {
             manualFoldStack = manualFoldStack.map(::copyManualFoldRecord),
             manualFoldActiveCount = manualFoldActiveCount
         )
+        editRevisionInternal++
         redoStack.clear()
     }
 

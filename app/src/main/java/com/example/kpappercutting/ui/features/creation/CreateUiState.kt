@@ -33,5 +33,6 @@ data class CreateUiState(
     val canApplyNextCreaseFoldStep: Boolean = false,
     val canExpandCreaseFoldStep: Boolean = false,
     val canExpand: Boolean = false,
+    val hasUnsavedCanvasChanges: Boolean = false,
     val renderVersion: Int = 0
 )
