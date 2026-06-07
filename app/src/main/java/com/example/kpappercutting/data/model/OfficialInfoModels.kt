@@ -17,6 +17,9 @@ data class OfficialInfoItem(
     val fullCoverImageUrl: String?
         get() = ApiService.getFullImageUrl(coverImageUrl)
 
+    val fullVideoUrl: String?
+        get() = ApiService.getFullImageUrl(videoUrl)
+
     val hasVideo: Boolean
         get() = videoUrl.isNotBlank()
 }
