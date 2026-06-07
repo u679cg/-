@@ -20,6 +20,7 @@ object CreateSessionMemoryStore {
     var pendingAiImportUriString: String? = null
     var isSavingDraft by mutableStateOf(false)
     var blockingOverlayMessage by mutableStateOf<String?>(null)
+    var blockingOverlayProgress by mutableStateOf<Float?>(null)
     var handledFreshEntryKey: Int? = null
 
     fun clearSavedSession() {

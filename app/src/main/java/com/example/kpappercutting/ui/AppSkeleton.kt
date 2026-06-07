@@ -11,13 +11,16 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -152,6 +155,7 @@ fun AppSkeleton() {
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
         var hasUnreadNotifications by remember { mutableStateOf(false) }
         val isDraftSaving = CreateSessionMemoryStore.isSavingDraft
+        val blockingOverlayProgress = CreateSessionMemoryStore.blockingOverlayProgress
         val blockingOverlayMessage = CreateSessionMemoryStore.blockingOverlayMessage
             ?: if (isDraftSaving) "保存草稿中" else null
         val appScope = rememberCoroutineScope()
@@ -263,6 +267,11 @@ fun AppSkeleton() {
             selectedPost = post
             selectedTargetCommentId = targetCommentId
             navigateTo(Screen.PostDetail)
+        }
+
+        fun showDraftOpeningOverlay() {
+            CreateSessionMemoryStore.blockingOverlayMessage = "打开草稿中"
+            CreateSessionMemoryStore.blockingOverlayProgress = 0f
         }
 
         fun openTechniqueVideo(technique: CultureTechnique) {
@@ -408,6 +417,7 @@ fun AppSkeleton() {
                                     } else {
                                         selectedDraftId = null
                                         selectedSharedDraftUrl = draftUrl
+                                        showDraftOpeningOverlay()
                                         navigateTo(Screen.Create)
                                     }
                                 }
@@ -446,6 +456,7 @@ fun AppSkeleton() {
                                     } else {
                                         selectedDraftId = null
                                         selectedSharedDraftUrl = draftUrl
+                                        showDraftOpeningOverlay()
                                         navigateTo(Screen.Create)
                                     }
                                 },
@@ -482,6 +493,7 @@ fun AppSkeleton() {
                                         } else {
                                             selectedDraftId = null
                                             selectedSharedDraftUrl = draftUrl
+                                            showDraftOpeningOverlay()
                                             navigateTo(Screen.Create)
                                         }
                                     },
@@ -508,6 +520,7 @@ fun AppSkeleton() {
                                 onOpenDraft = { draftId ->
                                     selectedDraftId = draftId
                                     selectedSharedDraftUrl = null
+                                    showDraftOpeningOverlay()
                                     navigateTo(Screen.Create)
                                 },
                                 onShareDraft = { draftUri, coverUri ->
@@ -682,14 +695,20 @@ fun AppSkeleton() {
             }
 
             blockingOverlayMessage?.let { message ->
-                DraftSavingOverlay(message = message)
+                DraftSavingOverlay(
+                    message = message,
+                    progress = blockingOverlayProgress
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DraftSavingOverlay(message: String) {
+private fun DraftSavingOverlay(
+    message: String,
+    progress: Float? = null
+) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -708,11 +727,30 @@ private fun DraftSavingOverlay(message: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(42.dp),
-                color = Color.White,
-                strokeWidth = 4.dp
-            )
+            if (progress == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(42.dp),
+                    color = Color.White,
+                    strokeWidth = 4.dp
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .width(184.dp)
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.24f)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "${(progress.coerceIn(0f, 1f) * 100).toInt()}%",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
             Spacer(modifier = Modifier.height(18.dp))
             Text(
                 text = message,

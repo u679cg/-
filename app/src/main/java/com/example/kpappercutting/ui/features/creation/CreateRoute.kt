@@ -124,7 +124,38 @@ fun CreateRoute(
         onDispose {
             CreateSessionMemoryStore.isSavingDraft = false
             CreateSessionMemoryStore.blockingOverlayMessage = null
+            CreateSessionMemoryStore.blockingOverlayProgress = null
         }
+    }
+
+    fun showDraftOpeningOverlay(message: String) {
+        CreateSessionMemoryStore.blockingOverlayMessage = message
+        CreateSessionMemoryStore.blockingOverlayProgress = 0f
+    }
+
+    fun hideDraftOpeningOverlay() {
+        CreateSessionMemoryStore.blockingOverlayMessage = null
+        CreateSessionMemoryStore.blockingOverlayProgress = null
+    }
+
+    suspend fun advanceDraftOpeningProgress() {
+        var progress = CreateSessionMemoryStore.blockingOverlayProgress ?: 0f
+        while (progress < 0.99f) {
+            delay(200)
+            val step = when {
+                progress < 0.32f -> 0.08f
+                progress < 0.72f -> 0.045f
+                else -> 0.018f
+            }
+            progress = (progress + step).coerceAtMost(0.99f)
+            CreateSessionMemoryStore.blockingOverlayProgress = progress
+        }
+    }
+
+    suspend fun completeDraftOpeningOverlay() {
+        CreateSessionMemoryStore.blockingOverlayProgress = 1f
+        delay(240)
+        hideDraftOpeningOverlay()
     }
 
     fun requestSaveDraft(exitAfterSave: Boolean) {
@@ -319,53 +350,89 @@ fun CreateRoute(
 
     LaunchedEffect(initialDraftId) {
         val draftId = initialDraftId ?: return@LaunchedEffect
-        if (loadedInitialDraftId == draftId) return@LaunchedEffect
-        val result = runCatching {
-            withContext(Dispatchers.IO) {
-                draftRepository.openDraft(draftId)
+        if (loadedInitialDraftId == draftId) {
+            hideDraftOpeningOverlay()
+            return@LaunchedEffect
+        }
+        showDraftOpeningOverlay("打开草稿中")
+        val progressJob = launch {
+            advanceDraftOpeningProgress()
+        }
+        var didOpenDraft = false
+        try {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    draftRepository.openDraft(draftId)
+                }
+            }
+            result.fold(
+                onSuccess = { dto ->
+                    viewModel.importDraftState(dto)
+                    loadedInitialDraftId = draftId
+                    currentDraftId = draftId
+                    didOpenDraft = true
+                    Toast.makeText(context, "草稿已打开", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { throwable ->
+                    Toast.makeText(
+                        context,
+                        throwable.message ?: "草稿打开失败",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        } finally {
+            progressJob.cancel()
+            if (didOpenDraft) {
+                completeDraftOpeningOverlay()
+            } else {
+                hideDraftOpeningOverlay()
             }
         }
-        result.fold(
-            onSuccess = { dto ->
-                viewModel.importDraftState(dto)
-                loadedInitialDraftId = draftId
-                currentDraftId = draftId
-                Toast.makeText(context, "草稿已打开", Toast.LENGTH_SHORT).show()
-            },
-            onFailure = { throwable ->
-                Toast.makeText(
-                    context,
-                    throwable.message ?: "草稿打开失败",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
     }
 
     LaunchedEffect(initialSharedDraftUrl) {
         val draftUrl = initialSharedDraftUrl ?: return@LaunchedEffect
-        if (loadedSharedDraftUrl == draftUrl) return@LaunchedEffect
-        val result = runCatching {
-            withContext(Dispatchers.IO) {
-                draftRepository.openSharedDraft(draftUrl)
+        if (loadedSharedDraftUrl == draftUrl) {
+            hideDraftOpeningOverlay()
+            return@LaunchedEffect
+        }
+        showDraftOpeningOverlay("打开草稿中")
+        val progressJob = launch {
+            advanceDraftOpeningProgress()
+        }
+        var didOpenDraft = false
+        try {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    draftRepository.openSharedDraft(draftUrl)
+                }
+            }
+            result.fold(
+                onSuccess = { dto ->
+                    viewModel.importDraftState(dto)
+                    loadedSharedDraftUrl = draftUrl
+                    loadedInitialDraftId = null
+                    currentDraftId = null
+                    didOpenDraft = true
+                    Toast.makeText(context, "分享草稿已打开", Toast.LENGTH_SHORT).show()
+                },
+                onFailure = { throwable ->
+                    Toast.makeText(
+                        context,
+                        throwable.message ?: "分享草稿打开失败",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        } finally {
+            progressJob.cancel()
+            if (didOpenDraft) {
+                completeDraftOpeningOverlay()
+            } else {
+                hideDraftOpeningOverlay()
             }
         }
-        result.fold(
-            onSuccess = { dto ->
-                viewModel.importDraftState(dto)
-                loadedSharedDraftUrl = draftUrl
-                loadedInitialDraftId = null
-                currentDraftId = null
-                Toast.makeText(context, "分享草稿已打开", Toast.LENGTH_SHORT).show()
-            },
-            onFailure = { throwable ->
-                Toast.makeText(
-                    context,
-                    throwable.message ?: "分享草稿打开失败",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        )
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -495,6 +562,7 @@ fun CreateRoute(
                     onUseForPaperCut = { image ->
                         coroutineScope.launch {
                             CreateSessionMemoryStore.blockingOverlayMessage = "载入画布中"
+                            CreateSessionMemoryStore.blockingOverlayProgress = null
                             try {
                                 val importResult = withContext(Dispatchers.IO) {
                                     PatternImportUtils.importWhiteCutPattern(
