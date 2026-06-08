@@ -172,6 +172,11 @@ class CommunityViewModel : ViewModel() {
     ) {
         viewModelScope.launch {
             try {
+                if (imageUris.isEmpty()) {
+                    onError("请先添加作品图片")
+                    return@launch
+                }
+
                 val uploadedImageUrls = mutableListOf<String>()
 
                 // 1. 如果有图片，逐张上传图片

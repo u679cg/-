@@ -116,6 +116,10 @@ fun PublishPostScreen(
                 actions = {
                     Button(
                         onClick = {
+                            if (selectedImageUris.isEmpty()) {
+                                Toast.makeText(context, "请先添加作品图片", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                             isPublishing = true
                             viewModel.publishPost(
                                 context = context,

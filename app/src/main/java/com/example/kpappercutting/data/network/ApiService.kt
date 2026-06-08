@@ -318,7 +318,7 @@ interface ApiService {
     companion object {
         // 1. 把 BASE_URL 变成公开的，将 private 去掉，改为公开的 const val
         //private const val BASE_URL = "http://10.21.170.92:8080/"
-        const val BASE_URL = "http://43.143.241.204:8080/"
+        const val BASE_URL = "http://49.232.151.194:8080/"
 
         // 2. 增加一个专门用来拼接图片路径的辅助函数 getFullImageUrl()
         fun getFullImageUrl(path: String?): String? {

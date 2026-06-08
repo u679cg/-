@@ -29,15 +29,16 @@ class DraftRepository private constructor(
     private val secureIndexStore = SecureKeyValueStore(appContext, "secure_draft_index")
 
     suspend fun listDrafts(): List<DraftEntity> {
-        val userId = UserSession.currentUser?.id ?: return draftDao.getAll().map { it.toPlainEntity() }
+        val localDrafts = draftDao.getAll().map { it.toPlainEntity() }
+        val userId = UserSession.currentUser?.id ?: return localDrafts
         return runCatching {
             val response = apiService.listDrafts(userId)
-            if (!response.isSuccessful) return@runCatching emptyList()
-            val entities = response.body().orEmpty().map { it.toEntity() }
-            entities.forEach { draftDao.upsert(it.toSecureEntity()) }
-            entities
+            if (!response.isSuccessful) return@runCatching localDrafts
+            val remoteDrafts = response.body().orEmpty().map { it.toEntity() }
+            remoteDrafts.forEach { draftDao.upsert(it.toSecureEntity()) }
+            mergeDrafts(remoteDrafts, localDrafts)
         }.getOrElse {
-            emptyList()
+            localDrafts
         }
     }
 
@@ -89,23 +90,27 @@ class DraftRepository private constructor(
         }
         val resolvedTitle = title.trim().takeIf { it.isNotBlank() } ?: existing.title
         UserSession.currentUser?.id?.let { userId ->
-            val response = apiService.renameDraft(
-                draftId = draftId,
-                userId = userId,
-                title = resolvedTitle
-            )
-            if (!response.isSuccessful) {
-                throw IllegalStateException("服务器草稿重命名失败：${response.code()}")
+            val remoteEntity = runCatching {
+                val response = apiService.renameDraft(
+                    draftId = draftId,
+                    userId = userId,
+                    title = resolvedTitle
+                )
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("服务器草稿重命名失败：${response.code()}")
+                }
+                requireNotNull(response.body()).toEntity()
+            }.getOrNull()
+            if (remoteEntity != null) {
+                draftDao.upsert(remoteEntity.toSecureEntity())
+                return remoteEntity
             }
-            val remoteEntity = requireNotNull(response.body()).toEntity()
-            draftDao.upsert(remoteEntity.toSecureEntity())
-            return remoteEntity
         }
         val entity = existing.copy(
             title = resolvedTitle,
             updatedAt = System.currentTimeMillis()
         )
-        draftDao.upsert(entity)
+        draftDao.upsert(entity.toSecureEntity())
         return entity
     }
 
@@ -158,27 +163,36 @@ class DraftRepository private constructor(
         )
         draftDao.upsert(entity.toSecureEntity())
         UserSession.currentUser?.id?.let { userId ->
-            val remoteEntity = uploadDraft(
-                userId = userId,
-                entity = entity,
-                draftFile = draftFile,
-                thumbnailFile = thumbnailFile
-            )
-            draftDao.upsert(remoteEntity.toSecureEntity())
-            return remoteEntity
+            return runCatching {
+                val remoteEntity = uploadDraft(
+                    userId = userId,
+                    entity = entity,
+                    draftFile = draftFile,
+                    thumbnailFile = thumbnailFile
+                )
+                draftDao.upsert(remoteEntity.toSecureEntity())
+                remoteEntity
+            }.getOrElse {
+                entity
+            }
         }
         return entity
     }
 
     suspend fun openDraft(draftId: String): PaperDraftStateDto {
         val entity = draftDao.getById(draftId)?.toPlainEntity()
-        val draftFile = UserSession.currentUser?.id?.let { userId ->
-            downloadDraftFile(userId = userId, draftId = draftId)
-        } ?: run {
-            val localEntity = requireNotNull(entity) {
-                "Draft $draftId does not exist"
+        val localDraftFile = localDraftFileFor(draftId, entity)
+        val draftFile = if (UserSession.currentUser?.id != null) {
+            runCatching {
+                downloadDraftFile(
+                    userId = requireNotNull(UserSession.currentUser?.id),
+                    draftId = draftId
+                )
+            }.getOrElse { error ->
+                localDraftFile ?: throw error
             }
-            File(localEntity.draftFilePath)
+        } else {
+            localDraftFile ?: throw IllegalStateException("Draft $draftId does not exist")
         }
         return zipManager.readDraft(draftFile)
     }
@@ -202,10 +216,14 @@ class DraftRepository private constructor(
 
         val draftFile = when {
             localDraftFile.exists() && localDraftFile.length() > 0L -> localDraftFile
-            UserSession.currentUser?.id != null -> downloadDraftFile(
-                userId = requireNotNull(UserSession.currentUser?.id),
-                draftId = draftId
-            )
+            UserSession.currentUser?.id != null -> runCatching {
+                downloadDraftFile(
+                    userId = requireNotNull(UserSession.currentUser?.id),
+                    draftId = draftId
+                )
+            }.getOrElse { error ->
+                localDraftFileFor(draftId, entity) ?: throw error
+            }
             entity.draftFilePath.startsWith("http") -> downloadUrlToFile(entity.draftFilePath, localDraftFile)
             else -> File(entity.draftFilePath).takeIf { it.exists() }
                 ?: throw IllegalStateException("草稿文件不存在")
@@ -226,9 +244,11 @@ class DraftRepository private constructor(
 
     suspend fun deleteDraft(draftId: String) {
         UserSession.currentUser?.id?.let { userId ->
-            val response = apiService.deleteDraft(draftId, userId)
-            if (!response.isSuccessful) {
-                throw IllegalStateException("服务器草稿删除失败：${response.code()}")
+            runCatching {
+                val response = apiService.deleteDraft(draftId, userId)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("服务器草稿删除失败：${response.code()}")
+                }
             }
         }
         val entity = draftDao.getById(draftId)?.toPlainEntity()
@@ -322,6 +342,26 @@ class DraftRepository private constructor(
             canvasMode = canvasMode,
             isFolded = isFolded
         )
+    }
+
+    private fun mergeDrafts(
+        remoteDrafts: List<DraftEntity>,
+        localDrafts: List<DraftEntity>
+    ): List<DraftEntity> {
+        return (remoteDrafts + localDrafts)
+            .distinctBy { it.draftId }
+            .sortedByDescending { it.updatedAt }
+    }
+
+    private fun localDraftFileFor(draftId: String, entity: DraftEntity?): File? {
+        val cachedDraftFile = File(File(draftsRoot, draftId), DRAFT_ZIP)
+            .takeIf { it.exists() && it.length() > 0L }
+        val entityDraftFile = entity
+            ?.draftFilePath
+            ?.takeUnless { it.startsWith("http") }
+            ?.let(::File)
+            ?.takeIf { it.exists() && it.length() > 0L }
+        return cachedDraftFile ?: entityDraftFile
     }
 
     private fun DraftEntity.toSecureEntity(): DraftEntity {
