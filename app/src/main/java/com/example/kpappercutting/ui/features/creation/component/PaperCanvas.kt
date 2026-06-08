@@ -78,6 +78,7 @@ fun PaperCanvas(
     val paperGeometryEngine = remember { PaperGeometryEngine() }
     val foldAnimationRenderer = remember { FoldAnimationRenderer() }
     val density = LocalDensity.current
+    val paperCanvasMarginPx = with(density) { 30.dp.toPx() }
     val creaseRotationHandleDistancePx = with(density) { 72.dp.toPx() }
     val creaseDirectionHintDistancePx = with(density) { 56.dp.toPx() }
     val creaseCenterSnapDistancePx = with(density) { 22.dp.toPx() }
@@ -171,7 +172,7 @@ fun PaperCanvas(
                         )
                     )
                 }
-                engine.attachSize(size.width, size.height)
+                engine.attachSize(size.width, size.height, paperCanvasMarginPx)
             }
     ) {
         Canvas(

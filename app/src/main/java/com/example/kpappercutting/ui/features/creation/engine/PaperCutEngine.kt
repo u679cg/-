@@ -32,7 +32,6 @@ import com.example.kpappercutting.ui.features.creation.FoldDirection
 import com.example.kpappercutting.ui.features.creation.FoldMode
 import com.example.kpappercutting.ui.features.creation.FoldType
 import com.example.kpappercutting.ui.features.creation.PaperCanvasSnapshot
-import com.example.kpappercutting.ui.features.creation.PreviewBoundsStrategy
 import com.example.kpappercutting.ui.features.creation.spec
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -162,6 +161,7 @@ class PaperCutEngine {
     private var centerX: Float = 0f
     private var centerY: Float = 0f
     private var radius: Float = 0f
+    private var paperCanvasMarginPx: Float = 0f
     private val paperBounds = RectF()
     private var paperRegion = Region()
     private val transformMatrix = Matrix()
@@ -466,9 +466,17 @@ class PaperCutEngine {
         bumpRenderVersion()
     }
 
-    fun attachSize(width: Int, height: Int) {
+    fun attachSize(width: Int, height: Int, canvasMarginPx: Float = paperCanvasMarginPx) {
         if (width <= 0 || height <= 0) return
-        if (width == canvasWidth && height == canvasHeight) return
+        val previousMarginPx = paperCanvasMarginPx
+        paperCanvasMarginPx = canvasMarginPx.coerceAtLeast(0f)
+        if (width == canvasWidth && height == canvasHeight) {
+            if (previousMarginPx != paperCanvasMarginPx) {
+                invalidateDisplayMatrices(baseMatrixChanged = true)
+                bumpRenderVersion()
+            }
+            return
+        }
 
         if (canvasWidth > 0 && canvasHeight > 0) {
             resizeCanvas(width, height)
@@ -486,7 +494,7 @@ class PaperCutEngine {
 
         sketchBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
-        rebuildPaperPath(clearSketch = true, resetHistory = true)
+        rebuildInitialPaperPath()
     }
 
     fun setTool(tool: EditTool) {
@@ -608,7 +616,7 @@ class PaperCutEngine {
         usesExpandedFoldSnapshotBaseline = false
         expandedFoldSnapshotEdited = false
         loadedBitmap = null
-        rebuildPaperPath(clearSketch = true, resetHistory = true)
+        rebuildInitialPaperPath()
         resetTransform()
     }
 
@@ -724,15 +732,25 @@ class PaperCutEngine {
         clearExistingSketch: Boolean
     ): Boolean {
         if (canvasWidth <= 0 || canvasHeight <= 0 || bitmap.width <= 0 || bitmap.height <= 0) return false
-        if (isFolded || isManualCreaseFolded()) return false
+        if (isManualCreaseFolded()) return false
 
-        val targetCanvas = sketchCanvas ?: return false
-        val currentBounds = currentPaperBounds()
+        val targetPath = if (isFolded) {
+            preFoldPaperPath ?: buildUnfoldBasePath(currentCanvasSpec)
+        } else {
+            mainPath
+        }
+        val targetBitmap = if (isFolded) {
+            preFoldSketchBitmap.deepCopy() ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        } else {
+            sketchBitmap ?: return false
+        }
+        val targetCanvas = Canvas(targetBitmap)
+        val currentBounds = RectF().also { targetPath.computeBounds(it, true) }
         if (currentBounds.isEmpty) return false
 
         truncateManualFoldHistoryToActiveCount()
         if (clearExistingSketch) {
-            sketchBitmap?.eraseColor(Color.TRANSPARENT)
+            targetBitmap.eraseColor(Color.TRANSPARENT)
         }
 
         val insetX = currentBounds.width() * IMPORT_SKETCH_INSET_RATIO
@@ -753,7 +771,20 @@ class PaperCutEngine {
         )
 
         targetCanvas.drawBitmap(bitmap, null, destRect, importedSketchPaint)
-        clipSketchToPaper()
+        if (isFolded) {
+            preFoldPaperPath = Path(targetPath)
+            preFoldSketchBitmap = clipBitmapToPath(targetBitmap, targetPath) ?: targetBitmap
+            val foldedBoundary = foldedBasePath ?: createCanvasBoundaryPath(currentCanvasSpec)
+            foldedBasePath = Path(foldedBoundary)
+            foldedBaseSketchBitmap = clipBitmapToPath(preFoldSketchBitmap, foldedBoundary)
+            sketchBitmap = clipBitmapToPath(preFoldSketchBitmap, mainPath)
+                ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+            sketchCanvas = Canvas(sketchBitmap!!)
+        } else {
+            sketchBitmap = targetBitmap
+            sketchCanvas = targetCanvas
+            clipSketchToPaper()
+        }
         updatePaperRegion()
         saveSnapshot()
         invalidateDisplayMatrices(baseMatrixChanged = true)
@@ -1469,6 +1500,35 @@ class PaperCutEngine {
         bumpRenderVersion()
     }
 
+    private fun rebuildInitialPaperPath() {
+        if (canvasWidth == 0 || canvasHeight == 0) return
+        val shouldStartFolded = foldMode != FoldMode.NONE
+        isFolded = false
+        preFoldPaperPath = null
+        preFoldSketchBitmap = null
+        foldedBasePath = null
+        foldedBaseSketchBitmap = null
+        manualFoldedPath = null
+        manualUnfoldedPath = null
+        manualUnfoldedSketchBitmap = null
+        manualCrease = null
+        manualFoldedCompositeBitmap = null
+        manualFoldStack.clear()
+        manualFoldActiveCount = 0
+        usesExpandedFoldSnapshotBaseline = false
+        expandedFoldSnapshotEdited = false
+
+        rebuildPaperPath(clearSketch = true, resetHistory = false)
+        if (shouldStartFolded) {
+            enterFoldedState()
+        }
+        undoStack.clear()
+        redoStack.clear()
+        saveSnapshot()
+        invalidateDisplayMatrices(baseMatrixChanged = true)
+        bumpRenderVersion()
+    }
+
     private fun performCut() {
         truncateManualFoldHistoryToActiveCount()
         markExpandedFoldSnapshotEdited()
@@ -1978,7 +2038,7 @@ class PaperCutEngine {
             transform(foldedDisplayBaseMatrix)
             computeBounds(displayBounds, true)
         }
-        val scale = computeFoldedDisplayScale(displayBounds, currentCanvasSpec.previewBoundsStrategy)
+        val scale = computeFoldedDisplayScale(displayBounds)
         foldedDisplayBaseMatrix.postScale(scale, scale, centerX, centerY)
         displayBounds.setEmpty()
         Path(mainPath).apply {
@@ -1995,7 +2055,6 @@ class PaperCutEngine {
     private fun resetTransform() {
         if (canvasWidth <= 0 || canvasHeight <= 0) return
         transformMatrix.reset()
-        transformMatrix.postScale(0.65f, 0.65f, centerX, centerY)
         invalidateDisplayMatrices()
     }
 
@@ -2472,17 +2531,14 @@ class PaperCutEngine {
         }
     }
 
-    private fun computeFoldedDisplayScale(
-        displayBounds: RectF,
-        previewBoundsStrategy: PreviewBoundsStrategy
-    ): Float {
+    private fun computeFoldedDisplayScale(displayBounds: RectF): Float {
         val width = displayBounds.width().takeIf { it > 0f } ?: return 1f
         val height = displayBounds.height().takeIf { it > 0f } ?: return 1f
-        val targetSpan = minOf(canvasWidth, canvasHeight).toFloat() * when (previewBoundsStrategy) {
-            PreviewBoundsStrategy.CENTERED_FIT -> 0.7f
-            PreviewBoundsStrategy.CENTERED_TALL -> 0.82f
-        }
-        return minOf(targetSpan / width, targetSpan / height)
+        val horizontalMargin = paperCanvasMarginPx.coerceAtMost(canvasWidth / 2f)
+        val verticalMargin = paperCanvasMarginPx.coerceAtMost(canvasHeight / 2f)
+        val availableWidth = (canvasWidth - horizontalMargin * 2f).coerceAtLeast(1f)
+        val availableHeight = (canvasHeight - verticalMargin * 2f).coerceAtLeast(1f)
+        return minOf(availableWidth / width, availableHeight / height)
     }
 
     private fun captureRemovedAreaFromCurrentUnfoldedState(): Path {
