@@ -1,5 +1,7 @@
 package com.example.kpappercutting.data.model
 
+import com.example.kpappercutting.data.network.ApiService
+
 data class HistorySection(
     val tag: String,
     val content: String
@@ -23,7 +25,20 @@ data class PatternStep(
 data class CultureTechnique(
     val iconResId: Int,
     val title: String,
+    val description: String = "",
     val videoUrl: String = ""
+) {
+    val fullVideoUrl: String
+        get() = ApiService.getFullImageUrl(videoUrl).orEmpty()
+}
+
+data class CultureTechniqueVideoDto(
+    val id: Long,
+    val title: String,
+    val description: String = "",
+    val videoUrl: String = "",
+    val sortOrder: Int = 0,
+    val enabled: Boolean = true
 )
 
 data class CulturePattern(

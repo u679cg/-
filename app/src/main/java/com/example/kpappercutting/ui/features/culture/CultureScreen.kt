@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
@@ -466,19 +467,30 @@ private fun TechniqueVideoRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = 18.dp, end = 14.dp),
+                .defaultMinSize(minHeight = 54.dp)
+                .padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = item.title,
-                modifier = Modifier.weight(1f),
-                color = Color(0xFF7A4B23),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Normal,
-                maxLines = 1
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.title,
+                    color = Color(0xFF7A4B23),
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 1
+                )
+                if (item.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = item.description,
+                        color = Color(0xFF8A7A67),
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        maxLines = 2
+                    )
+                }
+            }
             Icon(
                 imageVector = Icons.Default.ArrowForward,
                 contentDescription = null,

@@ -5,6 +5,7 @@ package com.example.kpappercutting.data.network
 
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.AiImageGenerationResponse
+import com.example.kpappercutting.data.model.AppVersionInfo
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.AuthResponse
 import com.example.kpappercutting.data.model.CreateCommentRequest
@@ -12,6 +13,7 @@ import com.example.kpappercutting.data.model.CreateCommentReportRequest
 import com.example.kpappercutting.data.model.CreatePostRequest
 import com.example.kpappercutting.data.model.CreatePostReportRequest
 import com.example.kpappercutting.data.model.CurrentChallengeResponse
+import com.example.kpappercutting.data.model.CultureTechniqueVideoDto
 import com.example.kpappercutting.data.model.FollowResponse
 import com.example.kpappercutting.data.model.FortuneHomeResponse
 import com.example.kpappercutting.data.draft.RemoteDraftDto
@@ -46,6 +48,9 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 interface ApiService {
+    @GET("api/app/latest-version")
+    suspend fun getLatestAppVersion(): Response<AppVersionInfo>
+
     @POST("api/auth/login")
     suspend fun login(@Body credentials: LoginRequest): Response<AuthResponse>
 
@@ -204,6 +209,9 @@ interface ApiService {
 
     @GET("api/operation-banners")
     suspend fun getOperationBanners(@Query("placement") placement: String): Response<List<OperationBanner>>
+
+    @GET("api/culture/techniques")
+    suspend fun getCultureTechniqueVideos(): Response<List<CultureTechniqueVideoDto>>
 
     @GET("api/official-info/{infoId}")
     suspend fun getOfficialInfoDetail(@Path("infoId") infoId: Long): Response<OfficialInfoItem>

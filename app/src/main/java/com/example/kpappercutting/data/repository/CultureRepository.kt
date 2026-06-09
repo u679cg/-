@@ -135,7 +135,4 @@ private val defaultCultureEras = listOf(
     )
 )
 
-private val defaultCultureTechniques = listOf(
-    CultureTechnique(R.drawable.skill_1, "阳刻技法（线条为主，保留轮廓）"),
-    CultureTechnique(R.drawable.skill_2, "阴刻技法（线条为主，保留轮廓）")
-)
+private val defaultCultureTechniques = emptyList<CultureTechnique>()

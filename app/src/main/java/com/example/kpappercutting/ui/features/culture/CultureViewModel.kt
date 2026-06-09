@@ -7,7 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.network.ApiService
+import com.example.kpappercutting.data.model.CultureTechnique
 import com.example.kpappercutting.data.repository.DefaultCultureRepository
+import com.example.kpappercutting.R
 import kotlinx.coroutines.launch
 
 // 改为继承 AndroidViewModel 以获取 Context (即 application)
@@ -21,6 +23,7 @@ class CultureViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         refreshBanner()
+        refreshTechniqueVideos()
     }
 
     fun selectEra(index: Int) {
@@ -51,6 +54,32 @@ class CultureViewModel(application: Application) : AndroidViewModel(application)
                 }
             } catch (_: Exception) {
                 uiState = uiState.copy(bannerUrl = null)
+            }
+        }
+    }
+
+    private fun refreshTechniqueVideos() {
+        viewModelScope.launch {
+            try {
+                val response = api.getCultureTechniqueVideos()
+                if (response.isSuccessful) {
+                    val remoteTechniques = response.body()
+                        .orEmpty()
+                        .filter { it.enabled && it.videoUrl.isNotBlank() }
+                        .map {
+                            CultureTechnique(
+                                iconResId = R.drawable.skill_1,
+                                title = it.title,
+                                description = it.description,
+                                videoUrl = it.videoUrl
+                            )
+                        }
+                    uiState = uiState.copy(
+                        techniques = remoteTechniques
+                    )
+                }
+            } catch (_: Exception) {
+                // Keep local technique defaults when the network request is unavailable.
             }
         }
     }
