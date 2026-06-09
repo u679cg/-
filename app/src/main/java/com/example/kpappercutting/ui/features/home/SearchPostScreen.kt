@@ -167,7 +167,6 @@ fun SearchPostScreen(
         )
 
         when {
-            query.isBlank() -> SearchEmptyHint(text = "搜索作品、标签、心得、位置、昵称、账号或草稿")
             isLoading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = SearchPaperRed)
             }
@@ -306,7 +305,7 @@ private fun SearchTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(58.dp)
+            .height(61.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -315,14 +314,13 @@ private fun SearchTopBar(
             contentDescription = "返回",
             tint = Color(0xFF2A211D),
             modifier = Modifier
-                .size(28.dp)
                 .clickable(onClick = onBack)
         )
         Spacer(modifier = Modifier.width(12.dp))
         Surface(
             modifier = Modifier
                 .weight(1f)
-                .height(38.dp),
+                .height(34.dp),
             color = Color(0xFFF3E9DD),
             shape = RoundedCornerShape(23.dp)
         ) {

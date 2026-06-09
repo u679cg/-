@@ -682,7 +682,7 @@ fun AppSkeleton() {
                 )
             }
 
-            AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-44).dp), visible = showBottomBar,
+            AnimatedVisibility(modifier = Modifier.align(Alignment.BottomCenter).offset(y = (-29).dp), visible = showBottomBar,
                 enter = fadeIn() + scaleIn(initialScale = 0.85f) + slideInVertically { it / 3 },
                 exit = fadeOut() + scaleOut(targetScale = 0.85f) + slideOutVertically { it / 3 }) {
                 CreateNavButton(onClick = {

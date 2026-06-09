@@ -90,7 +90,7 @@ fun SettingsScreen(
                 }
             }
 
-            SettingItem("关于刻纸 App", "v1.0.2") {
+            SettingItem("关于剪纸 App", "v1.0.2") {
                 // 暂时留空
             }
 

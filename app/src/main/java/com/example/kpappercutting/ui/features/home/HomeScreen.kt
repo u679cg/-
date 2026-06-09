@@ -354,7 +354,6 @@ fun TopSearchBar(
                     painter = painterResource(id = R.drawable.ic_back),
                     contentDescription = null,
                     tint = Color(0xFF2A211D),
-                    modifier = Modifier.size(26.dp)
                 )
             }
         }
