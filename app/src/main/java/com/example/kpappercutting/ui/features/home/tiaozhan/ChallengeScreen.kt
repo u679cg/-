@@ -209,24 +209,7 @@ fun ChallengeScreen(
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .width(32.dp + 20.dp + 20.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(0xFFD6D6D6))
-                                .border(2.dp, Color(0xFFFCF9F2), CircleShape).align(Alignment.CenterStart).zIndex(3f)
-                        )
-                        Box(
-                            modifier = Modifier.size(32.dp).offset(x = 20.dp).clip(CircleShape).background(Color(0xFFC4C4C4))
-                                .border(2.dp, Color(0xFFFCF9F2), CircleShape).zIndex(2f)
-                        )
-                        Box(
-                            modifier = Modifier.size(32.dp).offset(x = 40.dp).clip(CircleShape).background(Color(0xFFE0E0E0))
-                                .border(2.dp, Color(0xFFFCF9F2), CircleShape).zIndex(1f)
-                        )
-                    }
+                    ParticipantAvatarStack(response?.fullParticipantAvatarUrls.orEmpty())
 
                     Spacer(modifier = Modifier.width(12.dp))
                     Text("${response?.participantCount ?: 0}人已参与挑战", fontSize = 13.sp, color = Color(0xFF888888))
@@ -321,30 +304,25 @@ private fun ChallengeBody(challenge: ChallengeDto?, errorMessage: String) {
         modifier = Modifier.padding(bottom = 16.dp)
     )
 
-    val images = challenge?.fullInspirationImageUrls.orEmpty()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        repeat(2) { index ->
-            val url = images.getOrNull(index)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(0.85f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFDCEBCA)),
-                contentAlignment = Alignment.Center
+    val images = challenge?.fullInspirationImageUrls.orEmpty().take(6)
+    val tileCount = maxOf(2, images.size)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat((tileCount + 1) / 2) { rowIndex ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (url != null) {
-                    AsyncImage(
-                        model = url,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Text("灵感参考 ${index + 1}", color = Color(0xFF7A9E58))
+                repeat(2) { columnIndex ->
+                    val index = rowIndex * 2 + columnIndex
+                    if (index < tileCount) {
+                        InspirationImageTile(
+                            url = images.getOrNull(index),
+                            index = index,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -364,6 +342,58 @@ private fun ChallengeBody(challenge: ChallengeDto?, errorMessage: String) {
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Box(modifier = Modifier.weight(1f).height(1.dp).background(Color(0xFFEAEAEE)))
+    }
+}
+
+@Composable
+private fun InspirationImageTile(url: String?, index: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .aspectRatio(0.85f)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFDCEBCA)),
+        contentAlignment = Alignment.Center
+    ) {
+        if (url != null) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Text("灵感参考 ${index + 1}", color = Color(0xFF7A9E58))
+        }
+    }
+}
+
+@Composable
+private fun ParticipantAvatarStack(avatarUrls: List<String>) {
+    val visibleUrls = avatarUrls.take(3)
+    if (visibleUrls.isEmpty()) {
+        Box(modifier = Modifier.width(0.dp).height(32.dp))
+        return
+    }
+
+    Box(
+        modifier = Modifier
+            .height(32.dp)
+            .width(32.dp + (20 * (visibleUrls.size - 1)).dp)
+    ) {
+        visibleUrls.forEachIndexed { index, url ->
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(32.dp)
+                    .offset(x = (20 * index).dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFD6D6D6))
+                    .border(2.dp, Color(0xFFFCF9F2), CircleShape)
+                    .zIndex((visibleUrls.size - index).toFloat()),
+                contentScale = ContentScale.Crop
+            )
+        }
     }
 }
 

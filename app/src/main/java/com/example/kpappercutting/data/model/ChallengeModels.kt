@@ -25,8 +25,14 @@ data class CurrentChallengeResponse(
     val challenge: ChallengeDto?,
     val isExpired: Boolean = true,
     val participantCount: Int = 0,
+    val participantAvatarUrls: List<String>? = emptyList(),
     val userStatus: String = "NONE"
-)
+) {
+    val fullParticipantAvatarUrls: List<String>
+        get() = participantAvatarUrls
+            .orEmpty()
+            .mapNotNull { ApiService.getFullImageUrl(it.trim()) }
+}
 
 data class AdminChallengeResponse(
     val challenge: ChallengeDto,
