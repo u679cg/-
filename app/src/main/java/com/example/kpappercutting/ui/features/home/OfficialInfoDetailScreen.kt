@@ -60,6 +60,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -387,7 +388,7 @@ private fun OfficialInlineVideoPlayer(
 }
 
 @Composable
-private fun OfficialVideoFullscreenDialog(
+fun OfficialVideoFullscreenDialog(
     playerView: OfficialTextureVideoView,
     playbackState: OfficialVideoPlaybackState,
     positionMs: Long,
@@ -408,10 +409,23 @@ private fun OfficialVideoFullscreenDialog(
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
-            OfficialVideoView(
-                playerView = playerView,
-                modifier = Modifier.fillMaxSize()
-            )
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                val videoModifier = if (playerView.isLandscapeVideo()) {
+                    Modifier
+                        .width(maxHeight)
+                        .height(maxWidth)
+                        .graphicsLayer { rotationZ = 90f }
+                } else {
+                    Modifier.fillMaxSize()
+                }
+                OfficialVideoView(
+                    playerView = playerView,
+                    modifier = videoModifier
+                )
+            }
 
             OfficialVideoLoadingOverlay(
                 playbackState = playbackState,
@@ -649,7 +663,7 @@ private fun OfficialVideoLoadingOverlay(
     }
 }
 
-private enum class OfficialVideoPlaybackState {
+enum class OfficialVideoPlaybackState {
     IDLE,
     PREPARING,
     READY,
@@ -666,7 +680,7 @@ private fun formatVideoTime(timeMs: Long): String {
     return "%d:%02d".format(minutes, seconds)
 }
 
-private class OfficialTextureVideoView(
+class OfficialTextureVideoView(
     context: Context
 ) : FrameLayout(context), TextureView.SurfaceTextureListener {
     private val textureView = TextureView(context)
@@ -675,6 +689,8 @@ private class OfficialTextureVideoView(
     private var videoUrl: String = ""
     private var isPrepared = false
     private var shouldPlayWhenReady = false
+    private var videoWidthPx = 0
+    private var videoHeightPx = 0
     var stateListener: ((OfficialVideoPlaybackState) -> Unit)? = null
 
     init {
@@ -753,6 +769,10 @@ private class OfficialTextureVideoView(
         return runCatching {
             if (isPrepared) mediaPlayer?.duration?.toLong() ?: 0L else 0L
         }.getOrDefault(0L)
+    }
+
+    fun isLandscapeVideo(): Boolean {
+        return videoWidthPx > videoHeightPx && videoHeightPx > 0
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
@@ -846,6 +866,8 @@ private class OfficialTextureVideoView(
     }
 
     private fun updateVideoAspect(videoWidth: Int, videoHeight: Int) {
+        videoWidthPx = videoWidth
+        videoHeightPx = videoHeight
         if (videoWidth <= 0 || videoHeight <= 0 || width <= 0 || height <= 0) return
         val viewRatio = width.toFloat() / height.toFloat()
         val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()

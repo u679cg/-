@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.kpappercutting.ui.theme.PaperRed
-import com.example.kpappercutting.ui.theme.ProfileDarkBg
 
 @Composable
 fun RegisterScreen(onRegisterAndLogin: () -> Unit, onBackToLogin: () -> Unit) {
@@ -85,10 +84,6 @@ fun RegisterScreen(onRegisterAndLogin: () -> Unit, onBackToLogin: () -> Unit) {
 
         Button(
             onClick = {
-                if (username.isBlank() || password.isBlank()) {
-                    android.widget.Toast.makeText(context, "账号或密码不能为空", android.widget.Toast.LENGTH_SHORT).show()
-                    return@Button
-                }
                 viewModel.register(context, username, password, onRegisterAndLogin) { errorMsg ->
                     android.widget.Toast.makeText(context, errorMsg, android.widget.Toast.LENGTH_LONG).show()
                 }

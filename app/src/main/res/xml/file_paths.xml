@@ -9,4 +9,7 @@
     <cache-path
         name="shared_papercuts"
         path="shared_papercuts/" />
+    <cache-path
+        name="app_updates"
+        path="app_updates/" />
 </paths>

@@ -3,7 +3,6 @@ package com.example.kpappercutting.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -57,6 +56,9 @@ import com.example.kpappercutting.ui.features.culture.jingdianwenyang.PatternLis
 import com.example.kpappercutting.ui.features.home.HomeScreen
 import com.example.kpappercutting.ui.features.home.NotificationMessageScreen
 import com.example.kpappercutting.ui.features.home.OfficialInfoDetailScreen
+import com.example.kpappercutting.ui.features.home.OfficialTextureVideoView
+import com.example.kpappercutting.ui.features.home.OfficialVideoFullscreenDialog
+import com.example.kpappercutting.ui.features.home.OfficialVideoPlaybackState
 import com.example.kpappercutting.ui.features.home.SearchPostScreen
 import com.example.kpappercutting.ui.features.home.jiefu.JieFuScreen
 import com.example.kpappercutting.ui.features.home.kepu.KePuCollectionScreen
@@ -74,6 +76,7 @@ import com.example.kpappercutting.ui.features.profile.ProfileScreen
 import com.example.kpappercutting.ui.features.profile.SettingsScreen
 import com.example.kpappercutting.ui.features.profile.UserProfileScreen
 import com.example.kpappercutting.ui.theme.PaperRed
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class Screen {
@@ -154,16 +157,50 @@ fun AppSkeleton() {
         var jieFuRefreshKey by remember { mutableIntStateOf(0) }
         var challengeRefreshKey by remember { mutableIntStateOf(0) }
         var hasUnreadNotifications by remember { mutableStateOf(false) }
+        var techniqueVideoUrl by remember { mutableStateOf("") }
+        var techniqueVideoPlaybackState by remember { mutableStateOf(OfficialVideoPlaybackState.IDLE) }
+        var techniqueVideoPositionMs by remember { mutableStateOf(0L) }
+        var techniqueVideoDurationMs by remember { mutableStateOf(0L) }
         val isDraftSaving = CreateSessionMemoryStore.isSavingDraft
         val blockingOverlayProgress = CreateSessionMemoryStore.blockingOverlayProgress
         val blockingOverlayMessage = CreateSessionMemoryStore.blockingOverlayMessage
             ?: if (isDraftSaving) "保存草稿中" else null
         val appScope = rememberCoroutineScope()
         val apiService = remember { ApiService.create() }
+        val techniqueVideoPlayerView = remember(techniqueVideoUrl) {
+            techniqueVideoUrl
+                .takeIf { it.isNotBlank() }
+                ?.let { url ->
+                    OfficialTextureVideoView(context).apply {
+                        stateListener = { techniqueVideoPlaybackState = it }
+                        preload(url)
+                    }
+                }
+        }
 
         // 【新增】：在父层统一创建 CommunityViewModel，由列表页和详情页共享
         val communityViewModel: CommunityViewModel = viewModel()
         val kePuViewModel: KePuViewModel = viewModel()
+
+        DisposableEffect(techniqueVideoPlayerView) {
+            onDispose {
+                techniqueVideoPlayerView?.release()
+            }
+        }
+
+        LaunchedEffect(techniqueVideoUrl, techniqueVideoPlayerView) {
+            if (techniqueVideoUrl.isNotBlank()) {
+                techniqueVideoPlayerView?.play(techniqueVideoUrl)
+            }
+        }
+
+        LaunchedEffect(techniqueVideoPlayerView, techniqueVideoPlaybackState) {
+            while (techniqueVideoPlayerView != null) {
+                techniqueVideoPositionMs = techniqueVideoPlayerView.currentPositionMs()
+                techniqueVideoDurationMs = techniqueVideoPlayerView.durationMs()
+                delay(250)
+            }
+        }
 
         StatusBarIconColorEffect(
             useDarkIcons = blockingOverlayMessage == null &&
@@ -275,17 +312,12 @@ fun AppSkeleton() {
         }
 
         fun openTechniqueVideo(technique: CultureTechnique) {
-            if (technique.videoUrl.isBlank()) {
+            val videoUrl = technique.fullVideoUrl.ifBlank { technique.videoUrl }
+            if (videoUrl.isBlank()) {
                 Toast.makeText(context, "视频地址待配置", Toast.LENGTH_SHORT).show()
                 return
             }
-
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(technique.videoUrl))
-            runCatching {
-                context.startActivity(intent)
-            }.onFailure {
-                Toast.makeText(context, "无法打开视频链接", Toast.LENGTH_SHORT).show()
-            }
+            techniqueVideoUrl = videoUrl
         }
 
         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -698,6 +730,20 @@ fun AppSkeleton() {
                 DraftSavingOverlay(
                     message = message,
                     progress = blockingOverlayProgress
+                )
+            }
+
+            techniqueVideoPlayerView?.let { playerView ->
+                OfficialVideoFullscreenDialog(
+                    playerView = playerView,
+                    playbackState = techniqueVideoPlaybackState,
+                    positionMs = techniqueVideoPositionMs,
+                    durationMs = techniqueVideoDurationMs,
+                    onTogglePlayPause = { playerView.togglePlayPause() },
+                    onSeek = { positionMs -> playerView.seekTo(positionMs) },
+                    onDismiss = {
+                        techniqueVideoUrl = ""
+                    }
                 )
             }
         }
