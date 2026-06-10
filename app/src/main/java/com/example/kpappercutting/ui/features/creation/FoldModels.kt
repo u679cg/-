@@ -382,7 +382,7 @@ object FoldCanvasRegistry {
         return FoldCanvasSpec(
             foldType = FoldType.HALF_FOLD,
             foldMode = FoldMode.NONE,
-            canvasMode = CanvasMode.SPECIAL_SHAPE,
+            canvasMode = CanvasMode.SECTOR,
             shapeType = CanvasShapeType.SQUARE,
             basePaperShapeOverride = PaperShape.SQUARE,
             polygonPoints = listOf(

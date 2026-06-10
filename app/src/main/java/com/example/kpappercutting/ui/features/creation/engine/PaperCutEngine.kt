@@ -274,7 +274,6 @@ class PaperCutEngine {
     }
 
     fun exportDraftState(): PaperDraftStateDto {
-        transformMatrix.getValues(matrixValues)
         val saveTraditionalFoldedBaseline = isFolded && !isManualCreaseFolded()
         val draftPreFoldPaperPath = if (saveTraditionalFoldedBaseline) {
             buildExpandedPaperPath()
@@ -294,7 +293,7 @@ class PaperCutEngine {
             foldMode = foldMode,
             selectedCanvasMode = currentCanvasSpec.canvasMode,
             isFolded = isFolded,
-            transformValues = matrixValues.toList(),
+            transformValues = identityTransformValues(),
             mainPath = PathDto.fromPath(mainPath) ?: PathDto(),
             sketchBitmap = sketchBitmap.deepCopy(),
             preFoldPaperPath = PathDto.fromPath(draftPreFoldPaperPath),
@@ -322,6 +321,19 @@ class PaperCutEngine {
     }
 
     fun importDraftState(dto: PaperDraftStateDto) {
+        val attachedCanvasWidth = canvasWidth
+        val attachedCanvasHeight = canvasHeight
+        val targetCanvasWidth = if (attachedCanvasWidth > 0 && attachedCanvasHeight > 0) {
+            attachedCanvasWidth
+        } else {
+            dto.canvasWidth
+        }
+        val targetCanvasHeight = if (attachedCanvasWidth > 0 && attachedCanvasHeight > 0) {
+            attachedCanvasHeight
+        } else {
+            dto.canvasHeight
+        }
+
         canvasWidth = dto.canvasWidth
         canvasHeight = dto.canvasHeight
         selectedShape = dto.selectedShape
@@ -379,11 +391,7 @@ class PaperCutEngine {
         manualFoldActiveCount = dto.manualFoldActiveCount.coerceIn(0, manualFoldStack.size)
         usesExpandedFoldSnapshotBaseline = dto.usesExpandedFoldSnapshot && isFolded && manualFoldActiveCount == 0
         expandedFoldSnapshotEdited = false
-        transformMatrix.setValues(
-            dto.transformValues.takeIf { it.size == 9 }?.toFloatArray() ?: FloatArray(9).also {
-                Matrix().getValues(it)
-            }
-        )
+        resetTransform()
         syncManualFoldTopFields()
         if (manualFoldActiveCount > 0) {
             mainPath = dto.mainPath.toPath()
@@ -397,6 +405,15 @@ class PaperCutEngine {
         }
         undoStack.clear()
         redoStack.clear()
+        if (
+            targetCanvasWidth > 0 &&
+            targetCanvasHeight > 0 &&
+            (targetCanvasWidth != canvasWidth || targetCanvasHeight != canvasHeight)
+        ) {
+            resizeCanvas(targetCanvasWidth, targetCanvasHeight)
+        } else {
+            resetTransform()
+        }
         strokeActive = false
         strokePendingEntry = false
         drawingPath.reset()
@@ -414,9 +431,10 @@ class PaperCutEngine {
         selectedEraserSize = sessionState.selectedEraserSize
         selectedPaperColor = sessionState.selectedPaperColor
         foldMode = sessionState.foldMode
-        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+        currentCanvasSpec = canvasSpecFor(
             foldMode = sessionState.foldMode,
-            canvasMode = sessionState.selectedCanvasMode
+            canvasMode = sessionState.selectedCanvasMode,
+            selectedShape = sessionState.selectedShape
         )
         isFolded = sessionState.isFolded
         renderVersionInternal = sessionState.renderVersion
@@ -568,9 +586,10 @@ class PaperCutEngine {
         loadedBitmap = null
         isFolded = false
         foldMode = preservedFoldMode
-        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+        currentCanvasSpec = canvasSpecFor(
             foldMode = preservedFoldMode,
-            canvasMode = preservedCanvasMode
+            canvasMode = preservedCanvasMode,
+            selectedShape = selectedShape
         )
         rebuildPaperPath(clearSketch = true, resetHistory = true)
 
@@ -639,11 +658,9 @@ class PaperCutEngine {
         val output = Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
         val outputCanvas = Canvas(output)
         if (isManualCreaseFolded()) {
-            manualFoldedCompositeBitmap?.let { folded ->
-                outputCanvas.drawBitmap(folded, 0f, 0f, null)
-                sketchBitmap?.let { outputCanvas.drawBitmap(it, 0f, 0f, null) }
-                return output
-            }
+            drawPaperContent(outputCanvas, mainPath)
+            sketchBitmap?.let { outputCanvas.drawBitmap(it, 0f, 0f, null) }
+            return output
         }
         drawPaperContent(outputCanvas, mainPath)
         sketchBitmap?.let { outputCanvas.drawBitmap(it, 0f, 0f, null) }
@@ -837,7 +854,11 @@ class PaperCutEngine {
         currentCanvasSpec = spec
         foldMode = spec.foldMode
 
-        enterFoldedState(preservedRemovedArea)
+        if (foldMode == FoldMode.NONE) {
+            enterUnfoldedState(preservedRemovedArea)
+        } else {
+            enterFoldedState(preservedRemovedArea)
+        }
         resetTransform()
         bumpRenderVersion()
     }
@@ -1026,9 +1047,6 @@ class PaperCutEngine {
         if (isManualCreaseFolded()) {
             drawPaperContent(canvas, mainPath)
             renderedBase = true
-            manualFoldedCompositeBitmap?.let { bitmap ->
-                canvas.drawBitmap(bitmap, 0f, 0f, null)
-            }
             sketchBitmap?.let { bitmap ->
                 canvas.drawBitmap(bitmap, 0f, 0f, null)
             }
@@ -1953,9 +1971,10 @@ class PaperCutEngine {
         applyPaperColor(selectedPaperColor)
         selectedShape = snapshot.shape
         foldMode = snapshot.foldMode
-        currentCanvasSpec = FoldCanvasRegistry.getCanvasSpec(
+        currentCanvasSpec = canvasSpecFor(
             foldMode = snapshot.foldMode,
-            canvasMode = snapshot.selectedCanvasMode
+            canvasMode = snapshot.selectedCanvasMode,
+            selectedShape = snapshot.shape
         )
         isFolded = snapshot.isFolded
         preFoldPaperPath = snapshot.preFoldPaperPath?.let(::Path)
@@ -2204,6 +2223,12 @@ class PaperCutEngine {
         invalidateDisplayMatrices()
     }
 
+    private fun identityTransformValues(): List<Float> {
+        val values = FloatArray(9)
+        Matrix().getValues(values)
+        return values.toList()
+    }
+
     private fun updatePaperRegion() {
         if (canvasWidth <= 0 || canvasHeight <= 0) {
             paperRegion = Region()
@@ -2247,6 +2272,37 @@ class PaperCutEngine {
         isFolded = true
         usesExpandedFoldSnapshotBaseline = false
         expandedFoldSnapshotEdited = false
+        updatePaperRegion()
+        invalidateDisplayMatrices(baseMatrixChanged = true)
+    }
+
+    private fun enterUnfoldedState(removedArea: Path? = null) {
+        if (canvasWidth == 0 || canvasHeight == 0) return
+        val unfoldBasePath = buildUnfoldBasePath(currentCanvasSpec)
+        val removedFromUnfoldedBase = removedArea ?: captureRemovedArea(unfoldBasePath, mainPath)
+        mainPath = Path(unfoldBasePath).apply {
+            op(removedFromUnfoldedBase, Path.Op.DIFFERENCE)
+        }
+        preFoldPaperPath = null
+        preFoldSketchBitmap = null
+        foldedBasePath = null
+        foldedBaseSketchBitmap = null
+        manualFoldedPath = null
+        manualUnfoldedPath = null
+        manualUnfoldedSketchBitmap = null
+        manualCrease = null
+        manualFoldedCompositeBitmap = null
+        manualFoldStack.clear()
+        manualFoldActiveCount = 0
+        isFolded = false
+        usesExpandedFoldSnapshotBaseline = false
+        expandedFoldSnapshotEdited = false
+        sketchBitmap = clipBitmapToPath(sketchBitmap, mainPath)
+            ?: Bitmap.createBitmap(canvasWidth, canvasHeight, Bitmap.Config.ARGB_8888)
+        sketchCanvas = Canvas(sketchBitmap!!)
+        strokeActive = false
+        strokePendingEntry = false
+        drawingPath.reset()
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
     }
@@ -2429,6 +2485,18 @@ class PaperCutEngine {
         canvasMode: CanvasMode,
         selectedShape: PaperShape
     ): FoldCanvasSpec {
+        return canvasSpecFor(
+            foldMode = foldMode,
+            canvasMode = canvasMode,
+            selectedShape = selectedShape
+        )
+    }
+
+    private fun canvasSpecFor(
+        foldMode: FoldMode,
+        canvasMode: CanvasMode,
+        selectedShape: PaperShape
+    ): FoldCanvasSpec {
         return if (foldMode == FoldMode.NONE || selectedShape == PaperShape.SQUARE) {
             FoldCanvasRegistry.getFreeCreateCanvasSpec()
         } else {
@@ -2456,7 +2524,13 @@ class PaperCutEngine {
         val oldHeight = canvasHeight
         val scaleX = newWidth.toFloat() / oldWidth.toFloat()
         val scaleY = newHeight.toFloat() / oldHeight.toFloat()
-        val scaleMatrix = Matrix().apply { setScale(scaleX, scaleY) }
+        val scale = minOf(scaleX, scaleY)
+        val translateX = (newWidth - oldWidth * scale) / 2f
+        val translateY = (newHeight - oldHeight * scale) / 2f
+        val scaleMatrix = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate(translateX, translateY)
+        }
 
         canvasWidth = newWidth
         canvasHeight = newHeight
@@ -2470,43 +2544,37 @@ class PaperCutEngine {
         drawingPath.transform(scaleMatrix)
         preFoldPaperPath = preFoldPaperPath?.scaled(scaleMatrix)
         foldedBasePath = foldedBasePath?.scaled(scaleMatrix)
-        preFoldSketchBitmap = preFoldSketchBitmap.scaled(newWidth, newHeight)
-        foldedBaseSketchBitmap = foldedBaseSketchBitmap.scaled(newWidth, newHeight)
+        preFoldSketchBitmap = preFoldSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
+        foldedBaseSketchBitmap = foldedBaseSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
         manualFoldedPath = manualFoldedPath?.scaled(scaleMatrix)
         manualUnfoldedPath = manualUnfoldedPath?.scaled(scaleMatrix)
-        manualUnfoldedSketchBitmap = manualUnfoldedSketchBitmap.scaled(newWidth, newHeight)
+        manualUnfoldedSketchBitmap = manualUnfoldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
         manualCrease = manualCrease?.let { crease ->
             crease.copy(
-                center = Offset(
-                    x = crease.center.x * scaleX,
-                    y = crease.center.y * scaleY
-                ),
-                length = crease.length * minOf(scaleX, scaleY)
+                center = crease.center.transformedBy(scale, translateX, translateY),
+                length = crease.length * scale
             )
         }
         manualFoldStack = manualFoldStack.map { record ->
             record.copy(
                 foldedPath = record.foldedPath.scaled(scaleMatrix),
                 unfoldedPath = record.unfoldedPath.scaled(scaleMatrix),
-                unfoldedSketchBitmap = record.unfoldedSketchBitmap.scaled(newWidth, newHeight),
-                foldedSketchBitmap = record.foldedSketchBitmap.scaled(newWidth, newHeight),
+                unfoldedSketchBitmap = record.unfoldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
+                foldedSketchBitmap = record.foldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                 crease = record.crease.copy(
-                    center = Offset(
-                        x = record.crease.center.x * scaleX,
-                        y = record.crease.center.y * scaleY
-                    ),
-                    length = record.crease.length * minOf(scaleX, scaleY)
+                    center = record.crease.center.transformedBy(scale, translateX, translateY),
+                    length = record.crease.length * scale
                 ),
-                foldedCompositeBitmap = record.foldedCompositeBitmap.scaled(newWidth, newHeight)
+                foldedCompositeBitmap = record.foldedCompositeBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
             )
         }.toMutableList()
         syncManualFoldTopFields()
-        sketchBitmap = sketchBitmap.scaled(newWidth, newHeight)
+        sketchBitmap = sketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
             ?: Bitmap.createBitmap(newWidth, newHeight, Bitmap.Config.ARGB_8888)
         sketchCanvas = Canvas(sketchBitmap!!)
 
-        resizeHistoryStack(undoStack, scaleMatrix, newWidth, newHeight, scaleX, scaleY)
-        resizeHistoryStack(redoStack, scaleMatrix, newWidth, newHeight, scaleX, scaleY)
+        resizeHistoryStack(undoStack, scaleMatrix, newWidth, newHeight, scale, translateX, translateY)
+        resizeHistoryStack(redoStack, scaleMatrix, newWidth, newHeight, scale, translateX, translateY)
 
         strokeActive = false
         strokePendingEntry = false
@@ -2692,46 +2760,41 @@ class PaperCutEngine {
         scaleMatrix: Matrix,
         newWidth: Int,
         newHeight: Int,
-        scaleX: Float,
-        scaleY: Float
+        scale: Float,
+        translateX: Float,
+        translateY: Float
     ) {
         if (stack.isEmpty()) return
 
         val resizedSnapshots = stack.map { snapshot ->
             snapshot.copy(
                 paperPath = snapshot.paperPath.scaled(scaleMatrix),
-                sketchBitmap = snapshot.sketchBitmap.scaled(newWidth, newHeight),
+                sketchBitmap = snapshot.sketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                 preFoldPaperPath = snapshot.preFoldPaperPath?.scaled(scaleMatrix),
-                preFoldSketchBitmap = snapshot.preFoldSketchBitmap.scaled(newWidth, newHeight),
+                preFoldSketchBitmap = snapshot.preFoldSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                 foldedBasePath = snapshot.foldedBasePath?.scaled(scaleMatrix),
-                foldedBaseSketchBitmap = snapshot.foldedBaseSketchBitmap.scaled(newWidth, newHeight),
+                foldedBaseSketchBitmap = snapshot.foldedBaseSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                 manualFoldedPath = snapshot.manualFoldedPath?.scaled(scaleMatrix),
                 manualUnfoldedPath = snapshot.manualUnfoldedPath?.scaled(scaleMatrix),
-                manualUnfoldedSketchBitmap = snapshot.manualUnfoldedSketchBitmap.scaled(newWidth, newHeight),
-                manualFoldedCompositeBitmap = snapshot.manualFoldedCompositeBitmap.scaled(newWidth, newHeight),
+                manualUnfoldedSketchBitmap = snapshot.manualUnfoldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
+                manualFoldedCompositeBitmap = snapshot.manualFoldedCompositeBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                 manualFoldStack = snapshot.manualFoldStack.map { record ->
                     record.copy(
                         foldedPath = record.foldedPath.scaled(scaleMatrix),
                         unfoldedPath = record.unfoldedPath.scaled(scaleMatrix),
-                        unfoldedSketchBitmap = record.unfoldedSketchBitmap.scaled(newWidth, newHeight),
-                        foldedSketchBitmap = record.foldedSketchBitmap.scaled(newWidth, newHeight),
+                        unfoldedSketchBitmap = record.unfoldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
+                        foldedSketchBitmap = record.foldedSketchBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY),
                         crease = record.crease.copy(
-                            center = Offset(
-                                x = record.crease.center.x * scaleX,
-                                y = record.crease.center.y * scaleY
-                            ),
-                            length = record.crease.length * minOf(scaleX, scaleY)
+                            center = record.crease.center.transformedBy(scale, translateX, translateY),
+                            length = record.crease.length * scale
                         ),
-                        foldedCompositeBitmap = record.foldedCompositeBitmap.scaled(newWidth, newHeight)
+                        foldedCompositeBitmap = record.foldedCompositeBitmap.scaledToCanvas(newWidth, newHeight, scale, translateX, translateY)
                     )
                 },
                 manualCrease = snapshot.manualCrease?.let { crease ->
                     crease.copy(
-                        center = Offset(
-                            x = crease.center.x * scaleX,
-                            y = crease.center.y * scaleY
-                        ),
-                        length = crease.length * minOf(scaleX, scaleY)
+                        center = crease.center.transformedBy(scale, translateX, translateY),
+                        length = crease.length * scale
                     )
                 }
             )
@@ -2821,11 +2884,42 @@ private fun Bitmap?.deepCopy(): Bitmap? {
     return copy(Bitmap.Config.ARGB_8888, true)
 }
 
-private fun Bitmap?.scaled(width: Int, height: Int): Bitmap? {
+private fun Bitmap?.scaledToCanvas(
+    width: Int,
+    height: Int,
+    scale: Float,
+    translateX: Float,
+    translateY: Float
+): Bitmap? {
     if (this == null) return null
-    return Bitmap.createScaledBitmap(this, width, height, true)
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    Canvas(output).drawBitmap(
+        this,
+        null,
+        RectF(
+            translateX,
+            translateY,
+            translateX + this.width * scale,
+            translateY + this.height * scale
+        ),
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            isDither = true
+        }
+    )
+    return output
 }
 
 private fun Path.scaled(matrix: Matrix): Path {
     return Path(this).apply { transform(matrix) }
+}
+
+private fun Offset.transformedBy(
+    scale: Float,
+    translateX: Float,
+    translateY: Float
+): Offset {
+    return Offset(
+        x = x * scale + translateX,
+        y = y * scale + translateY
+    )
 }
