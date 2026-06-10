@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.data.model.ChallengeDto
 import com.example.kpappercutting.ui.NoRippleIconButton
 import com.example.kpappercutting.ui.ambientShadow
@@ -355,7 +355,7 @@ private fun InspirationImageTile(url: String?, index: Int, modifier: Modifier = 
         contentAlignment = Alignment.Center
     ) {
         if (url != null) {
-            AsyncImage(
+            AppAsyncImage(
                 model = url,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
@@ -381,7 +381,7 @@ private fun ParticipantAvatarStack(avatarUrls: List<String>) {
             .width(32.dp + (20 * (visibleUrls.size - 1)).dp)
     ) {
         visibleUrls.forEachIndexed { index, url ->
-            AsyncImage(
+            AppAsyncImage(
                 model = url,
                 contentDescription = null,
                 modifier = Modifier

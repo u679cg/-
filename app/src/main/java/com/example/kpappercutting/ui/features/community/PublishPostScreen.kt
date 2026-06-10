@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.ui.theme.PaperRed
 import java.util.Locale
@@ -337,7 +337,7 @@ private fun ImagePickerGrid(
     ) {
         selectedImageUris.forEach { uri ->
             Box(modifier = Modifier.size(96.dp)) {
-                AsyncImage(
+                AppAsyncImage(
                     model = uri,
                     contentDescription = null,
                     modifier = Modifier

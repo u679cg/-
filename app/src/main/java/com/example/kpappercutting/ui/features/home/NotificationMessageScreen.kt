@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.InteractionNotification
@@ -187,7 +187,7 @@ private fun NotificationMessageItem(
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
+        AppAsyncImage(
             model = message.actor?.fullAvatarUrl,
             contentDescription = null,
             modifier = Modifier
@@ -217,7 +217,7 @@ private fun NotificationMessageItem(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        AsyncImage(
+        AppAsyncImage(
             model = message.fullPostImageUrl,
             contentDescription = null,
             modifier = Modifier

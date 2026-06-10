@@ -50,7 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.Comment
 import com.example.kpappercutting.data.model.Post
@@ -777,7 +777,7 @@ private fun ImagePreviewDialog(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                AsyncImage(
+                AppAsyncImage(
                     model = imageUrls[page],
                     contentDescription = null,
                     modifier = Modifier
@@ -832,7 +832,7 @@ fun CommentItem(
             .padding(start = if (isReply) 64.dp else 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp),
         verticalAlignment = Alignment.Top
     ) {
-        AsyncImage(
+        AppAsyncImage(
             model = comment.author.fullAvatarUrl,
             contentDescription = null,
             modifier = Modifier

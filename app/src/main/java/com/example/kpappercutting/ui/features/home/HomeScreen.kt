@@ -42,7 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.OfficialInfoCategories
 import com.example.kpappercutting.data.model.OfficialInfoItem
@@ -248,7 +248,7 @@ private fun OfficialInfoCard(
                     .background(Color(0xFFEFE5D8)),
                 contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
+                AppAsyncImage(
                     model = item.fullCoverImageUrl,
                     contentDescription = item.title,
                     modifier = Modifier.fillMaxSize(),
@@ -453,7 +453,7 @@ fun PromotionCard(bannerUrls: List<String> = emptyList()) {
         ) { page ->
             val remoteUrl = bannerUrls.getOrNull(page)
             if (remoteUrl != null) {
-                AsyncImage(
+                AppAsyncImage(
                     model = remoteUrl,
                     contentDescription = "Promotion banner ${page + 1}",
                     error = painterResource(id = R.drawable.banner_1),

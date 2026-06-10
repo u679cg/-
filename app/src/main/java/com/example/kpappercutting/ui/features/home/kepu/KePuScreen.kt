@@ -77,7 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
@@ -853,7 +853,7 @@ private fun ImagePickerStrip(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         imageUris.forEach { uri ->
             Box(modifier = Modifier.size(72.dp)) {
-                AsyncImage(
+                AppAsyncImage(
                     model = uri,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color.White),

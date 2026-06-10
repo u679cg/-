@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import coil.request.ImageRequest
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
@@ -187,7 +187,7 @@ fun ProfileScreen(
                 .clickable { backgroundLauncher.launch("image/*") }
             ) {
                 if (uiState.backgroundUrl.isNotEmpty()) {
-                    AsyncImage(
+                    AppAsyncImage(
                         model = uiState.backgroundUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
@@ -258,7 +258,7 @@ fun ProfileScreen(
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AsyncImage(
+                    AppAsyncImage(
                         model = uiState.avatarUrl,
                         contentDescription = null,
                         modifier = Modifier.size(32.dp).clip(CircleShape),
@@ -300,7 +300,7 @@ fun ProfileHeaderSection(
                 contentAlignment = Alignment.Center
             ) {
                 if (uiState.avatarUrl.isNotEmpty()) {
-                    AsyncImage(model = uiState.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    AppAsyncImage(model = uiState.avatarUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
                     Icon(
                         imageVector = Icons.Default.Home,
@@ -561,7 +561,7 @@ private fun DraftBoxEntryCard(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
+            AppAsyncImage(
                 model = firstDraft.toDraftImageModel(context),
                 contentDescription = null,
                 modifier = Modifier

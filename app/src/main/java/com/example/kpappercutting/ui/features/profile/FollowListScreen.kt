@@ -48,7 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.UserProfile
@@ -253,7 +253,7 @@ private fun FollowUserRow(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AsyncImage(
+            AppAsyncImage(
                 model = user.fullAvatarUrl,
                 contentDescription = null,
                 modifier = Modifier

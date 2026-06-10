@@ -69,7 +69,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.GalleryExporter
@@ -383,7 +383,7 @@ private fun PromptInputBox(
                     )
                     .size(128.dp)
             ) {
-                AsyncImage(
+                AppAsyncImage(
                     model = Uri.parse(uriString),
                     contentDescription = "参考图片",
                     modifier = Modifier

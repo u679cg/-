@@ -50,7 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.PrefsHelper
 import com.example.kpappercutting.data.UserSession
@@ -418,7 +418,7 @@ private fun UserProfileHeader(
                 .height(headerImageHeight)
                 .background(UserProfileDarkBg)
         ) {
-            AsyncImage(
+            AppAsyncImage(
                 model = user.fullBackgroundUrl,
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
@@ -462,7 +462,7 @@ private fun UserProfileHeader(
                     .padding(top = avatarTopPadding, start = 24.dp, end = 24.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
+                AppAsyncImage(
                     model = user.fullAvatarUrl,
                     contentDescription = null,
                     modifier = Modifier

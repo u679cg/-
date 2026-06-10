@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.R
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.data.UserSession
 import com.example.kpappercutting.data.model.FortuneCardDto
 import com.example.kpappercutting.ui.theme.PaperRed
@@ -387,7 +387,7 @@ private fun FortuneCardFaceBase(
                 contentAlignment = Alignment.Center
             ) {
                 if (card.fullPatternImageUrl != null) {
-                    AsyncImage(
+                    AppAsyncImage(
                         model = card.fullPatternImageUrl,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
@@ -498,7 +498,7 @@ private fun CollectedCardImage(
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (card.fullPatternImageUrl != null) {
-                AsyncImage(
+                AppAsyncImage(
                     model = card.fullPatternImageUrl,
                     contentDescription = null,
                     modifier = Modifier.fillMaxSize(),

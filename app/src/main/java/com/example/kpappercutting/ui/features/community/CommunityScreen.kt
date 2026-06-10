@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -25,6 +28,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -33,7 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
+import com.example.kpappercutting.ui.components.ImageLoadingShimmer
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import com.example.kpappercutting.data.model.Post
@@ -298,7 +303,7 @@ fun PostItemCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AsyncImage(
+                AppAsyncImage(
                     model = post.author.fullAvatarUrl,  // 使用 fullAvatarUrl
                     contentDescription = null,
                     modifier = Modifier
@@ -476,7 +481,7 @@ private fun PostImageGrid(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 rowImages.forEachIndexed { columnIndex, url ->
                     val index = rowIndex * columns + columnIndex
-                    AsyncImage(
+                    AppAsyncImage(
                         model = url,
                         contentDescription = null,
                         modifier = Modifier
@@ -507,6 +512,11 @@ private fun SinglePostImage(
     BoxWithConstraints {
         val painter = rememberAsyncImagePainter(model = imageUrl)
         val successState = painter.state as? AsyncImagePainter.State.Success
+        val imageAlpha by animateFloatAsState(
+            targetValue = if (successState != null) 1f else 0f,
+            animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+            label = "single_post_image_fade_in"
+        )
         val drawable = successState?.result?.drawable
         val intrinsicWidth = drawable?.intrinsicWidth?.takeIf { it > 0 } ?: 1
         val intrinsicHeight = drawable?.intrinsicHeight?.takeIf { it > 0 } ?: 1
@@ -522,9 +532,7 @@ private fun SinglePostImage(
         val displayWidth = targetWidth.coerceAtMost(maxWidth)
         val displayHeight = if (!isLongImage && targetWidth > maxWidth) maxWidth / aspectRatio else targetHeight
 
-        Image(
-            painter = painter,
-            contentDescription = null,
+        Box(
             modifier = Modifier
                 .size(width = displayWidth, height = displayHeight)
                 .clip(RoundedCornerShape(4.dp))
@@ -536,8 +544,19 @@ private fun SinglePostImage(
                         Modifier
                     }
                 ),
-            contentScale = if (isLongImage) ContentScale.Crop else ContentScale.Fit
-        )
+        ) {
+            if (successState == null) {
+                ImageLoadingShimmer(modifier = Modifier.fillMaxSize())
+            }
+            Image(
+                painter = painter,
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(imageAlpha),
+                contentScale = if (isLongImage) ContentScale.Crop else ContentScale.Fit
+            )
+        }
     }
 }
 

@@ -66,14 +66,20 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.OfficialInfoItem
+import com.example.kpappercutting.data.network.MediaResourceCache
 import com.example.kpappercutting.ui.noRippleClickable
 import com.example.kpappercutting.ui.theme.BackgroundCream
 import com.example.kpappercutting.ui.theme.PanmenFontFamily
 import com.example.kpappercutting.ui.theme.PaperRed
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val OfficialDetailInk = Color(0xFF2F2A25)
 private val OfficialDetailMuted = Color(0xFF9B7A68)
@@ -293,7 +299,7 @@ private fun OfficialCoverCard(
                 )
             }
         } else {
-            AsyncImage(
+            AppAsyncImage(
                 model = item.fullCoverImageUrl,
                 contentDescription = item.title,
                 modifier = Modifier.fillMaxSize(),
@@ -691,6 +697,8 @@ class OfficialTextureVideoView(
     private var shouldPlayWhenReady = false
     private var videoWidthPx = 0
     private var videoHeightPx = 0
+    private val playbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var prepareJob: Job? = null
     var stateListener: ((OfficialVideoPlaybackState) -> Unit)? = null
 
     init {
@@ -794,14 +802,27 @@ class OfficialTextureVideoView(
 
     private fun prepare(url: String, playWhenReady: Boolean) {
         if (url.isBlank()) return
-        releasePlayer()
+        prepareJob?.cancel()
+        releasePlayer(cancelPrepare = false)
         videoUrl = url
         shouldPlayWhenReady = playWhenReady
         isPrepared = false
         reportState(OfficialVideoPlaybackState.PREPARING)
+        prepareJob = playbackScope.launch {
+            val dataUri = runCatching {
+                MediaResourceCache.resolveVideoUri(context.applicationContext, url)
+            }.getOrElse {
+                Uri.parse(url)
+            }
+            if (videoUrl != url) return@launch
+            preparePlayer(dataUri)
+        }
+    }
+
+    private fun preparePlayer(dataUri: Uri) {
         try {
             mediaPlayer = MediaPlayer().apply {
-                setDataSource(context, Uri.parse(url))
+                setDataSource(context, dataUri)
                 videoSurface?.let { surface ->
                     setSurface(surface)
                 }
@@ -883,7 +904,11 @@ class OfficialTextureVideoView(
         textureView.layoutParams = layoutParams
     }
 
-    private fun releasePlayer() {
+    private fun releasePlayer(cancelPrepare: Boolean = true) {
+        if (cancelPrepare) {
+            prepareJob?.cancel()
+            prepareJob = null
+        }
         mediaPlayer?.let { player ->
             try {
                 player.reset()

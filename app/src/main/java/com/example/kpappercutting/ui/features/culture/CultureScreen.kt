@@ -55,7 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.model.CultureEra
 import com.example.kpappercutting.data.model.CulturePattern
@@ -107,7 +107,7 @@ private fun CultureScreenContent(
             .background(BackgroundCream)
     ) {
         if (uiState.bannerUrl != null) {
-            AsyncImage(
+            AppAsyncImage(
                 model = uiState.bannerUrl,
                 contentDescription = null,
                 error = painterResource(id = R.drawable.culture_header),
@@ -192,7 +192,7 @@ private fun CultureHeader(
             .clipToBounds()
     ) {
         if (bannerUrl != null) {
-            AsyncImage(
+            AppAsyncImage(
                 model = bannerUrl,
                 contentDescription = "剪纸文化艺术头图",
                 error = painterResource(id = R.drawable.culture_header),

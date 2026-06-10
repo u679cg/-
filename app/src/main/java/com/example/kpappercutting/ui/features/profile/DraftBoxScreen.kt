@@ -53,7 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
-import coil.compose.AsyncImage
+import com.example.kpappercutting.ui.components.AppAsyncImage
 import coil.request.ImageRequest
 import com.example.kpappercutting.R
 import com.example.kpappercutting.data.draft.DraftEntity
@@ -280,7 +280,7 @@ private fun DraftGridCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(8.dp)) {
-            AsyncImage(
+            AppAsyncImage(
                 model = draft.toImageModel(context),
                 contentDescription = null,
                 modifier = Modifier
