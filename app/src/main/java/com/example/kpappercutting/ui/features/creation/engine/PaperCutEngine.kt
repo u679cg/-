@@ -104,6 +104,11 @@ class PaperCutEngine {
         val foldedCompositeBitmap: Bitmap?
     )
 
+    private data class FoldViewState(
+        val isFolded: Boolean,
+        val manualFoldActiveCount: Int
+    )
+
     private val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#B02621")
         style = Paint.Style.FILL
@@ -986,21 +991,25 @@ class PaperCutEngine {
 
     fun undo() {
         if (undoStack.size <= 1) return
+        val foldViewState = currentFoldViewState()
         val current = undoStack.removeAt(undoStack.lastIndex)
         redoStack += current
         restoreSnapshot(undoStack.last())
+        restoreFoldViewState(foldViewState)
         editRevisionInternal++
         bumpRenderVersion()
     }
 
     fun redo() {
         val snapshot = redoStack.removeLastOrNull() ?: return
+        val foldViewState = currentFoldViewState()
         undoStack += snapshot.copy(
             paperPath = Path(snapshot.paperPath),
             sketchBitmap = snapshot.sketchBitmap.deepCopy(),
             selectedCanvasMode = snapshot.selectedCanvasMode
         )
         restoreSnapshot(snapshot)
+        restoreFoldViewState(foldViewState)
         editRevisionInternal++
         bumpRenderVersion()
     }
@@ -1874,6 +1883,44 @@ class PaperCutEngine {
         drawingPath.reset()
         updatePaperRegion()
         invalidateDisplayMatrices(baseMatrixChanged = true)
+    }
+
+    private fun currentFoldViewState(): FoldViewState {
+        return FoldViewState(
+            isFolded = isFolded,
+            manualFoldActiveCount = manualFoldActiveCount
+        )
+    }
+
+    private fun restoreFoldViewState(viewState: FoldViewState) {
+        val desiredManualFoldCount = viewState.manualFoldActiveCount
+            .coerceIn(0, manualFoldStack.size)
+
+        if (desiredManualFoldCount > 0) {
+            while (manualFoldActiveCount > desiredManualFoldCount && isManualCreaseFolded()) {
+                expandManualCreaseFold()
+            }
+            while (manualFoldActiveCount < desiredManualFoldCount) {
+                if (!reapplyStoredManualCreaseFold()) break
+            }
+            return
+        }
+
+        while (manualFoldActiveCount > 0 && isManualCreaseFolded()) {
+            expandManualCreaseFold()
+        }
+
+        if (viewState.isFolded) {
+            if (!isFolded && foldMode != FoldMode.NONE) {
+                if (currentCanvasSpec.foldType == FoldType.CONTINUOUS_HALF_FOLD) {
+                    foldContinuousHalfFoldFromUnfoldedState()
+                } else {
+                    foldLogic(captureRemovedAreaFromCurrentUnfoldedState())
+                }
+            }
+        } else if (isFolded) {
+            unfoldLogic(saveSnapshotAfterRestore = false)
+        }
     }
 
     private fun drawPaperContent(canvas: Canvas, path: Path) {
