@@ -23,7 +23,7 @@ sealed interface CreateUiAction {
     ) : CreateUiAction
     data class UpdateCreaseAngle(val point: Offset) : CreateUiAction
     data object EndCreaseEdit : CreateUiAction
-    data object ToggleCreaseDirection : CreateUiAction
+    data class SelectCreaseFoldSide(val direction: FoldDirection) : CreateUiAction
     data class UpdateSensorFoldProgress(
         val progress: Float,
         val returnedToNeutral: Boolean

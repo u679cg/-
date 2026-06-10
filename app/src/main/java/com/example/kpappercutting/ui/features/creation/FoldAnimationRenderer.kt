@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -23,6 +24,7 @@ class FoldAnimationRenderer {
     data class RenderModel(
         val crease: FoldCrease,
         val direction: FoldDirection,
+        val foldSideSelected: Boolean,
         val state: FoldInteractionState,
         val paperColor: Color,
         val staticPolygon: List<Offset>,
@@ -112,11 +114,23 @@ class FoldAnimationRenderer {
 
     private fun DrawScope.drawCreaseGuides(model: RenderModel) {
         val direction = creaseDirection(model.crease)
-        val normal = creaseNormal(model.crease, model.direction)
         val start = model.crease.center - direction * (model.crease.length / 2f)
         val end = model.crease.center + direction * (model.crease.length / 2f)
         val rotationHandle = model.crease.center + direction * 72.dp.toPx()
-        val hintPoint = model.crease.center + normal * 56.dp.toPx()
+
+        if (model.foldSideSelected && model.movingPolygon.size >= 3) {
+            val selectedSidePath = model.movingPolygon.toComposePath()
+            drawPath(
+                path = selectedSidePath,
+                color = Color(0xFFE4B23C).copy(alpha = 0.16f),
+                style = Fill
+            )
+            drawPath(
+                path = selectedSidePath,
+                color = Color(0xFFE4B23C).copy(alpha = 0.45f),
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+        }
 
         drawIntoCanvas { canvas ->
             val strokeWidth = 2.dp.toPx()
@@ -130,25 +144,33 @@ class FoldAnimationRenderer {
         }
         drawCircle(
             color = Color.White,
-            radius = 10.dp.toPx(),
+            radius = 12.dp.toPx(),
             center = model.crease.center
         )
         drawCircle(
             color = Color(0xFF7F6550),
-            radius = 10.dp.toPx(),
+            radius = 12.dp.toPx(),
             center = model.crease.center,
             style = Stroke(width = 1.5.dp.toPx())
         )
+        drawMoveIcon(
+            center = model.crease.center,
+            color = Color(0xFF7F6550)
+        )
         drawCircle(
             color = Color(0xFFFFF3C4),
-            radius = 11.dp.toPx(),
+            radius = 12.dp.toPx(),
             center = rotationHandle
         )
         drawCircle(
             color = Color(0xFF7F6550),
-            radius = 11.dp.toPx(),
+            radius = 12.dp.toPx(),
             center = rotationHandle,
             style = Stroke(width = 1.5.dp.toPx())
+        )
+        drawRotateIcon(
+            center = rotationHandle,
+            color = Color(0xFF7F6550)
         )
         drawLine(
             color = Color(0xCC8A6B56),
@@ -156,17 +178,39 @@ class FoldAnimationRenderer {
             end = rotationHandle,
             strokeWidth = 1.2.dp.toPx()
         )
-        drawLine(
-            color = Color(0xCC8A6B56),
-            start = model.crease.center,
-            end = hintPoint,
-            strokeWidth = 2.dp.toPx()
+    }
+
+    private fun DrawScope.drawMoveIcon(center: Offset, color: Color) {
+        val size = 5.5.dp.toPx()
+        val arrow = 2.2.dp.toPx()
+        val strokeWidth = 1.4.dp.toPx()
+        drawLine(color, center - Offset(size, 0f), center + Offset(size, 0f), strokeWidth)
+        drawLine(color, center - Offset(0f, size), center + Offset(0f, size), strokeWidth)
+        drawLine(color, center - Offset(size, 0f), center - Offset(size - arrow, -arrow), strokeWidth)
+        drawLine(color, center - Offset(size, 0f), center - Offset(size - arrow, arrow), strokeWidth)
+        drawLine(color, center + Offset(size, 0f), center + Offset(size - arrow, -arrow), strokeWidth)
+        drawLine(color, center + Offset(size, 0f), center + Offset(size - arrow, arrow), strokeWidth)
+        drawLine(color, center - Offset(0f, size), center - Offset(-arrow, size - arrow), strokeWidth)
+        drawLine(color, center - Offset(0f, size), center - Offset(arrow, size - arrow), strokeWidth)
+        drawLine(color, center + Offset(0f, size), center + Offset(-arrow, size - arrow), strokeWidth)
+        drawLine(color, center + Offset(0f, size), center + Offset(arrow, size - arrow), strokeWidth)
+    }
+
+    private fun DrawScope.drawRotateIcon(center: Offset, color: Color) {
+        val radius = 5.2.dp.toPx()
+        val strokeWidth = 1.5.dp.toPx()
+        drawArc(
+            color = color,
+            startAngle = 30f,
+            sweepAngle = 280f,
+            useCenter = false,
+            topLeft = center - Offset(radius, radius),
+            size = Size(radius * 2f, radius * 2f),
+            style = Stroke(width = strokeWidth)
         )
-        drawCircle(
-            color = Color(0xCC8A6B56),
-            radius = 4.dp.toPx(),
-            center = hintPoint
-        )
+        val arrowTip = center + Offset(radius * 0.86f, -radius * 0.5f)
+        drawLine(color, arrowTip, arrowTip + Offset(-3.6.dp.toPx(), -0.5.dp.toPx()), strokeWidth)
+        drawLine(color, arrowTip, arrowTip + Offset(-1.2.dp.toPx(), 3.2.dp.toPx()), strokeWidth)
     }
 
     private fun DrawScope.buildCurledMovingPolygon(

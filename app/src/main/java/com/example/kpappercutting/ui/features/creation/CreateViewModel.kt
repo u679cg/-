@@ -28,6 +28,7 @@ class CreateViewModel : ViewModel() {
     private var activePattern: EditablePatternState? = null
     private var crease: FoldCrease? = null
     private var creaseDirection: FoldDirection = FoldDirection.POSITIVE_NORMAL
+    private var creaseFoldSideSelected: Boolean = false
     private var foldInteractionState: FoldInteractionState = FoldInteractionState.Idle
     private var creaseFoldSequence: List<ManualCreaseStep> = emptyList()
     private var appliedCreaseFoldSteps: Int = 0
@@ -87,7 +88,7 @@ class CreateViewModel : ViewModel() {
             )
             is CreateUiAction.UpdateCreaseAngle -> updateCreaseAngle(action.point)
             CreateUiAction.EndCreaseEdit -> endCreaseEditing()
-            CreateUiAction.ToggleCreaseDirection -> toggleCreaseDirection()
+            is CreateUiAction.SelectCreaseFoldSide -> selectCreaseFoldSide(action.direction)
             is CreateUiAction.UpdateSensorFoldProgress -> updateSensorFoldProgress(
                 progress = action.progress,
                 returnedToNeutral = action.returnedToNeutral
@@ -137,6 +138,7 @@ class CreateViewModel : ViewModel() {
         crease = null
         foldInteractionState = FoldInteractionState.Idle
         creaseDirection = FoldDirection.POSITIVE_NORMAL
+        creaseFoldSideSelected = false
         if (traditionalSelectedFoldTechnique == FoldTechniqueOption.CONTINUOUS) {
             engine.selectFoldMode(
                 FoldTechniqueOption.CONTINUOUS.effectiveFoldMode(traditionalContinuousFoldLayerCount)
@@ -162,6 +164,7 @@ class CreateViewModel : ViewModel() {
         crease = null
         foldInteractionState = FoldInteractionState.Idle
         creaseDirection = FoldDirection.POSITIVE_NORMAL
+        creaseFoldSideSelected = false
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
         applyTraditionalCanvasSpecToEngine()
@@ -224,6 +227,7 @@ class CreateViewModel : ViewModel() {
         }
         appliedCreaseFoldSteps = dto.manualFoldActiveCount.coerceIn(0, creaseFoldSequence.size)
         crease = dto.manualCrease?.toFoldCrease()
+        creaseFoldSideSelected = false
         foldInteractionState = if (appliedCreaseFoldSteps > 0 && engine.isManualCreaseFolded()) {
             FoldInteractionState.Folded
         } else {
@@ -309,9 +313,14 @@ class CreateViewModel : ViewModel() {
             is FoldInteractionState.Previewing,
             is FoldInteractionState.Folding -> true
         }
-        val listensSensor = foldInteractionState is FoldInteractionState.ReadyToFold ||
+        val listensSensor = creaseFoldSideSelected && (
+            foldInteractionState is FoldInteractionState.ReadyToFold ||
             foldInteractionState is FoldInteractionState.Previewing ||
             foldInteractionState is FoldInteractionState.Folding
+        )
+        val canFoldCurrentCrease = crease != null &&
+            creaseFoldSideSelected &&
+            foldInteractionState != FoldInteractionState.Folded
         uiState = CreateUiState(
             creationMode = creationMode,
             selectedShape = engine.selectedShape,
@@ -326,13 +335,14 @@ class CreateViewModel : ViewModel() {
             isFolded = engine.isFolded,
             crease = crease,
             creaseDirection = creaseDirection,
+            creaseFoldSideSelected = creaseFoldSideSelected,
             foldInteractionState = foldInteractionState,
             shouldBlockCanvasGestures = blocksCanvasGestures,
             shouldListenFoldSensor = listensSensor,
             isCreaseFeatureAvailable = isCreaseFeatureAvailable,
             canUndo = engine.canUndo,
             canRedo = engine.canRedo,
-            canApplyNextCreaseFoldStep = appliedCreaseFoldSteps < creaseFoldSequence.size,
+            canApplyNextCreaseFoldStep = appliedCreaseFoldSteps < creaseFoldSequence.size || canFoldCurrentCrease,
             canExpandCreaseFoldStep = appliedCreaseFoldSteps > 0,
             canExpand = engine.canExpand || engine.isManualCreaseFolded(),
             hasUnsavedCanvasChanges = hasUnsavedCanvasChanges(),
@@ -443,11 +453,13 @@ class CreateViewModel : ViewModel() {
             FoldInteractionState.Folded -> {
                 crease = createOrRefreshDefaultCrease()
                 foldInteractionState = FoldInteractionState.EditingCrease()
+                creaseFoldSideSelected = false
             }
 
             FoldInteractionState.Idle -> {
                 crease = createOrRefreshDefaultCrease()
                 foldInteractionState = FoldInteractionState.EditingCrease()
+                creaseFoldSideSelected = false
             }
 
             is FoldInteractionState.EditingCrease,
@@ -456,6 +468,7 @@ class CreateViewModel : ViewModel() {
             is FoldInteractionState.Folding -> {
                 crease = null
                 foldInteractionState = FoldInteractionState.Idle
+                creaseFoldSideSelected = false
             }
         }
     }
@@ -491,12 +504,20 @@ class CreateViewModel : ViewModel() {
         foldInteractionState = FoldInteractionState.ReadyToFold
     }
 
-    private fun toggleCreaseDirection() {
-        creaseDirection = creaseDirection.toggled()
+    private fun selectCreaseFoldSide(direction: FoldDirection) {
+        if (crease == null) return
+        creaseDirection = direction
+        creaseFoldSideSelected = true
+        if (foldInteractionState !is FoldInteractionState.Folding &&
+            foldInteractionState != FoldInteractionState.Folded
+        ) {
+            foldInteractionState = FoldInteractionState.ReadyToFold
+        }
     }
 
     private fun updateSensorFoldProgress(progress: Float, returnedToNeutral: Boolean) {
         if (crease == null) return
+        if (!creaseFoldSideSelected) return
         when (val state = foldInteractionState) {
             FoldInteractionState.ReadyToFold,
             is FoldInteractionState.EditingCrease,
@@ -532,6 +553,7 @@ class CreateViewModel : ViewModel() {
 
     private fun completeCreaseFold() {
         val currentCrease = crease ?: return
+        if (!creaseFoldSideSelected) return
         if (appliedCreaseFoldSteps < creaseFoldSequence.size) {
             creaseFoldSequence = creaseFoldSequence.take(appliedCreaseFoldSteps)
         }
@@ -544,14 +566,31 @@ class CreateViewModel : ViewModel() {
             direction = creaseDirection
         )
         appliedCreaseFoldSteps = creaseFoldSequence.size
+        creaseFoldSideSelected = false
         foldInteractionState = FoldInteractionState.Folded
     }
 
     private fun applyNextCreaseFoldStep() {
-        if (appliedCreaseFoldSteps >= creaseFoldSequence.size) return
+        if (appliedCreaseFoldSteps >= creaseFoldSequence.size) {
+            val currentCrease = crease ?: return
+            if (!creaseFoldSideSelected) return
+            applyCreaseFold(
+                creaseToApply = currentCrease,
+                direction = creaseDirection
+            )
+            creaseFoldSequence = creaseFoldSequence + ManualCreaseStep(
+                crease = currentCrease,
+                direction = creaseDirection
+            )
+            appliedCreaseFoldSteps = creaseFoldSequence.size
+            creaseFoldSideSelected = false
+            foldInteractionState = FoldInteractionState.Folded
+            return
+        }
         if (engine.reapplyStoredManualCreaseFold()) {
             appliedCreaseFoldSteps += 1
             crease = null
+            creaseFoldSideSelected = false
             foldInteractionState = if (engine.isManualCreaseFolded()) {
                 FoldInteractionState.Folded
             } else {
@@ -566,6 +605,7 @@ class CreateViewModel : ViewModel() {
         )
         appliedCreaseFoldSteps += 1
         crease = null
+        creaseFoldSideSelected = false
         foldInteractionState = if (engine.isManualCreaseFolded()) {
             FoldInteractionState.Folded
         } else {
@@ -576,12 +616,14 @@ class CreateViewModel : ViewModel() {
     private fun expandCreaseFold() {
         if (appliedCreaseFoldSteps <= 0 || !engine.isManualCreaseFolded()) {
             crease = null
+            creaseFoldSideSelected = false
             foldInteractionState = FoldInteractionState.Idle
             return
         }
         engine.expandManualCreaseFold()
         appliedCreaseFoldSteps = (appliedCreaseFoldSteps - 1).coerceAtLeast(0)
         crease = null
+        creaseFoldSideSelected = false
         foldInteractionState = if (engine.isManualCreaseFolded()) {
             FoldInteractionState.Folded
         } else {
@@ -635,5 +677,6 @@ class CreateViewModel : ViewModel() {
     private fun clearCreaseFoldSequence() {
         creaseFoldSequence = emptyList()
         appliedCreaseFoldSteps = 0
+        creaseFoldSideSelected = false
     }
 }

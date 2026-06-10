@@ -24,6 +24,7 @@ data class CreateUiState(
     val isFolded: Boolean = false,
     val crease: FoldCrease? = null,
     val creaseDirection: FoldDirection = FoldDirection.POSITIVE_NORMAL,
+    val creaseFoldSideSelected: Boolean = false,
     val foldInteractionState: FoldInteractionState = FoldInteractionState.Idle,
     val shouldBlockCanvasGestures: Boolean = false,
     val shouldListenFoldSensor: Boolean = false,

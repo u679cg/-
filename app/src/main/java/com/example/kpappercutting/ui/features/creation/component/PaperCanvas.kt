@@ -80,7 +80,6 @@ fun PaperCanvas(
     val density = LocalDensity.current
     val paperCanvasMarginPx = with(density) { 30.dp.toPx() }
     val creaseRotationHandleDistancePx = with(density) { 72.dp.toPx() }
-    val creaseDirectionHintDistancePx = with(density) { 56.dp.toPx() }
     val creaseCenterSnapDistancePx = with(density) { 22.dp.toPx() }
     val creaseHandleHitRadiusPx = with(density) { 28.dp.toPx() }
     var eraserPreviewCenter by remember { mutableStateOf<Offset?>(null) }
@@ -108,6 +107,7 @@ fun PaperCanvas(
             }
         }
     }
+    val currentCreaseGeometry by rememberUpdatedState(creaseGeometry)
     val targetFoldProgress = when (val state = creaseState) {
         FoldInteractionState.Idle,
         FoldInteractionState.ReadyToFold,
@@ -268,21 +268,19 @@ fun PaperCanvas(
                         }
                     }
                 }
-                .pointerInput(uiState.shouldBlockCanvasGestures, crease != null, creaseState) {
-                    if (uiState.shouldBlockCanvasGestures && crease != null && creaseState != FoldInteractionState.Folded) {
+                .pointerInput(uiState.shouldBlockCanvasGestures, crease != null) {
+                    if (uiState.shouldBlockCanvasGestures && crease != null) {
                         awaitEachGesture {
                             val creaseValue = currentCrease ?: return@awaitEachGesture
                             val displayCrease = mapCreaseToDisplay(engine, creaseValue)
                             val down = awaitFirstDown(requireUnconsumed = false)
+                            if (currentCreaseState == FoldInteractionState.Folded) {
+                                return@awaitEachGesture
+                            }
                             val centerDisplay = displayCrease.center
                             val rotationDisplay = rotationHandleDisplayPoint(
                                 crease = displayCrease,
                                 radius = creaseRotationHandleDistancePx
-                            )
-                            val directionPoint = directionHintPoint(
-                                crease = displayCrease,
-                                direction = currentCreaseDirection,
-                                distancePx = creaseDirectionHintDistancePx
                             )
                             val hitRadius = creaseHandleHitRadiusPx
                             val activeHandle = when {
@@ -294,13 +292,18 @@ fun PaperCanvas(
                                     CreaseHandle.ROTATION
                                 }
 
-                                distanceBetween(down.position, directionPoint) <= hitRadius -> {
-                                    onAction(CreateUiAction.ToggleCreaseDirection)
+                                else -> {
+                                    val geometry = currentCreaseGeometry ?: return@awaitEachGesture
+                                    val canvasPoint = engine.displayPointToCanvas(down.position)
+                                    val selectedDirection = when {
+                                        pointInPolygon(canvasPoint, geometry.movingPolygon) -> currentCreaseDirection
+                                        pointInPolygon(canvasPoint, geometry.staticPolygon) -> currentCreaseDirection.toggled()
+                                        else -> return@awaitEachGesture
+                                    }
+                                    onAction(CreateUiAction.SelectCreaseFoldSide(selectedDirection))
                                     down.consume()
                                     return@awaitEachGesture
                                 }
-
-                                else -> return@awaitEachGesture
                             }
                             onAction(CreateUiAction.StartCreaseEdit(activeHandle))
                             down.consume()
@@ -378,6 +381,7 @@ fun PaperCanvas(
                         FoldAnimationRenderer.RenderModel(
                             crease = mapCreaseToDisplay(engine, crease),
                             direction = uiState.creaseDirection,
+                            foldSideSelected = uiState.creaseFoldSideSelected,
                             state = effectiveState,
                             paperColor = Color(uiState.selectedPaperColor),
                             staticPolygon = creaseGeometry.staticPolygon.map(engine::canvasPointToDisplay),
@@ -426,18 +430,6 @@ private fun mapCreaseToDisplay(engine: PaperCutEngine, crease: FoldCrease): Fold
     )
 }
 
-private fun directionHintPoint(
-    crease: FoldCrease,
-    direction: com.example.kpappercutting.ui.features.creation.FoldDirection,
-    distancePx: Float
-): Offset {
-    val sign = direction.multiplier()
-    return Offset(
-        x = crease.center.x - kotlin.math.sin(crease.angleRad) * sign * distancePx,
-        y = crease.center.y + kotlin.math.cos(crease.angleRad) * sign * distancePx
-    )
-}
-
 private fun rotationHandleDisplayPoint(
     crease: FoldCrease,
     radius: Float
@@ -456,6 +448,20 @@ private fun displayDistanceToCanvas(
     val canvasCenter = engine.displayPointToCanvas(centerDisplay)
     val canvasOffsetPoint = engine.displayPointToCanvas(centerDisplay + Offset(distancePx, 0f))
     return distanceBetween(canvasCenter, canvasOffsetPoint)
+}
+
+private fun pointInPolygon(point: Offset, polygon: List<Offset>): Boolean {
+    if (polygon.size < 3) return false
+    var inside = false
+    var previous = polygon.last()
+    for (current in polygon) {
+        val intersects = (current.y > point.y) != (previous.y > point.y) &&
+            point.x < (previous.x - current.x) * (point.y - current.y) /
+            ((previous.y - current.y).takeIf { abs(it) > 0.001f } ?: 0.001f) + current.x
+        if (intersects) inside = !inside
+        previous = current
+    }
+    return inside
 }
 
 private enum class PatternHandleType {
