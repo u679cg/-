@@ -165,6 +165,7 @@ data class ManualCreaseFoldRecordDto(
     val foldedPath: PathDto,
     val unfoldedPath: PathDto,
     val unfoldedSketchBitmap: Bitmap?,
+    val foldedSketchBitmap: Bitmap? = null,
     val crease: FoldCreaseDto,
     val direction: FoldDirection
 )

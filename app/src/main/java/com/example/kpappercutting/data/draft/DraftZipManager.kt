@@ -48,7 +48,8 @@ class DraftZipManager(
                             unfoldedPath = record.unfoldedPath,
                             crease = record.crease,
                             direction = record.direction,
-                            unfoldedSketchFile = manualStackSketchName(index)
+                            unfoldedSketchFile = manualStackSketchName(index),
+                            foldedSketchFile = manualStackFoldedSketchName(index)
                         )
                     }
                 )
@@ -70,6 +71,10 @@ class DraftZipManager(
                 zip.writeBitmap(
                     manualStackSketchName(index),
                     record.unfoldedSketchBitmap ?: emptyBitmap(state.canvasWidth, state.canvasHeight)
+                )
+                zip.writeBitmap(
+                    manualStackFoldedSketchName(index),
+                    record.foldedSketchBitmap ?: emptyBitmap(state.canvasWidth, state.canvasHeight)
                 )
             }
             zip.writeBitmap(THUMBNAIL_PNG, thumbnailBitmap)
@@ -107,6 +112,7 @@ class DraftZipManager(
                         foldedPath = record.foldedPath,
                         unfoldedPath = record.unfoldedPath,
                         unfoldedSketchBitmap = record.unfoldedSketchFile?.let { zip.readBitmap(it) },
+                        foldedSketchBitmap = record.foldedSketchFile?.let { zip.readBitmap(it) },
                         crease = record.crease,
                         direction = record.direction
                     )
@@ -172,7 +178,8 @@ class DraftZipManager(
         val unfoldedPath: PathDto,
         val crease: FoldCreaseDto,
         val direction: com.example.kpappercutting.ui.features.creation.FoldDirection,
-        val unfoldedSketchFile: String?
+        val unfoldedSketchFile: String?,
+        val foldedSketchFile: String? = null
     )
 
     companion object {
@@ -189,6 +196,10 @@ class DraftZipManager(
 
         private fun manualStackSketchName(index: Int): String {
             return "manual_fold_stack_sketch_$index.png"
+        }
+
+        private fun manualStackFoldedSketchName(index: Int): String {
+            return "manual_fold_stack_folded_sketch_$index.png"
         }
     }
 }
