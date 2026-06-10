@@ -1,7 +1,7 @@
 package com.example.kpappercutting.ui.features.home.tiaozhan
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,8 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +36,7 @@ import com.example.kpappercutting.ui.theme.PaperRed
 @Composable
 fun ChallengeScreen(
     onBack: () -> Unit,
+    onNavigateToCreate: () -> Unit,
     refreshKey: Int = 0,
     viewModel: ChallengeViewModel = viewModel()
 ) {
@@ -49,7 +47,7 @@ fun ChallengeScreen(
     val challenge = response?.challenge
     val deadline = challenge?.deadlineDateTime()
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val context = LocalContext.current
+    var showCreateConfirmDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(refreshKey) {
         viewModel.refresh(showLoading = viewModel.uiState.response == null)
@@ -117,9 +115,7 @@ fun ChallengeScreen(
                     ) {
                         Button(
                             onClick = {
-                                viewModel.attempt(
-                                    onError = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-                                )
+                                showCreateConfirmDialog = true
                             },
                             enabled = canAttempt && !uiState.isAttempting,
                             colors = ButtonDefaults.buttonColors(
@@ -272,6 +268,76 @@ fun ChallengeScreen(
             }
         }
     }
+
+    if (showCreateConfirmDialog) {
+        ChallengeCreateConfirmDialog(
+            onDismiss = { showCreateConfirmDialog = false },
+            onConfirm = {
+                showCreateConfirmDialog = false
+                onNavigateToCreate()
+            }
+        )
+    }
+}
+
+@Composable
+private fun ChallengeCreateConfirmDialog(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFFFFFBF7),
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                text = "即刻创作？",
+                color = Color(0xFF302C28),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = "参与挑战需发布作品至动态圈，并带上挑战话题，审核通过后即可参与成功",
+                color = Color(0xFF5E554E),
+                fontSize = 15.sp,
+                lineHeight = 22.sp
+            )
+        },
+        confirmButton = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = PaperRed
+                    )
+                ) {
+                    Text("否", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = onConfirm,
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, PaperRed),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PaperRed,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("是", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        dismissButton = {}
+    )
 }
 
 @Composable

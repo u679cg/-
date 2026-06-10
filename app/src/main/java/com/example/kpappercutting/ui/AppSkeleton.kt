@@ -673,7 +673,14 @@ fun AppSkeleton() {
 
                             Screen.Challenge -> ChallengeScreen(
                                 onBack = ::navigateBack,
-                                refreshKey = challengeRefreshKey
+                                refreshKey = challengeRefreshKey,
+                                onNavigateToCreate = {
+                                    selectedDraftId = null
+                                    selectedSharedDraftUrl = null
+                                    CreateSessionMemoryStore.clearSavedSession()
+                                    freshCreateEntryKey++
+                                    navigateTo(Screen.Create)
+                                }
                             )
                             Screen.EditProfile -> EditProfileScreen(onBack = ::navigateBack)
                             Screen.HistoryDetail -> selectedHistoryEraData?.let { HistoryDetailScreen(it, ::navigateBack) }
