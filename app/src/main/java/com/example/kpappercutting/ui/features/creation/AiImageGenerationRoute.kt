@@ -92,7 +92,7 @@ fun AiImageGenerationRoute(
     var generatedImages by remember { mutableStateOf<List<GeneratedAiImage>>(emptyList()) }
     var selectedImageIndex by rememberSaveable { mutableIntStateOf(-1) }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         selectedReferenceUriString = uri?.toString()
         generatedImages = emptyList()
         selectedImageIndex = -1
@@ -114,7 +114,7 @@ fun AiImageGenerationRoute(
         generatedImages = generatedImages,
         selectedImageIndex = selectedImageIndex,
         onBack = onBack,
-        onChooseImage = { launcher.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*")) },
+        onChooseImage = { launcher.launch("image/*") },
         onRemoveImage = {
             selectedReferenceUriString = null
             generatedImages = emptyList()

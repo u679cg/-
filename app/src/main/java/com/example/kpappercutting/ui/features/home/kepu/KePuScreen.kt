@@ -736,7 +736,7 @@ private fun KnowledgeSubmitDialog(
     var explanation by rememberSaveable { mutableStateOf("") }
     var imageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     val context = LocalContext.current
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         val remaining = 9 - imageUris.size
         imageUris = (imageUris + uris.take(remaining)).distinct().take(9)
     }
@@ -777,7 +777,7 @@ private fun KnowledgeSubmitDialog(
                 FormField(value = explanation, onValueChange = { explanation = it }, label = "答案解析", minLines = 2)
                 ImagePickerStrip(
                     imageUris = imageUris,
-                    onAdd = { imagePicker.launch(arrayOf("image/*")) },
+                    onAdd = { imagePicker.launch("image/*") },
                     onRemove = { uri -> imageUris = imageUris - uri }
                 )
                 Button(

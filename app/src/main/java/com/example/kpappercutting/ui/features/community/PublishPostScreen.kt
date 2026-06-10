@@ -91,7 +91,7 @@ fun PublishPostScreen(
         }
     }
 
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         val remaining = 9 - selectedImageUris.size
         if (remaining <= 0) {
             Toast.makeText(context, "最多上传9张图片", Toast.LENGTH_SHORT).show()
@@ -180,7 +180,7 @@ fun PublishPostScreen(
 
             ImagePickerGrid(
                 selectedImageUris = selectedImageUris,
-                onAddClick = { launcher.launch(arrayOf("image/*")) },
+                onAddClick = { launcher.launch("image/*") },
                 onRemove = { uri -> selectedImageUris = selectedImageUris - uri }
             )
 

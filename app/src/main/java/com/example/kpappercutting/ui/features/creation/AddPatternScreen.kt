@@ -45,13 +45,13 @@ fun AddPatternScreen(
     onPatternImported: (Uri, Boolean) -> Unit
 ) {
     val transparentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         onPatternImported(uri, false)
     }
     val whiteAreaLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         uri ?: return@rememberLauncherForActivityResult
         onPatternImported(uri, true)
@@ -111,7 +111,7 @@ fun AddPatternScreen(
                 )
                 Surface(
                     modifier = Modifier.noRippleClickable {
-                        transparentLauncher.launch(arrayOf("image/png", "image/*"))
+                        transparentLauncher.launch("image/*")
                     },
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFFF6EFE8)
@@ -132,7 +132,7 @@ fun AddPatternScreen(
                 }
                 Surface(
                     modifier = Modifier.noRippleClickable {
-                        whiteAreaLauncher.launch(arrayOf("image/png", "image/jpeg", "image/webp", "image/*"))
+                        whiteAreaLauncher.launch("image/*")
                     },
                     shape = RoundedCornerShape(18.dp),
                     color = Color(0xFFF6EFE8)

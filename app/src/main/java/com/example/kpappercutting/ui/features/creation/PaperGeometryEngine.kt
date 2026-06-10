@@ -123,7 +123,7 @@ class PaperGeometryEngine {
             }
         }
         if (result.size > 1 && distanceSquared(result.first(), result.last()) <= 1f) {
-            result.removeLast()
+            result.removeAt(result.lastIndex)
         }
         return result
     }
