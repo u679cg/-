@@ -122,10 +122,21 @@ fun CreateRoute(
     }
 
     LaunchedEffect(UserSession.currentUser?.id) {
-        val patterns = withContext(Dispatchers.IO) {
-            customPatternRepository.loadForCurrentUser()
+        val localPatterns = withContext(Dispatchers.IO) {
+            customPatternRepository.loadLocalPatterns()
         }
-        viewModel.replaceCustomPatterns(patterns)
+        if (localPatterns.isNotEmpty() || UserSession.currentUser == null) {
+            viewModel.replaceCustomPatterns(localPatterns)
+        }
+
+        val remotePatterns = withContext(Dispatchers.IO) {
+            customPatternRepository.refreshFromRemoteForCurrentUser(
+                force = localPatterns.isEmpty()
+            )
+        }
+        if (remotePatterns != null) {
+            viewModel.replaceCustomPatterns(remotePatterns)
+        }
     }
 
     DisposableEffect(Unit) {

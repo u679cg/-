@@ -28,15 +28,25 @@ class CustomPatternRepository(
     private val patternRoot = File(appContext.filesDir, "custom_patterns").apply { mkdirs() }
 
     suspend fun loadForCurrentUser(): List<CustomPattern> {
+        val localPatterns = loadLocalPatterns()
+        if (localPatterns.isNotEmpty()) {
+            return localPatterns
+        }
+        return refreshFromRemoteForCurrentUser(force = true) ?: localPatterns
+    }
+
+    suspend fun refreshFromRemoteForCurrentUser(force: Boolean = false): List<CustomPattern>? {
+        if (!force && !isRemoteRefreshDue()) return null
         val userId = UserSession.currentUser?.id
         if (userId != null) {
             val remotePatterns = loadRemotePatterns(userId)
             if (remotePatterns != null) {
                 saveStoredForCurrentUser(remotePatterns.mapNotNull { it.toStored() })
+                markRemoteRefreshNow()
                 return remotePatterns
             }
         }
-        return loadLocalPatterns()
+        return null
     }
 
     fun loadLocalPatterns(): List<CustomPattern> {
@@ -83,6 +93,7 @@ class CustomPatternRepository(
         }
         val remaining = loadStoredForCurrentUser().filterNot { it.id == patternId }
         saveStoredForCurrentUser(remaining)
+        markRemoteRefreshNow()
         runCatching { File(patternRoot, "$patternId.png").delete() }
         runCatching { File(patternRoot, "${patternId}_thumb.png").delete() }
     }
@@ -107,6 +118,7 @@ class CustomPatternRepository(
             loadStoredForCurrentUser()
                 .filterNot { it.id == remoteStored.id } + remoteStored
         )
+        markRemoteRefreshNow()
         return remotePattern
     }
 
@@ -211,6 +223,19 @@ class CustomPatternRepository(
         return "patterns_user_$userId"
     }
 
+    private fun refreshTimestampKey(): String {
+        return "${userKey()}_last_remote_refresh"
+    }
+
+    private fun isRemoteRefreshDue(): Boolean {
+        val lastRefresh = securePrefs.getString(refreshTimestampKey())?.toLongOrNull() ?: return true
+        return System.currentTimeMillis() - lastRefresh >= REMOTE_REFRESH_INTERVAL_MS
+    }
+
+    private fun markRemoteRefreshNow() {
+        securePrefs.putString(refreshTimestampKey(), System.currentTimeMillis().toString())
+    }
+
     private fun CustomPattern.toStored(): StoredCustomPattern? {
         val pathDto = PathDto.fromPath(normalizedPath) ?: return null
         return StoredCustomPattern(
@@ -246,4 +271,8 @@ class CustomPatternRepository(
         val normalizedPath: PathDto?,
         val createdAt: Long
     )
+
+    companion object {
+        private const val REMOTE_REFRESH_INTERVAL_MS = 10L * 60L * 1000L
+    }
 }
