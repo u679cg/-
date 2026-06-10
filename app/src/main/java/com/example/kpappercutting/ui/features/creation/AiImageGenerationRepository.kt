@@ -22,8 +22,8 @@ enum class AiPaperCutTechnique(
     val serverValue: String,
     val displayName: String
 ) {
-    YANG_CARVING("YANG_CARVING", "阳刻"),
-    YIN_CUT("YIN_CUT", "阴镂");
+    YANG_CARVING("YANG_CARVING", "阳剪"),
+    YIN_CUT("YIN_CUT", "阴剪");
 
     companion object {
         fun fromServerValue(value: String?, index: Int): AiPaperCutTechnique {

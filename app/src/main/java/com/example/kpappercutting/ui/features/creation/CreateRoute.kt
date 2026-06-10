@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,6 +109,13 @@ fun CreateRoute(
     val shouldListenFoldSensor by rememberUpdatedState(
         newValue = currentSubRoute == CreateSubRoute.MAIN && viewModel.uiState.shouldListenFoldSensor
     )
+    var isMainCanvasHiddenForEntryLoad by remember {
+        mutableStateOf(
+            initialDraftId != null ||
+                initialSharedDraftUrl != null ||
+                CreateSessionMemoryStore.pendingAiPatternImage != null
+        )
+    }
 
     LaunchedEffect(isSavingDraft) {
         CreateSessionMemoryStore.isSavingDraft = isSavingDraft
@@ -173,6 +181,49 @@ fun CreateRoute(
             isExitDraftDialogVisible = true
         } else {
             onBack()
+        }
+    }
+
+    suspend fun importAiPattern(image: GeneratedAiImage): Result<CustomPattern> {
+        val displayName = "AI${image.technique.displayName}图案 ${viewModel.uiState.customPatterns.size + 1}"
+        return withContext(Dispatchers.IO) {
+            PatternImportUtils.importWhiteCutPattern(
+                bitmap = image.bitmap,
+                uriString = image.cacheUriString,
+                displayName = displayName
+            ).map { pattern ->
+                customPatternRepository.saveBitmapForCurrentUser(image.bitmap, pattern)
+            }
+        }
+    }
+
+    fun placeAiPatternOnCanvas(
+        image: GeneratedAiImage,
+        onSuccess: () -> Unit = {},
+        onFinished: () -> Unit = {}
+    ) {
+        coroutineScope.launch {
+            CreateSessionMemoryStore.blockingOverlayMessage = "载入画布中"
+            CreateSessionMemoryStore.blockingOverlayProgress = null
+            try {
+                importAiPattern(image).fold(
+                    onSuccess = { pattern ->
+                        viewModel.addAndPlaceCustomPattern(pattern)
+                        Toast.makeText(context, "AI 图案已加入形状镂刻面板", Toast.LENGTH_SHORT).show()
+                        onSuccess()
+                    },
+                    onFailure = { throwable ->
+                        Toast.makeText(
+                            context,
+                            throwable.message ?: "AI 图案提取失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
+            } finally {
+                CreateSessionMemoryStore.blockingOverlayMessage = null
+                onFinished()
+            }
         }
     }
 
@@ -359,12 +410,42 @@ fun CreateRoute(
         Toast.makeText(context, "画布尚未准备好，请稍后再试", Toast.LENGTH_SHORT).show()
     }
 
+    LaunchedEffect(
+        initialDraftId,
+        initialSharedDraftUrl,
+        CreateSessionMemoryStore.pendingAiPatternImage
+    ) {
+        val isOpeningDraft = initialDraftId != null && loadedInitialDraftId != initialDraftId
+        val isOpeningSharedDraft = initialSharedDraftUrl != null && loadedSharedDraftUrl != initialSharedDraftUrl
+        val isOpeningAiPattern = CreateSessionMemoryStore.pendingAiPatternImage != null
+        if (isOpeningDraft || isOpeningSharedDraft || isOpeningAiPattern) {
+            isMainCanvasHiddenForEntryLoad = true
+        }
+    }
+
+    LaunchedEffect(currentSubRoute, CreateSessionMemoryStore.pendingAiPatternImage) {
+        val pendingImage = CreateSessionMemoryStore.pendingAiPatternImage
+        if (currentSubRoute != CreateSubRoute.MAIN || pendingImage == null) return@LaunchedEffect
+        CreateSessionMemoryStore.pendingAiPatternImage = null
+        placeAiPatternOnCanvas(
+            image = pendingImage.image,
+            onSuccess = {
+                AiImageGenerationSessionStore.markUsedForPaperCut(pendingImage.sessionKey)
+            },
+            onFinished = {
+                isMainCanvasHiddenForEntryLoad = false
+            }
+        )
+    }
+
     LaunchedEffect(initialDraftId) {
         val draftId = initialDraftId ?: return@LaunchedEffect
         if (loadedInitialDraftId == draftId) {
             hideDraftOpeningOverlay()
+            isMainCanvasHiddenForEntryLoad = false
             return@LaunchedEffect
         }
+        isMainCanvasHiddenForEntryLoad = true
         showDraftOpeningOverlay("打开草稿中")
         val progressJob = launch {
             advanceDraftOpeningProgress()
@@ -399,6 +480,7 @@ fun CreateRoute(
             } else {
                 hideDraftOpeningOverlay()
             }
+            isMainCanvasHiddenForEntryLoad = false
         }
     }
 
@@ -406,8 +488,10 @@ fun CreateRoute(
         val draftUrl = initialSharedDraftUrl ?: return@LaunchedEffect
         if (loadedSharedDraftUrl == draftUrl) {
             hideDraftOpeningOverlay()
+            isMainCanvasHiddenForEntryLoad = false
             return@LaunchedEffect
         }
+        isMainCanvasHiddenForEntryLoad = true
         showDraftOpeningOverlay("打开草稿中")
         val progressJob = launch {
             advanceDraftOpeningProgress()
@@ -443,6 +527,7 @@ fun CreateRoute(
             } else {
                 hideDraftOpeningOverlay()
             }
+            isMainCanvasHiddenForEntryLoad = false
         }
     }
 
@@ -453,70 +538,78 @@ fun CreateRoute(
 
         when (currentSubRoute) {
             CreateSubRoute.MAIN -> {
-                CreateScreen(
-                    uiState = viewModel.uiState,
-                    engine = viewModel.engine,
-                    onAction = viewModel::onAction,
-                    isPatternSheetVisible = isPatternSheetVisible,
-                    onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
-                    onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
-                    onOpenAiGenerate = {
-                        if (viewModel.uiState.isFolded ||
-                            viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
-                        ) {
-                            Toast.makeText(
-                                context,
-                                "请先保持画布展开且退出折痕模式，再进入 AI 生成功能。",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            currentSubRoute = CreateSubRoute.AI_IMAGE
-                        }
-                    },
-                    onDeleteCustomPattern = { pattern ->
-                        coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
-                                customPatternRepository.deleteForCurrentUser(pattern.id)
+                if (isMainCanvasHiddenForEntryLoad) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(BackgroundCream)
+                    )
+                } else {
+                    CreateScreen(
+                        uiState = viewModel.uiState,
+                        engine = viewModel.engine,
+                        onAction = viewModel::onAction,
+                        isPatternSheetVisible = isPatternSheetVisible,
+                        onPatternSheetVisibilityChange = { isPatternSheetVisible = it },
+                        onOpenAddPattern = { currentSubRoute = CreateSubRoute.ADD_PATTERN },
+                        onOpenAiGenerate = {
+                            if (viewModel.uiState.isFolded ||
+                                viewModel.uiState.foldInteractionState != FoldInteractionState.Idle
+                            ) {
+                                Toast.makeText(
+                                    context,
+                                    "请先保持画布展开且退出折痕模式，再进入 AI 生成功能。",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                currentSubRoute = CreateSubRoute.AI_IMAGE
                             }
-                            viewModel.onAction(CreateUiAction.DeleteCustomPattern(pattern.id))
-                            Toast.makeText(context, "图案已删除", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    onMenuAction = { action ->
-                        if (action == CreationMenuAction.INITIALIZE_CANVAS) {
-                            viewModel.resetCanvas()
-                        } else if (action == CreationMenuAction.SAVE_DRAFT) {
-                            requestSaveDraft(exitAfterSave = false)
-                        } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
+                        },
+                        onDeleteCustomPattern = { pattern ->
                             coroutineScope.launch {
-                                val exportResult = withContext(Dispatchers.IO) {
-                                    val bitmap = viewModel.engine.getExpandedBitmap()
-                                        ?: return@withContext Result.failure<String>(
-                                            IllegalStateException("当前没有可导出的图形")
-                                        )
-                                    GalleryExporter.exportBitmapToGallery(
-                                        context = context,
-                                        bitmap = bitmap,
-                                        displayNamePrefix = "kpappercutting"
-                                    )
+                                withContext(Dispatchers.IO) {
+                                    customPatternRepository.deleteForCurrentUser(pattern.id)
                                 }
-
-                                val message = exportResult.fold(
-                                    onSuccess = { fileName -> "已导出到相册：$fileName" },
-                                    onFailure = { throwable ->
-                                        throwable.message ?: "导出失败，请稍后重试"
-                                    }
-                                )
-                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                viewModel.onAction(CreateUiAction.DeleteCustomPattern(pattern.id))
+                                Toast.makeText(context, "图案已删除", Toast.LENGTH_SHORT).show()
                             }
-                        } else if (action == CreationMenuAction.PUBLISH_TO_COMMUNITY) {
-                            shareEditableDraft()
-                        } else {
-                            onMenuAction(action)
-                        }
-                    },
-                    onBack = ::requestBackFromMainCanvas
-                )
+                        },
+                        onMenuAction = { action ->
+                            if (action == CreationMenuAction.INITIALIZE_CANVAS) {
+                                viewModel.resetCanvas()
+                            } else if (action == CreationMenuAction.SAVE_DRAFT) {
+                                requestSaveDraft(exitAfterSave = false)
+                            } else if (action == CreationMenuAction.EXPORT_TO_GALLERY) {
+                                coroutineScope.launch {
+                                    val exportResult = withContext(Dispatchers.IO) {
+                                        val bitmap = viewModel.engine.getExpandedBitmap()
+                                            ?: return@withContext Result.failure<String>(
+                                                IllegalStateException("当前没有可导出的图形")
+                                            )
+                                        GalleryExporter.exportBitmapToGallery(
+                                            context = context,
+                                            bitmap = bitmap,
+                                            displayNamePrefix = "kpappercutting"
+                                        )
+                                    }
+
+                                    val message = exportResult.fold(
+                                        onSuccess = { fileName -> "已导出到相册：$fileName" },
+                                        onFailure = { throwable ->
+                                            throwable.message ?: "导出失败，请稍后重试"
+                                        }
+                                    )
+                                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                                }
+                            } else if (action == CreationMenuAction.PUBLISH_TO_COMMUNITY) {
+                                shareEditableDraft()
+                            } else {
+                                onMenuAction(action)
+                            }
+                        },
+                        onBack = ::requestBackFromMainCanvas
+                    )
+                }
 
                 if (isExitDraftDialogVisible) {
                     DraftExitConfirmDialog(
@@ -568,40 +661,19 @@ fun CreateRoute(
 
             CreateSubRoute.AI_IMAGE -> {
                 AiImageGenerationRoute(
+                    sessionKey = AiImageGenerationSessionKey.AI_CREATION,
                     title = "AI 创作",
                     onBack = { currentSubRoute = CreateSubRoute.MAIN },
                     onUseForPaperCut = { image ->
-                        coroutineScope.launch {
-                            CreateSessionMemoryStore.blockingOverlayMessage = "载入画布中"
-                            CreateSessionMemoryStore.blockingOverlayProgress = null
-                            try {
-                                val importResult = withContext(Dispatchers.IO) {
-                                    PatternImportUtils.importWhiteCutPattern(
-                                        bitmap = image.bitmap,
-                                        uriString = image.cacheUriString,
-                                        displayName = "AI${image.technique.displayName}图案 ${viewModel.uiState.customPatterns.size + 1}"
-                                    ).map { pattern ->
-                                        customPatternRepository.saveBitmapForCurrentUser(image.bitmap, pattern)
-                                    }
-                                }
-                                importResult.fold(
-                                    onSuccess = { pattern ->
-                                        viewModel.addAndPlaceCustomPattern(pattern)
-                                        Toast.makeText(context, "AI 图案已加入形状镂刻面板", Toast.LENGTH_SHORT).show()
-                                        currentSubRoute = CreateSubRoute.MAIN
-                                    },
-                                    onFailure = { throwable ->
-                                        Toast.makeText(
-                                            context,
-                                            throwable.message ?: "AI 图案提取失败",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                        placeAiPatternOnCanvas(
+                            image = image,
+                            onSuccess = {
+                                AiImageGenerationSessionStore.markUsedForPaperCut(
+                                    AiImageGenerationSessionKey.AI_CREATION
                                 )
-                            } finally {
-                                CreateSessionMemoryStore.blockingOverlayMessage = null
+                                currentSubRoute = CreateSubRoute.MAIN
                             }
-                        }
+                        )
                     }
                 )
             }

@@ -1,11 +1,13 @@
 package com.example.kpappercutting.ui.features.creation
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -33,7 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.Button
@@ -51,15 +52,12 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kpappercutting.ui.components.AppAsyncImage
+import com.example.kpappercutting.ui.components.ImageLoadingShimmer
 import com.example.kpappercutting.R
 import com.example.kpappercutting.ui.theme.PaperRed
 import com.example.kpappercutting.util.GalleryExporter
@@ -79,81 +78,57 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun AiImageGenerationRoute(
+    sessionKey: AiImageGenerationSessionKey,
     title: String,
     onBack: () -> Unit,
     onUseForPaperCut: (GeneratedAiImage) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember(context) { AiImageGenerationRepository(context) }
-    var prompt by rememberSaveable { mutableStateOf("") }
-    var selectedReferenceUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    var isGenerating by rememberSaveable { mutableStateOf(false) }
-    var generatedImages by remember { mutableStateOf<List<GeneratedAiImage>>(emptyList()) }
-    var selectedImageIndex by rememberSaveable { mutableIntStateOf(-1) }
+    val sessionState = AiImageGenerationSessionStore.stateFor(sessionKey)
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        selectedReferenceUriString = uri?.toString()
-        generatedImages = emptyList()
-        selectedImageIndex = -1
+        AiImageGenerationSessionStore.updateReferenceImage(sessionKey, uri?.toString())
     }
 
-    val selectedReferenceUri = selectedReferenceUriString?.let(Uri::parse)
-    val activeImage = generatedImages.getOrNull(selectedImageIndex)
+    LaunchedEffect(sessionState.errorMessage) {
+        val message = sessionState.errorMessage ?: return@LaunchedEffect
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        AiImageGenerationSessionStore.consumeError(sessionKey)
+    }
+
+    val selectedReferenceUri = sessionState.selectedReferenceUriString?.let(Uri::parse)
+    val activeImage = sessionState.generatedImages.getOrNull(sessionState.selectedImageIndex)
 
     AiImageGenerationScreen(
         title = title,
-        prompt = prompt,
+        prompt = sessionState.prompt,
         onPromptChange = {
-            prompt = it
-            generatedImages = emptyList()
-            selectedImageIndex = -1
+            AiImageGenerationSessionStore.updatePrompt(sessionKey, it)
         },
-        selectedReferenceUriString = selectedReferenceUriString,
-        isGenerating = isGenerating,
-        generatedImages = generatedImages,
-        selectedImageIndex = selectedImageIndex,
+        selectedReferenceUriString = sessionState.selectedReferenceUriString,
+        isGenerating = sessionState.isGenerating,
+        generatedImages = sessionState.generatedImages,
+        selectedImageIndex = sessionState.selectedImageIndex,
         onBack = onBack,
         onChooseImage = { launcher.launch("image/*") },
         onRemoveImage = {
-            selectedReferenceUriString = null
-            generatedImages = emptyList()
-            selectedImageIndex = -1
+            AiImageGenerationSessionStore.updateReferenceImage(sessionKey, null)
         },
         onGenerate = {
-            val trimmedPrompt = prompt.trim()
+            val trimmedPrompt = sessionState.prompt.trim()
             if (trimmedPrompt.isBlank() && selectedReferenceUri == null) {
                 Toast.makeText(context, "请先描述你的构思，或选择一张参考图片", Toast.LENGTH_SHORT).show()
                 return@AiImageGenerationScreen
             }
-            scope.launch {
-                isGenerating = true
-                selectedImageIndex = -1
-                val result = withContext(Dispatchers.IO) {
-                    repository.generate(
-                        AiImageGenerationRequest(
-                            prompt = trimmedPrompt.ifBlank { "将参考图片转绘成剪纸风格" },
-                            referenceImageUri = selectedReferenceUri
-                        )
-                    )
-                }
-                isGenerating = false
-                result.fold(
-                    onSuccess = { images ->
-                        generatedImages = images
-                        selectedImageIndex = if (images.isNotEmpty()) 0 else -1
-                    },
-                    onFailure = { throwable ->
-                        Toast.makeText(
-                            context,
-                            throwable.message ?: "AI 生图失败",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                )
-            }
+            AiImageGenerationSessionStore.startGeneration(
+                key = sessionKey,
+                context = context,
+                prompt = trimmedPrompt.ifBlank { "将参考图片转绘成剪纸风格" },
+                referenceImageUri = selectedReferenceUri
+            )
         },
-        onSelectImage = { selectedImageIndex = it },
+        onSelectImage = { AiImageGenerationSessionStore.selectImage(sessionKey, it) },
         onSave = {
             val image = activeImage ?: return@AiImageGenerationScreen
             scope.launch {
@@ -304,6 +279,7 @@ private fun AiImageGenerationScreen(
             ResultPreviewGrid(
                 generatedImages = generatedImages,
                 selectedImageIndex = selectedImageIndex,
+                isGenerating = isGenerating,
                 onSelectImage = onSelectImage
             )
 
@@ -443,6 +419,7 @@ private fun PromptInputBox(
 private fun ResultPreviewGrid(
     generatedImages: List<GeneratedAiImage>,
     selectedImageIndex: Int,
+    isGenerating: Boolean,
     onSelectImage: (Int) -> Unit
 ) {
     val slotCount = 2
@@ -454,6 +431,8 @@ private fun ResultPreviewGrid(
         repeat(slotCount) { index ->
             AiImagePreviewSlot(
                 image = generatedImages.getOrNull(index),
+                label = aiPreviewSlotLabel(index),
+                isGenerating = isGenerating,
                 isSelected = selectedImageIndex == index,
                 onClick = {
                     if (generatedImages.getOrNull(index) != null) {
@@ -469,10 +448,18 @@ private fun ResultPreviewGrid(
 @Composable
 private fun AiImagePreviewSlot(
     image: GeneratedAiImage?,
+    label: String,
+    isGenerating: Boolean,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val imageAlpha by animateFloatAsState(
+        targetValue = if (image != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+        label = "ai_generated_image_fade_in"
+    )
+
     Box(
         modifier = modifier
             .height(170.dp)
@@ -489,7 +476,15 @@ private fun AiImagePreviewSlot(
         contentAlignment = Alignment.Center
     ) {
         if (image == null) {
-            Text("图", color = Color(0xFFD1B8A0), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            if (isGenerating) {
+                ImageLoadingShimmer(modifier = Modifier.fillMaxSize())
+            }
+            Text(
+                label,
+                color = Color(0xFFD1B8A0),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold
+            )
         } else {
             Image(
                 bitmap = image.bitmap.asImageBitmap(),
@@ -497,7 +492,8 @@ private fun AiImagePreviewSlot(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(8.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(RoundedCornerShape(8.dp))
+                    .alpha(imageAlpha),
                 contentScale = ContentScale.Crop
             )
             Box(
@@ -528,4 +524,8 @@ private fun AiImagePreviewSlot(
             }
         }
     }
+}
+
+private fun aiPreviewSlotLabel(index: Int): String {
+    return if (index == 1) "阴剪" else "阳剪"
 }

@@ -14,10 +14,16 @@ data class CreateUiSessionState(
     val activePattern: EditablePatternState?
 )
 
+data class PendingAiPatternImage(
+    val image: GeneratedAiImage,
+    val sessionKey: AiImageGenerationSessionKey
+)
+
 object CreateSessionMemoryStore {
     var engineSessionState: PaperCutEngine.SessionState? = null
     var uiSessionState: CreateUiSessionState? = null
     var pendingAiImportUriString: String? = null
+    var pendingAiPatternImage by mutableStateOf<PendingAiPatternImage?>(null)
     var isSavingDraft by mutableStateOf(false)
     var blockingOverlayMessage by mutableStateOf<String?>(null)
     var blockingOverlayProgress by mutableStateOf<Float?>(null)
