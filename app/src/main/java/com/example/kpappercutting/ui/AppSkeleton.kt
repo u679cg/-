@@ -145,6 +145,7 @@ fun AppSkeleton() {
         var selectedOfficialInfo by remember { mutableStateOf<OfficialInfoItem?>(null) }
         var selectedPost by remember { mutableStateOf<Post?>(null) }
         var selectedTargetCommentId by remember { mutableStateOf<Long?>(null) }
+        var shouldFocusPostDetailCommentInput by remember { mutableStateOf(false) }
         var selectedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListUser by remember { mutableStateOf<UserProfile?>(null) }
         var selectedFollowListTab by remember { mutableStateOf(FollowListTab.Following) }
@@ -300,9 +301,14 @@ fun AppSkeleton() {
             navigateTo(Screen.FollowList)
         }
 
-        fun navigateToPostDetail(post: Post, targetCommentId: Long? = null) {
+        fun navigateToPostDetail(
+            post: Post,
+            targetCommentId: Long? = null,
+            focusCommentInput: Boolean = false
+        ) {
             selectedPost = post
             selectedTargetCommentId = targetCommentId
+            shouldFocusPostDetailCommentInput = focusCommentInput
             navigateTo(Screen.PostDetail)
         }
 
@@ -481,6 +487,9 @@ fun AppSkeleton() {
                                     navigateTo(Screen.PublishPost)
                                 },
                                 onNavigateToDetail = { post -> navigateToPostDetail(post) },
+                                onNavigateToComment = { post ->
+                                    navigateToPostDetail(post, focusCommentInput = true)
+                                },
                                 onOpenDraftPost = { post ->
                                     val draftUrl = post.draftUrl
                                     if (draftUrl.isNullOrBlank()) {
@@ -530,7 +539,11 @@ fun AppSkeleton() {
                                         }
                                     },
                                     targetCommentId = selectedTargetCommentId,
-                                    onAuthorClick = ::navigateToUserProfile
+                                    onAuthorClick = ::navigateToUserProfile,
+                                    autoFocusCommentInput = shouldFocusPostDetailCommentInput,
+                                    onCommentInputFocusHandled = {
+                                        shouldFocusPostDetailCommentInput = false
+                                    }
                                 )
                             }
 

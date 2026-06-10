@@ -53,6 +53,7 @@ fun CommunityScreen(
     viewModel: CommunityViewModel = viewModel(),
     onNavigateToPublish: () -> Unit,
     onNavigateToDetail: (Post) -> Unit,
+    onNavigateToComment: (Post) -> Unit,
     onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit
 ) {
@@ -98,6 +99,7 @@ fun CommunityScreen(
                             posts = uiState.postList,
                             viewModel = viewModel,
                             onNavigateToDetail = onNavigateToDetail,
+                            onNavigateToComment = onNavigateToComment,
                             onOpenDraftPost = onOpenDraftPost,
                             onAuthorClick = onAuthorClick,
                             scrollState = viewModel.listState, // 传递状态，滚动状态保留
@@ -132,6 +134,7 @@ fun TrendsList(
     posts: List<Post>,
     viewModel: CommunityViewModel,
     onNavigateToDetail: (Post) -> Unit, // 【新增参数】
+    onNavigateToComment: (Post) -> Unit,
     onOpenDraftPost: (Post) -> Unit = {},
     onAuthorClick: (UserProfile) -> Unit,
     scrollState: LazyListState, // 【新增参数】滚动状态保留
@@ -192,6 +195,7 @@ fun TrendsList(
                 modifier = Modifier.clickable { onNavigateToDetail(post) },
                 onAuthorClick = onAuthorClick,
                 onDraftClick = { onOpenDraftPost(post) },
+                onCommentClick = { onNavigateToComment(post) },
                 onLikeClick = { viewModel.toggleLike(post) }
             )
         }
@@ -262,6 +266,7 @@ fun PostItemCard(
     onDraftClick: (() -> Unit)? = null,
     showCommentAction: Boolean = true,
     showLikeAction: Boolean = true,
+    onCommentClick: (() -> Unit)? = null,
     onLikeClick: () -> Unit = {}
 ) {
     Card(
@@ -391,7 +396,8 @@ fun PostItemCard(
                     if (showCommentAction) {
                         InteractionButton(
                             icon = Icons.Outlined.ChatBubbleOutline,
-                            count = post.commentCount.toString()
+                            count = post.commentCount.toString(),
+                            onClick = { onCommentClick?.invoke() }
                         )
                         Spacer(Modifier.width(12.dp))
                     }

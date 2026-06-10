@@ -68,7 +68,9 @@ fun PostDetailScreen(
     onBack: () -> Unit,
     onOpenDraftPost: (Post) -> Unit = {},
     targetCommentId: Long? = null,
-    onAuthorClick: (UserProfile) -> Unit
+    onAuthorClick: (UserProfile) -> Unit,
+    autoFocusCommentInput: Boolean = false,
+    onCommentInputFocusHandled: () -> Unit = {}
 ) {
     // 实时获取最新状态
     val postFromState = viewModel.resolvePost(post)
@@ -110,6 +112,14 @@ fun PostDetailScreen(
         } else {
             Toast.makeText(context, "目标评论已被删除", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    LaunchedEffect(autoFocusCommentInput, post.id) {
+        if (!autoFocusCommentInput) return@LaunchedEffect
+        delay(250)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+        onCommentInputFocusHandled()
     }
 
     // 整个页面的根容器
