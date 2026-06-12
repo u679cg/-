@@ -41,13 +41,13 @@ class LoginViewModel : ViewModel() {
                     }
 
                     // 1. 存内存
-                    UserSession.currentUser = userProfile
                     UserSession.authToken = token
+                    UserSession.currentUser = userProfile
 
                     // 2. 存磁盘
                     val prefsHelper = PrefsHelper(context)
-                    prefsHelper.saveUser(userProfile)
                     prefsHelper.saveToken(token)
+                    prefsHelper.saveUser(userProfile)
 
                     onSuccess()
                 } else {

@@ -50,13 +50,13 @@ class RegisterViewModel : ViewModel() {
                     }
 
                     // 1. 存入内存
-                    UserSession.currentUser = savedUser
                     UserSession.authToken = token
+                    UserSession.currentUser = savedUser
 
                     // 2. 存入磁盘（持久化）
                     val prefsHelper = PrefsHelper(context)
-                    prefsHelper.saveUser(savedUser)
                     prefsHelper.saveToken(token)
+                    prefsHelper.saveUser(savedUser)
 
                     onSuccess()
                 } else {

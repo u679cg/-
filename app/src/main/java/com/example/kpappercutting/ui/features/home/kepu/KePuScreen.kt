@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -58,7 +59,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -104,9 +105,7 @@ fun KePuScreen(
     var selectedCategory by rememberSaveable { mutableStateOf(DefaultKnowledgeCategories.first()) }
     val context = LocalContext.current
     val categories = uiState.categories.ifEmpty { DefaultKnowledgeCategories }
-    val filteredKnowledge = remember(knowledgeList, selectedCategory) {
-        knowledgeList.filter { it.category == selectedCategory }
-    }
+    val filteredKnowledge = knowledgeList.filter { it.category == selectedCategory }
 
     LaunchedEffect(uiState.collectError) {
         val error = uiState.collectError ?: return@LaunchedEffect
@@ -203,7 +202,7 @@ fun KePuScreen(
 
                 else -> {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(3),
+                        columns = GridCells.Adaptive(minSize = 92.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(24.dp),
                         modifier = Modifier.fillMaxSize()
@@ -212,6 +211,7 @@ fun KePuScreen(
                             KnowledgeCard(
                                 item = item,
                                 onClick = {
+                                    selectedItemId = item.id
                                     onKnowledgeClick(item) {
                                         selectedItemId = item.id
                                     }
@@ -254,9 +254,12 @@ fun KePuCollectionScreen(
         answerExplanation: String,
         imageUris: List<Uri>,
         onDone: (Boolean, String) -> Unit
-    ) -> Unit
+    ) -> Unit,
+    onDeleteSubmission: (KnowledgeSubmissionItem, (Boolean, String) -> Unit) -> Unit
 ) {
     var showSubmitDialog by rememberSaveable { mutableStateOf(false) }
+    var selectedCollectionId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedSubmissionId by rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
 
     Scaffold(
@@ -295,12 +298,17 @@ fun KePuCollectionScreen(
                             modifier = Modifier.fillMaxSize()
                         ) {
                             item {
-                                CollectionColumn(collectionList = collectionList, modifier = Modifier.fillMaxWidth())
+                                CollectionColumn(
+                                    collectionList = collectionList,
+                                    onItemClick = { selectedCollectionId = it.id },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                             item {
                                 SubmissionColumn(
                                     submissionList = submissionList,
                                     onCreate = { showSubmitDialog = true },
+                                    onItemClick = { selectedSubmissionId = it.id },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -312,11 +320,13 @@ fun KePuCollectionScreen(
                         ) {
                             CollectionColumn(
                                 collectionList = collectionList,
+                                onItemClick = { selectedCollectionId = it.id },
                                 modifier = Modifier.weight(1f).fillMaxHeight()
                             )
                             SubmissionColumn(
                                 submissionList = submissionList,
                                 onCreate = { showSubmitDialog = true },
+                                onItemClick = { selectedSubmissionId = it.id },
                                 modifier = Modifier.weight(1f).fillMaxHeight()
                             )
                         }
@@ -336,6 +346,31 @@ fun KePuCollectionScreen(
                     if (ok) showSubmitDialog = false
                 }
             }
+        )
+    }
+
+    val selectedCollection = collectionList.firstOrNull { it.id == selectedCollectionId }
+    if (selectedCollection != null) {
+        KnowledgeDetailDialog(
+            item = selectedCollection,
+            onAnswer = { _, callback -> callback(true, selectedCollection.answerExplanation) },
+            onCollect = { callback -> callback(false) },
+            onDismiss = { selectedCollectionId = null }
+        )
+    }
+
+    val selectedSubmission = submissionList.firstOrNull { it.id == selectedSubmissionId }
+    if (selectedSubmission != null) {
+        KnowledgeSubmissionDetailDialog(
+            item = selectedSubmission,
+            onDelete = { callback ->
+                onDeleteSubmission(selectedSubmission) { ok, message ->
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    if (ok) selectedSubmissionId = null
+                    callback(ok)
+                }
+            },
+            onDismiss = { selectedSubmissionId = null }
         )
     }
 }
@@ -370,7 +405,8 @@ private fun CategoryTabs(
 @Composable
 fun KnowledgeCard(
     item: KnowledgeItem,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isDone = item.isCollected
     val bgColor = if (isDone) Color(0xFFF0EBE1) else Color(0xFFFCF4E6)
@@ -378,7 +414,7 @@ fun KnowledgeCard(
     val textColor = if (isDone) Color(0xFFAAAAAA) else Color(0xFF8B5A2B)
 
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .aspectRatio(0.75f)
             .noRippleClickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
@@ -390,15 +426,16 @@ fun KnowledgeCard(
             verticalArrangement = Arrangement.Center,
             modifier = Modifier.padding(8.dp)
         ) {
-            Text(
-                text = "福",
-                color = if (isDone) Color(0xFFD6C8B8) else PaperRed,
-                fontSize = 36.sp,
-                modifier = Modifier.padding(bottom = 8.dp)
+            KnowledgeCardImage(
+                imageUrls = item.imageUrls,
+                dimmed = isDone,
+                modifier = Modifier
+                    .fillMaxWidth(0.72f)
             )
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = item.title,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 color = textColor,
                 fontWeight = if (isDone) FontWeight.Normal else FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -412,6 +449,7 @@ fun KnowledgeCard(
 @Composable
 private fun CollectionColumn(
     collectionList: List<KnowledgeItem>,
+    onItemClick: (KnowledgeItem) -> Unit,
     modifier: Modifier
 ) {
     Column(modifier = modifier) {
@@ -420,9 +458,13 @@ private fun CollectionColumn(
         if (collectionList.isEmpty()) {
             EmptyPanel("还没有收集的小卡")
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ResponsiveKnowledgeGrid {
                 collectionList.forEach { item ->
-                    KnowledgeCollectionCard(item = item)
+                    KnowledgeCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        modifier = Modifier.width(it)
+                    )
                 }
             }
         }
@@ -433,6 +475,7 @@ private fun CollectionColumn(
 private fun SubmissionColumn(
     submissionList: List<KnowledgeSubmissionItem>,
     onCreate: () -> Unit,
+    onItemClick: (KnowledgeSubmissionItem) -> Unit,
     modifier: Modifier
 ) {
     Column(modifier = modifier) {
@@ -452,9 +495,13 @@ private fun SubmissionColumn(
         if (submissionList.isEmpty()) {
             EmptyPanel("还没有自制科普")
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ResponsiveKnowledgeGrid {
                 submissionList.forEach { item ->
-                    KnowledgeSubmissionCard(item = item)
+                    KnowledgeSubmissionTile(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        modifier = Modifier.width(it)
+                    )
                 }
             }
         }
@@ -464,7 +511,7 @@ private fun SubmissionColumn(
 @Composable
 private fun SectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(title, color = Color(0xFF8B2F2B), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = PaperRed, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(subtitle, color = Color(0xFF8A7A68), fontSize = 12.sp)
     }
 }
@@ -483,55 +530,96 @@ private fun EmptyPanel(text: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun KnowledgeCollectionCard(item: KnowledgeItem) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFFFF7EA),
-        border = BorderStroke(1.dp, Color(0xFFFFE0A3)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(16.dp)
+private fun ResponsiveKnowledgeGrid(content: @Composable (cardWidth: androidx.compose.ui.unit.Dp) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val minCardWidth = 92.dp
+        val gap = 16.dp
+        val columns = ((maxWidth + gap) / (minCardWidth + gap)).toInt().coerceAtLeast(1)
+        val cardWidth = (maxWidth - gap * (columns - 1)) / columns.toFloat()
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFFF4E6D2),
-                modifier = Modifier.size(56.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("福", color = PaperRed, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(item.title, color = Color(0xFF8B2F2B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("【${item.category}】${item.content}", color = Color(0xFF5F5144), fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3)
-            }
+            content(cardWidth)
         }
     }
 }
 
 @Composable
-private fun KnowledgeSubmissionCard(item: KnowledgeSubmissionItem) {
+private fun KnowledgeCardImage(
+    imageUrls: String,
+    dimmed: Boolean,
+    modifier: Modifier
+) {
+    val imageUrl = firstKnowledgeImageUrl(imageUrls)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFFF4E6D2),
+        modifier = modifier
+            .aspectRatio(1f)
+            .alpha(if (dimmed) 0.58f else 1f)
+    ) {
+        if (imageUrl != null) {
+            AppAsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Image(
+                painter = painterResource(id = R.drawable.fz_cover),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+                contentScale = ContentScale.Fit
+            )
+        }
+    }
+}
+
+@Composable
+private fun KnowledgeSubmissionTile(
+    item: KnowledgeSubmissionItem,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    val bgColor = if (item.status == "ADOPTED") Color(0xFFF0EBE1) else Color(0xFFFCF4E6)
+    val borderColor = if (item.status == "ADOPTED") Color.Transparent else Color(0xFFFFE0A3)
+
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFFFFF7EA),
-        border = BorderStroke(1.dp, Color(0xFFFFE0A3)),
-        modifier = Modifier.fillMaxWidth()
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier.aspectRatio(0.75f).noRippleClickable(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(item.title, color = Color(0xFF8B2F2B), fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                StatusChip(item.status)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text("【${item.category}】${item.content}", color = Color(0xFF5F5144), fontSize = 13.sp, lineHeight = 19.sp, maxLines = 3)
-            if (item.reviewNote.isNotBlank()) {
+        Box(modifier = Modifier.padding(8.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                KnowledgeCardImage(
+                    imageUrls = item.imageUrls,
+                    dimmed = item.status == "ADOPTED",
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                )
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(item.reviewNote, color = Color(0xFF8A7A68), fontSize = 12.sp)
+                Text(
+                    item.title,
+                    color = Color(0xFF8B5A2B),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                StatusChip(item.status)
             }
         }
     }
@@ -562,9 +650,6 @@ fun KnowledgeDetailDialog(
     var explanation by remember(item.id) { mutableStateOf(item.answerExplanation) }
     var collecting by remember(item.id) { mutableStateOf(false) }
     val contentScroll = rememberScrollState()
-    val hasReadToEnd by remember {
-        derivedStateOf { contentScroll.maxValue == 0 || contentScroll.value >= contentScroll.maxValue - 4 }
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -581,69 +666,65 @@ fun KnowledgeDetailDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(item.title, color = PaperRed, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 16.dp))
+                    KnowledgeImageStrip(imageUrls = item.imageUrls)
                     Column(
                         modifier = Modifier
-                            .height(210.dp)
+                            .height(190.dp)
                             .verticalScroll(contentScroll)
                     ) {
                         Text(item.content, color = Color(0xFF333333), fontSize = 16.sp, lineHeight = 26.sp, textAlign = TextAlign.Justify)
                     }
 
-                    if (hasReadToEnd) {
-                        Spacer(modifier = Modifier.height(18.dp))
-                        Text(item.questionText, color = Color(0xFF5D4037), fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AnswerOptions(
-                            item = item,
-                            selectedAnswer = selectedAnswer,
-                            enabled = !answerSubmitted || !answerCorrect,
-                            onSelect = { selectedAnswer = it }
-                        )
-                        if (explanation.isNotBlank() && answerSubmitted) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(explanation, color = if (answerCorrect) Color(0xFF26713B) else PaperRed, fontSize = 13.sp, lineHeight = 19.sp)
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        if (!answerCorrect) {
-                            Button(
-                                onClick = {
-                                    if (selectedAnswer.isBlank()) return@Button
-                                    onAnswer(selectedAnswer) { correct, message ->
-                                        answerSubmitted = true
-                                        answerCorrect = correct
-                                        explanation = message
-                                    }
-                                },
-                                enabled = selectedAnswer.isNotBlank(),
-                                colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("提交答案")
-                            }
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                                    Text("暂不收集", color = Color(0xFF8A7A68))
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Text(item.questionText, color = Color(0xFF5D4037), fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    AnswerOptions(
+                        item = item,
+                        selectedAnswer = selectedAnswer,
+                        enabled = !answerSubmitted || !answerCorrect,
+                        onSelect = { selectedAnswer = it }
+                    )
+                    if (explanation.isNotBlank() && answerSubmitted) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(explanation, color = if (answerCorrect) Color(0xFF26713B) else PaperRed, fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                    if (!answerCorrect) {
+                        Button(
+                            onClick = {
+                                if (selectedAnswer.isBlank()) return@Button
+                                onAnswer(selectedAnswer) { correct, message ->
+                                    answerSubmitted = true
+                                    answerCorrect = correct
+                                    explanation = message
                                 }
-                                Button(
-                                    onClick = {
-                                        collecting = true
-                                        onCollect { success ->
-                                            collecting = false
-                                            if (success) onDismiss()
-                                        }
-                                    },
-                                    enabled = !collecting && !item.isCollected,
-                                    colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(if (item.isCollected) "已收集" else "收集")
-                                }
-                            }
+                            },
+                            enabled = selectedAnswer.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("提交答案")
                         }
                     } else {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text("阅读到末尾后解锁题目", color = Color(0xFF8A7A68), fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                                Text("暂不收集", color = Color(0xFF8A7A68))
+                            }
+                            Button(
+                                onClick = {
+                                    collecting = true
+                                    onCollect { success ->
+                                        collecting = false
+                                        if (success) onDismiss()
+                                    }
+                                },
+                                enabled = !collecting && !item.isCollected,
+                                colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (item.isCollected) "已收集" else "收集")
+                            }
+                        }
                     }
                 }
             }
@@ -662,6 +743,104 @@ fun KnowledgeDetailDialog(
                     Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.Black, modifier = Modifier.size(28.dp))
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun KnowledgeSubmissionDetailDialog(
+    item: KnowledgeSubmissionItem,
+    onDelete: ((Boolean) -> Unit) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var deleting by remember(item.id) { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFFF9F5EC),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(item.title, color = PaperRed, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        StatusChip(item.status)
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    KnowledgeImageStrip(imageUrls = item.imageUrls)
+                    Text("【${item.category}】${item.content}", color = Color(0xFF333333), fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.height(150.dp).verticalScroll(rememberScrollState()))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(item.questionText, color = Color(0xFF5D4037), fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
+                    val options = if (item.questionType == "SINGLE_CHOICE") parseOptions(item.optionsJson) else listOf("正确", "错误")
+                    if (options.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("选项：${options.joinToString(" / ")}", color = Color(0xFF5F5144), fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("答案：${item.answer}", color = Color(0xFF5F5144), fontSize = 13.sp)
+                    if (item.answerExplanation.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(item.answerExplanation, color = Color(0xFF8A7A68), fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                    if (item.reviewNote.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(item.reviewNote, color = Color(0xFF986300), fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    Button(
+                        onClick = {
+                            deleting = true
+                            onDelete { deleting = false }
+                        },
+                        enabled = !deleting,
+                        colors = ButtonDefaults.buttonColors(containerColor = PaperRed),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (item.status == "ADOPTED") "从制作栏删除" else "删除投稿")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            Surface(
+                shape = CircleShape,
+                color = Color.White,
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .size(56.dp)
+                    .ambientShadow(elevation = 4.dp, shape = CircleShape)
+                    .noRippleClickable(onClick = onDismiss)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Close, contentDescription = "关闭", tint = Color.Black, modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KnowledgeImageStrip(imageUrls: String) {
+    val images = fullKnowledgeImageUrls(imageUrls)
+    if (images.isEmpty()) return
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+    ) {
+        items(images) { imageUrl ->
+            AppAsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                modifier = Modifier.size(74.dp).clip(RoundedCornerShape(12.dp)).background(Color.White),
+                contentScale = ContentScale.Crop
+            )
         }
     }
 }
@@ -885,4 +1064,15 @@ private fun parseOptions(raw: String): List<String> {
         .split(",")
         .map { it.trim().trim('"') }
         .filter { it.isNotBlank() }
+}
+
+private fun firstKnowledgeImageUrl(raw: String): String? {
+    return fullKnowledgeImageUrls(raw).firstOrNull()
+}
+
+private fun fullKnowledgeImageUrls(raw: String): List<String> {
+    return raw.split(",")
+        .map { it.trim() }
+        .filter { it.isNotBlank() }
+        .mapNotNull { ApiService.getFullImageUrl(it) }
 }

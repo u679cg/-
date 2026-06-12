@@ -10,6 +10,7 @@ data class KnowledgeItem(
     val optionsJson: String = "",
     val answer: String = "",
     val answerExplanation: String = "",
+    val imageUrls: String = "",
     val isRead: Boolean = false,
     val isOpened: Boolean = false,
     val isCollected: Boolean = false,

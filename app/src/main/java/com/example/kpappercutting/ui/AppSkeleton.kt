@@ -106,11 +106,11 @@ fun AppSkeleton() {
         // 如果内存里没有，但磁盘里有，就恢复内存并标记已登录
         val cachedUser = prefsHelper.getUser()
         val cachedToken = prefsHelper.getToken()
-        if (UserSession.currentUser == null && cachedUser != null) {
-            UserSession.currentUser = cachedUser
-        }
         if (UserSession.authToken.isNullOrBlank() && !cachedToken.isNullOrBlank()) {
             UserSession.authToken = cachedToken
+        }
+        if (UserSession.currentUser == null && cachedUser != null) {
+            UserSession.currentUser = cachedUser
         }
         mutableStateOf(UserSession.isLoggedIn)
     }
@@ -255,6 +255,14 @@ fun AppSkeleton() {
         LaunchedEffect(UserSession.currentUser?.id, currentScreen) {
             if (currentScreen == Screen.Home) {
                 refreshUnreadNotifications()
+            }
+        }
+
+        LaunchedEffect(currentScreen, UserSession.currentUser?.id, UserSession.authToken) {
+            when (currentScreen) {
+                Screen.KePu -> kePuViewModel.refreshKnowledge()
+                Screen.KePuCollection -> kePuViewModel.refreshCollections()
+                else -> Unit
             }
         }
 
@@ -429,7 +437,6 @@ fun AppSkeleton() {
                                 },
                                 onNavigateToMiaoXiang = { navigateTo(Screen.MiaoXiang) },
                                 onNavigateToKePu = {
-                                    kePuViewModel.refreshKnowledge()
                                     navigateTo(Screen.KePu)
                                 },
                                 onNavigateToChallenge = {
@@ -640,7 +647,6 @@ fun AppSkeleton() {
                                 isLoading = kePuViewModel.uiState.isLoadingKnowledge,
                                 onBack = ::navigateBack,
                                 onNavigateToCollection = {
-                                    kePuViewModel.refreshCollections() // 跳转前请求收集列表
                                     navigateTo(Screen.KePuCollection)
                                 },
                                 onKnowledgeClick = kePuViewModel::openKnowledge,
@@ -668,7 +674,8 @@ fun AppSkeleton() {
                                         imageUris = imageUris,
                                         onDone = onDone
                                     )
-                                }
+                                },
+                                onDeleteSubmission = kePuViewModel::deleteSubmission
                             )
 
                             Screen.Challenge -> ChallengeScreen(

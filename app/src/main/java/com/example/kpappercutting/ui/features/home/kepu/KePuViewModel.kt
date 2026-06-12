@@ -13,11 +13,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.kpappercutting.data.UserSession
+import com.example.kpappercutting.data.model.HomeKnowledgeResponse
 import com.example.kpappercutting.data.model.KnowledgeItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionItem
 import com.example.kpappercutting.data.model.KnowledgeSubmissionRequest
 import com.example.kpappercutting.data.network.ApiService
 import com.example.kpappercutting.data.repository.KnowledgeRepository
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -46,20 +49,19 @@ class KePuViewModel(
     val knowledgeList = mutableStateListOf<KnowledgeItem>()
     val collectionList = mutableStateListOf<KnowledgeItem>()
     val submissionList = mutableStateListOf<KnowledgeSubmissionItem>()
+    private var knowledgeLoadJob: Job? = null
 
     var uiState by mutableStateOf(KePuUiState())
         private set
 
-    init {
-        refreshKnowledge()
-    }
-
     fun refreshKnowledge() {
         val userId = UserSession.currentUser?.id ?: return
-        viewModelScope.launch {
+        if (UserSession.authToken.isNullOrBlank()) return
+        knowledgeLoadJob?.cancel()
+        knowledgeLoadJob = viewModelScope.launch {
             uiState = uiState.copy(isLoadingKnowledge = true, collectError = null)
 
-            val response = repository.fetchHomeKnowledge(userId)
+            val response = fetchHomeKnowledgeWithRetry(userId)
             if (response != null) {
                 knowledgeList.clear()
                 knowledgeList.addAll(response.items)
@@ -72,15 +74,26 @@ class KePuViewModel(
                     categories = response.categories.ifEmpty { DefaultKnowledgeCategories }
                 )
             } else {
-                uiState = uiState.copy(collectError = "科普内容加载失败")
+                uiState = uiState.copy(
+                    collectError = if (knowledgeList.isEmpty()) "科普内容加载失败" else null
+                )
             }
 
             uiState = uiState.copy(isLoadingKnowledge = false)
         }
     }
 
+    private suspend fun fetchHomeKnowledgeWithRetry(userId: Long): HomeKnowledgeResponse? {
+        repeat(3) { attempt ->
+            repository.fetchHomeKnowledge(userId)?.let { return it }
+            if (attempt < 2) delay(350L)
+        }
+        return null
+    }
+
     fun refreshCollections() {
         val userId = UserSession.currentUser?.id ?: return
+        if (UserSession.authToken.isNullOrBlank()) return
         viewModelScope.launch {
             uiState = uiState.copy(isLoadingCollections = true, collectError = null)
             val page = repository.fetchCollectionPage(userId)
@@ -89,6 +102,7 @@ class KePuViewModel(
                 collectionList.addAll(page.collections)
                 submissionList.clear()
                 submissionList.addAll(page.submissions)
+                uiState = uiState.copy(readCount = page.collections.size)
             } else {
                 uiState = uiState.copy(collectError = "收集列表加载失败")
             }
@@ -113,7 +127,7 @@ class KePuViewModel(
                 )
                 onOpened()
             } else {
-                uiState = uiState.copy(collectError = response?.message ?: "科普小卡打开失败")
+                onOpened()
             }
         }
     }
@@ -150,10 +164,23 @@ class KePuViewModel(
                     uiState = uiState.copy(readCount = uiState.readCount + 1, collectError = null)
                 }
                 refreshCollections()
+                refreshKnowledge()
             } else {
                 uiState = uiState.copy(collectError = "答对题目后才能收集")
             }
             onDone(success)
+        }
+    }
+
+    fun deleteSubmission(item: KnowledgeSubmissionItem, onDone: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val success = repository.deleteSubmission(item.id)
+            if (success) {
+                submissionList.removeAll { it.id == item.id }
+                onDone(true, if (item.status == "ADOPTED") "已从制作栏删除，官方采纳内容保留" else "投稿已删除")
+            } else {
+                onDone(false, "删除失败，请稍后再试")
+            }
         }
     }
 

@@ -93,6 +93,14 @@ class KnowledgeRepository(private val apiService: ApiService = ApiService.create
         }
     }
 
+    suspend fun deleteSubmission(submissionId: Long): Boolean {
+        return try {
+            apiService.deleteKnowledgeSubmission(submissionId).isSuccessful
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun parseKnowledgeAnswerError(rawError: String?, code: Int): KnowledgeAnswerResponse {
         if (!rawError.isNullOrBlank()) {
             runCatching {

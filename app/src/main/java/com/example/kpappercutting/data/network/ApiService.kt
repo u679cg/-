@@ -204,6 +204,9 @@ interface ApiService {
     @POST("api/knowledge/submissions")
     suspend fun createKnowledgeSubmission(@Body request: KnowledgeSubmissionRequest): Response<KnowledgeSubmissionItem>
 
+    @DELETE("api/knowledge/submissions/{submissionId}")
+    suspend fun deleteKnowledgeSubmission(@Path("submissionId") submissionId: Long): Response<Map<String, Any>>
+
     @GET("api/official-info/home")
     suspend fun getHomeOfficialInfo(): Response<List<OfficialInfoItem>>
 
